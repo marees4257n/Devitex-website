@@ -1,0 +1,6 @@
+{
+  "name": "DEVITEX",
+  "description": "Premium South Indian textiles, silk sarees, cotton wear, western tops, designer blouses, and essentials with online ordering, INR payments, order tracking, and admin inventory management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

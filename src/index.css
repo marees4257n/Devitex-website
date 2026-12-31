@@ -1,0 +1,121 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Classic DEVITEX Palette — Clean Slate, Crisp White & Royal Blue */
+    --bg-canvas: #F8FAFC;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #F1F5F9;
+    --border-hairline: #E2E8F0;
+    --text-primary: #0F172A;
+    --text-muted: #64748B;
+    --accent-maroon: #1D4ED8;
+    --accent-maroon-hover: #1E40AF;
+    --accent-gold: #1D4ED8;
+    --accent-gold-soft: #93C5FD;
+  }
+
+  .dark {
+    --bg-canvas: #020617;
+    --bg-surface: #0F172A;
+    --bg-subtle: #1E293B;
+    --border-hairline: #1E293B;
+    --text-primary: #F8FAFC;
+    --text-muted: #94A3B8;
+    --accent-maroon: #3B82F6;
+    --accent-maroon-hover: #60A5FA;
+    --accent-gold: #60A5FA;
+    --accent-gold-soft: #3B82F6;
+  }
+
+  html {
+    font-family: var(--font-body);
+    scroll-behavior: smooth;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    @apply antialiased transition-colors duration-200;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes atelierMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.atelier-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: atelierMarquee 36s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atelier-marquee-track {
+    animation: none;
+  }
+}
+
+/* Hide scrollbar cleanly where horizontal pills scroll */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Clean native select fallback */
+select {
+  accent-color: #1D4ED8;
+}
+.dark select option {
+  background-color: #0F172A;
+  color: #F8FAFC;
+}
+select option {
+  background-color: #FFFFFF;
+  color: #0F172A;
+}
+
+/* Clean neutral scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: #CBD5E1;
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background-color: #334155;
+}

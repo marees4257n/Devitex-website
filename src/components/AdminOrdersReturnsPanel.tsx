@@ -1,0 +1,643 @@
+import { useMemo, useState } from 'react';
+import { PremiumSelect } from './PremiumSelect';
+import {
+  Calendar,
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Printer,
+  RotateCcw,
+  XCircle,
+} from 'lucide-react';
+import { SalesSummaryInvoiceModal } from './SalesSummaryInvoiceModal';
+import type { OrderRecord, OrderStatus, StoreSettings } from '../types';
+import {
+  ALL_ORDER_STATUSES,
+  buildBulkInvoicesHtml,
+  computeItemPaymentBreakdown,
+  downloadTextFile,
+  filterOrdersByDateRange,
+  formatINR,
+  formatPaymentMethodLabel,
+  formatPaymentStatusLabel,
+  generateInvoicesCsv,
+  isReturnOrder,
+  ORDER_STATUS_LABELS,
+  toLocalDateKey,
+} from '../utils/commerce';
+
+interface AdminOrdersReturnsPanelProps {
+  mode: 'orders' | 'returns';
+  orders: OrderRecord[];
+  settings: StoreSettings;
+  onUpdateOrder: (
+    order: OrderRecord,
+    status: OrderStatus,
+    options?: { note?: string; paymentStatus?: OrderRecord['paymentStatus']; courierPartner?: string; trackingNumber?: string }
+  ) => Promise<void>;
+  onOpenInvoice: (order: OrderRecord) => void;
+  onNotify: (msg: string, tone?: 'info' | 'success' | 'error') => void;
+}
+
+type OrderFilter = 'all' | 'pending' | 'delivered' | 'cancelled' | 'returns';
+type ReturnFilter = 'all' | 'return_requested' | 'return_approved' | 'refund_initiated' | 'refunded';
+
+function getPresetRange(preset: 'today' | '7d' | 'month' | 'all'): { from: string; to: string } {
+  const now = new Date();
+  const to = toLocalDateKey(now);
+  if (preset === 'all') return { from: '', to: '' };
+  if (preset === 'today') return { from: to, to };
+  if (preset === '7d') {
+    const start = new Date(now);
+    start.setDate(start.getDate() - 6);
+    return { from: toLocalDateKey(start), to };
+  }
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  return { from: toLocalDateKey(monthStart), to };
+}
+
+export function AdminOrdersReturnsPanel({
+  mode,
+  orders,
+  settings,
+  onUpdateOrder,
+  onOpenInvoice,
+  onNotify,
+}: AdminOrdersReturnsPanelProps) {
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [search, setSearch] = useState('');
+  const [orderFilter, setOrderFilter] = useState<OrderFilter>('all');
+  const [returnFilter, setReturnFilter] = useState<ReturnFilter>('all');
+  const [courierDrafts, setCourierDrafts] = useState<Record<string, { partner: string; tracking: string }>>({});
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
+  const [showSummaryInvoice, setShowSummaryInvoice] = useState(false);
+
+  const baseList = useMemo(
+    () => (mode === 'returns' ? orders.filter(isReturnOrder) : orders),
+    [mode, orders]
+  );
+
+  const dateFiltered = useMemo(
+    () => filterOrdersByDateRange(baseList, fromDate, toDate),
+    [baseList, fromDate, toDate]
+  );
+
+  const filteredOrders = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return dateFiltered.filter((o) => {
+      if (mode === 'orders') {
+        if (orderFilter === 'returns' && !isReturnOrder(o)) return false;
+        if (orderFilter === 'cancelled' && o.status !== 'cancelled') return false;
+        if (orderFilter === 'delivered' && o.status !== 'delivered') return false;
+        if (
+          orderFilter === 'pending' &&
+          !['placed', 'confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery'].includes(o.status)
+        ) {
+          return false;
+        }
+      } else {
+        if (returnFilter !== 'all' && o.status !== returnFilter) return false;
+      }
+
+      if (!q) return true;
+      return (
+        o.orderNumber.toLowerCase().includes(q) ||
+        o.customerName.toLowerCase().includes(q) ||
+        o.customerPhone.toLowerCase().includes(q) ||
+        (o.paymentRef || '').toLowerCase().includes(q) ||
+        o.items.some((it) => it.name.toLowerCase().includes(q) || it.barcode.toLowerCase().includes(q))
+      );
+    });
+  }, [dateFiltered, mode, orderFilter, returnFilter, search]);
+
+  const summary = useMemo(() => {
+    const paid = filteredOrders
+      .filter((o) => o.paymentStatus === 'paid')
+      .reduce((s, o) => s + o.total, 0);
+    const due = filteredOrders
+      .filter((o) => o.paymentStatus === 'cod_due' || o.paymentStatus === 'pending')
+      .reduce((s, o) => s + o.total, 0);
+    const refunded = filteredOrders
+      .filter((o) => o.paymentStatus === 'refunded' || o.status === 'refunded')
+      .reduce((s, o) => s + o.total, 0);
+    const requestedCount = baseList.filter((o) => o.status === 'return_requested').length;
+    const activeReturnsCount = baseList.filter((o) =>
+      ['return_approved', 'refund_initiated'].includes(o.status)
+    ).length;
+    return {
+      count: filteredOrders.length,
+      paid: Math.round(paid),
+      due: Math.round(due),
+      refunded: Math.round(refunded),
+      requestedCount,
+      activeReturnsCount,
+    };
+  }, [filteredOrders, baseList]);
+
+  const dateRangeLabel =
+    fromDate && toDate
+      ? `${fromDate} to ${toDate}`
+      : fromDate
+      ? `From ${fromDate}`
+      : toDate
+      ? `Up to ${toDate}`
+      : 'All Dates';
+
+  const handleExportCsv = () => {
+    if (filteredOrders.length === 0) {
+      onNotify('No orders in the selected date range to export.', 'error');
+      return;
+    }
+    const csv = generateInvoicesCsv(filteredOrders, settings);
+    const slug = fromDate || toDate ? `${fromDate || 'start'}_to_${toDate || 'today'}` : 'all';
+    downloadTextFile(csv, `devitex-invoices-${slug}.csv`, 'text/csv;charset=utf-8');
+    onNotify(`Downloaded CSV payment ledger for ${filteredOrders.length} order(s).`, 'success');
+  };
+
+  const handleExportHtmlInvoices = () => {
+    if (filteredOrders.length === 0) {
+      onNotify('No invoices in the selected date range to download.', 'error');
+      return;
+    }
+    const html = buildBulkInvoicesHtml(filteredOrders, settings, dateRangeLabel);
+    const slug = fromDate || toDate ? `${fromDate || 'start'}_to_${toDate || 'today'}` : 'all';
+    downloadTextFile(html, `devitex-invoices-${slug}.html`, 'text/html;charset=utf-8');
+    onNotify(`Downloaded ${filteredOrders.length} printable invoice(s). Open file & print as PDF.`, 'success');
+  };
+
+  const applyPreset = (preset: 'today' | '7d' | 'month' | 'all') => {
+    const { from, to } = getPresetRange(preset);
+    setFromDate(from);
+    setToDate(to);
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* KPI Strip */}
+      {mode === 'orders' ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+            <p className="text-[#64748B]">Filtered Invoices</p>
+            <p className="font-mono-num text-xl font-semibold mt-1">{summary.count}</p>
+            <p className="text-[11px] text-[#94A3B8] mt-0.5 truncate">{dateRangeLabel}</p>
+          </div>
+          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+            <p className="text-[#64748B]">Paid Revenue</p>
+            <p className="font-mono-num text-xl font-semibold mt-1 text-emerald-700 dark:text-emerald-400">
+              {formatINR(summary.paid)}
+            </p>
+          </div>
+          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+            <p className="text-[#64748B]">COD / Pending</p>
+            <p className="font-mono-num text-xl font-semibold mt-1 text-amber-600">
+              {formatINR(summary.due)}
+            </p>
+          </div>
+          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+            <p className="text-[#64748B]">Refunded</p>
+            <p className="font-mono-num text-xl font-semibold mt-1 text-[#334155] dark:text-[#CBD5E1]">
+              {formatINR(summary.refunded)}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+            <p className="text-[#64748B]">Total Return Orders</p>
+            <p className="font-mono-num text-xl font-semibold mt-1">{baseList.length}</p>
+          </div>
+          <div className="p-4 rounded-2xl border border-amber-200 dark:border-amber-900 bg-amber-50/50 dark:bg-amber-950/20">
+            <p className="text-amber-800 dark:text-amber-300">Action Needed</p>
+            <p className="font-mono-num text-xl font-semibold mt-1 text-amber-700 dark:text-amber-400">
+              {summary.requestedCount}
+            </p>
+          </div>
+          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+            <p className="text-[#64748B]">Approved / Refunding</p>
+            <p className="font-mono-num text-xl font-semibold mt-1 text-[#1D4ED8] dark:text-[#60A5FA]">
+              {summary.activeReturnsCount}
+            </p>
+          </div>
+          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+            <p className="text-[#64748B]">Refunded Value</p>
+            <p className="font-mono-num text-xl font-semibold mt-1">{formatINR(summary.refunded)}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Date-wise Filter & Bulk Invoice Export Bar */}
+      <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#334155] dark:text-[#CBD5E1]">
+              <Calendar className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+              Date Filter
+            </span>
+            <input
+              type="date"
+              aria-label="From date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155] font-mono-num"
+            />
+            <span className="text-[#94A3B8]">to</span>
+            <input
+              type="date"
+              aria-label="To date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155] font-mono-num"
+            />
+            <div className="flex items-center gap-1 flex-wrap">
+              {(
+                [
+                  { id: 'today', label: 'Today' },
+                  { id: '7d', label: 'Last 7 Days' },
+                  { id: 'month', label: 'This Month' },
+                  { id: 'all', label: 'All Dates' },
+                ] as const
+              ).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => applyPreset(p.id)}
+                  className="px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-[#334155] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {mode === 'orders' && (
+              <button
+                type="button"
+                onClick={() => setShowSummaryInvoice(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 dark:border-[#2563EB]/60 text-[#1D4ED8] dark:text-[#93C5FD] hover:bg-[#DBEAFE] dark:hover:bg-[#1E3A8A]/60 font-semibold cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                Sales Summary Invoice
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#020617] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] font-medium cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+              Export CSV Ledger
+            </button>
+            <button
+              type="button"
+              onClick={handleExportHtmlInvoices}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white font-medium cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Download Invoices ({filteredOrders.length})
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {mode === 'orders'
+              ? (['all', 'pending', 'delivered', 'cancelled', 'returns'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setOrderFilter(f)}
+                    className={`px-3 py-1.5 rounded-lg capitalize font-medium cursor-pointer ${
+                      orderFilter === f
+                        ? 'bg-[#0F172A] dark:bg-[#2563EB] text-white'
+                        : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]'
+                    }`}
+                  >
+                    {f === 'returns' ? 'Returns & Refunds' : f}
+                  </button>
+                ))
+              : (
+                  [
+                    { id: 'all', label: 'All Returns' },
+                    { id: 'return_requested', label: 'Requested' },
+                    { id: 'return_approved', label: 'Approved' },
+                    { id: 'refund_initiated', label: 'Refund Initiated' },
+                    { id: 'refunded', label: 'Refunded' },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setReturnFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer ${
+                      returnFilter === f.id
+                        ? 'bg-[#0F172A] dark:bg-[#2563EB] text-white'
+                        : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+          </div>
+
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search order #, phone, barcode, ref…"
+            className="px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155] w-full sm:w-64"
+          />
+        </div>
+      </div>
+
+      {/* Orders / Returns Cards */}
+      {filteredOrders.length === 0 ? (
+        <div className="p-10 text-center rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-2">
+          <RotateCcw className="w-6 h-6 text-[#94A3B8] mx-auto" />
+          <p className="text-sm font-medium text-[#334155] dark:text-[#CBD5E1]">
+            {mode === 'returns' ? 'No return or exchange requests found.' : 'No orders match this date/status filter.'}
+          </p>
+          {(fromDate || toDate || search) && (
+            <button
+              type="button"
+              onClick={() => {
+                setFromDate('');
+                setToDate('');
+                setSearch('');
+              }}
+              className="text-xs font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+      ) : (
+        filteredOrders.map((order) => {
+          const cd = courierDrafts[order.id] || {
+            partner: order.courierPartner || '',
+            tracking: order.trackingNumber || '',
+          };
+          const noteDraft = noteDrafts[order.id] ?? order.trackingNote ?? '';
+          const itemRows = computeItemPaymentBreakdown(order);
+          const showItems = expandedItems[order.id] ?? true;
+
+          return (
+            <article
+              key={order.id}
+              className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-mono-num text-sm font-semibold">
+                      {order.orderNumber} · {formatINR(order.total)}
+                    </p>
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1]">
+                      {ORDER_STATUS_LABELS[order.status]}
+                    </span>
+                    {mode === 'returns' && (
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 capitalize">
+                        {order.returnType || 'return'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
+                    {new Date(order.createdAt).toLocaleString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}{' '}
+                    · {order.customerName} ({order.customerPhone}) · {order.city}, {order.pincode}
+                  </p>
+                  <p className="text-xs text-[#64748B]">
+                    {formatPaymentMethodLabel(order.paymentMethod)} ·{' '}
+                    <span
+                      className={
+                        order.paymentStatus === 'paid'
+                          ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                          : order.paymentStatus === 'refunded'
+                          ? 'text-amber-700 dark:text-amber-400 font-medium'
+                          : 'font-medium'
+                      }
+                    >
+                      {formatPaymentStatusLabel(order.paymentStatus)}
+                    </span>
+                    {order.paymentRef ? ` · Ref: ${order.paymentRef}` : ''}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => onOpenInvoice(order)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-[#334155] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] text-xs font-medium cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    Invoice
+                  </button>
+                  <PremiumSelect<OrderStatus>
+                    ariaLabel={`Order status for ${order.orderNumber}`}
+                    value={order.status}
+                    align="right"
+                    size="sm"
+                    onChange={(next) => {
+                      const nextPayStatus =
+                        next === 'refunded'
+                          ? 'refunded'
+                          : next === 'delivered'
+                          ? 'paid'
+                          : order.paymentStatus;
+                      onUpdateOrder(order, next, {
+                        paymentStatus: nextPayStatus,
+                        courierPartner: cd.partner,
+                        trackingNumber: cd.tracking,
+                      });
+                    }}
+                    options={ALL_ORDER_STATUSES.map((st) => ({
+                      value: st,
+                      label: ORDER_STATUS_LABELS[st],
+                    }))}
+                  />
+                </div>
+              </div>
+
+              {/* Customer Return Details Box */}
+              {(order.returnReason || mode === 'returns') && (
+                <div className="p-3 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50/70 dark:bg-amber-950/30 text-xs space-y-1">
+                  <p className="font-semibold text-amber-900 dark:text-amber-300">
+                    Customer {(order.returnType || 'return') === 'exchange' ? 'Exchange' : 'Return'} Reason:{' '}
+                    <span className="font-normal">{order.returnReason || 'No reason provided'}</span>
+                  </p>
+                  {order.trackingNote && (
+                    <p className="text-amber-800 dark:text-amber-400">Note: {order.trackingNote}</p>
+                  )}
+                </div>
+              )}
+
+              {/* Per-Product Payment Details Table */}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedItems((prev) => ({ ...prev, [order.id]: !showItems }))
+                  }
+                  className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B] hover:text-[#0F172A] dark:hover:text-[#E2E8F0] cursor-pointer"
+                >
+                  {showItems ? 'Hide' : 'Show'} Product Payment Details ({itemRows.length} item{itemRows.length === 1 ? '' : 's'})
+                </button>
+                {showItems && (
+                  <div className="overflow-x-auto rounded-lg border border-[#E2E8F0] dark:border-[#1E293B]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#F8FAFC] dark:bg-[#020617] text-[#64748B] border-b border-[#E2E8F0] dark:border-[#1E293B]">
+                        <tr>
+                          <th className="py-2 px-3 font-medium">Barcode</th>
+                          <th className="py-2 px-3 font-medium">Product</th>
+                          <th className="py-2 px-3 font-medium text-right">Qty</th>
+                          <th className="py-2 px-3 font-medium text-right">Rate</th>
+                          <th className="py-2 px-3 font-medium text-right">Discount</th>
+                          <th className="py-2 px-3 font-medium text-right">GST</th>
+                          <th className="py-2 px-3 font-medium text-right">Payable</th>
+                          <th className="py-2 px-3 font-medium">Payment</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+                        {itemRows.map((row, idx) => (
+                          <tr key={`${row.barcode}_${idx}`}>
+                            <td className="py-2 px-3 font-mono-num text-[#64748B]">{row.barcode}</td>
+                            <td className="py-2 px-3 font-medium">{row.name}</td>
+                            <td className="py-2 px-3 font-mono-num text-right">{row.qty}</td>
+                            <td className="py-2 px-3 font-mono-num text-right">{formatINR(row.unitPrice)}</td>
+                            <td className="py-2 px-3 font-mono-num text-right text-emerald-700 dark:text-emerald-400">
+                              {row.discountShare > 0 ? `-${formatINR(row.discountShare)}` : '—'}
+                            </td>
+                            <td className="py-2 px-3 font-mono-num text-right">
+                              {row.gstShare > 0 ? formatINR(row.gstShare) : '—'}
+                            </td>
+                            <td className="py-2 px-3 font-mono-num text-right font-semibold">
+                              {formatINR(row.payableAmount)}
+                            </td>
+                            <td className="py-2 px-3 whitespace-nowrap text-[#475569] dark:text-[#94A3B8]">
+                              {row.paymentMethodLabel} · {row.paymentStatusLabel}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Action Controls: Return Workflow OR Courier/AWB */}
+              {mode === 'returns' ? (
+                <div className="pt-3 border-t border-[#F1F5F9] dark:border-[#1E293B] space-y-2.5 text-xs">
+                  <input
+                    value={noteDraft}
+                    onChange={(e) =>
+                      setNoteDrafts((prev) => ({ ...prev, [order.id]: e.target.value }))
+                    }
+                    placeholder="Admin return note / pickup date / refund transaction ID…"
+                    className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateOrder(order, 'return_approved', {
+                          note: noteDraft.trim() || 'Return approved. Pickup instructions shared.',
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white font-medium cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Approve Return
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateOrder(order, 'refund_initiated', {
+                          note: noteDraft.trim() || 'Refund initiated to original payment mode.',
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-medium cursor-pointer"
+                    >
+                      Initiate Refund
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateOrder(order, 'refunded', {
+                          note: noteDraft.trim() || 'Refund completed to original payment mode.',
+                          paymentStatus: 'refunded',
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-medium cursor-pointer"
+                    >
+                      Mark Refunded
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateOrder(order, 'delivered', {
+                          note: noteDraft.trim() || 'Return request reviewed and closed by store admin.',
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium cursor-pointer"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      Reject / Close
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B] text-xs">
+                  <input
+                    value={cd.partner}
+                    onChange={(e) =>
+                      setCourierDrafts((prev) => ({
+                        ...prev,
+                        [order.id]: { ...cd, partner: e.target.value },
+                      }))
+                    }
+                    placeholder="Courier Partner (e.g. ST Courier, DTDC)"
+                    className="px-2.5 py-1.5 rounded bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                  />
+                  <input
+                    value={cd.tracking}
+                    onChange={(e) =>
+                      setCourierDrafts((prev) => ({
+                        ...prev,
+                        [order.id]: { ...cd, tracking: e.target.value },
+                      }))
+                    }
+                    placeholder="Tracking / AWB Number"
+                    className="px-2.5 py-1.5 font-mono-num rounded bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                  />
+                </div>
+              )}
+            </article>
+          );
+        })
+      )}
+      {showSummaryInvoice && (
+        <SalesSummaryInvoiceModal
+          orders={filteredOrders}
+          fromDate={fromDate}
+          toDate={toDate}
+          dateRangeLabel={dateRangeLabel}
+          settings={settings}
+          onClose={() => setShowSummaryInvoice(false)}
+          onNotify={onNotify}
+          onOpenOrderInvoice={(ord) => {
+            setShowSummaryInvoice(false);
+            onOpenInvoice(ord);
+          }}
+        />
+      )}
+    </div>
+  );
+}

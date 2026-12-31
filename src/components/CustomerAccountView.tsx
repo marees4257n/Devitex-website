@@ -1,0 +1,811 @@
+import { useEffect, useState } from 'react';
+import { PremiumSelect } from './PremiumSelect';
+import {
+  Bell,
+  Copy,
+  Crown,
+  ExternalLink,
+  Facebook,
+  Heart,
+  Info,
+  Instagram,
+  LayoutDashboard,
+  LifeBuoy,
+  LogOut,
+  MapPin,
+  MessageCircle,
+  Package,
+  Phone,
+  Printer,
+  RefreshCw,
+  RotateCcw,
+  Share2,
+  Shield,
+  ShoppingBag,
+  Star,
+  Tag,
+  Truck,
+  User as UserIcon,
+} from 'lucide-react';
+import type { User } from 'firebase/auth';
+import type { Translations } from '../data/i18n';
+import {
+  fetchUserAddresses,
+  fetchUserReviews,
+  fetchUserSessions,
+  fetchUserSupportTickets,
+} from '../lib/accountService';
+import { cancelOwnOrder, requestOrderReturn } from '../lib/storeService';
+import type {
+  AccountSection,
+  AppNotification,
+  Coupon,
+  CurrencyCode,
+  InfoPageId,
+  OrderRecord,
+  Product,
+  ReviewRecord,
+  StoreSettings,
+  SupportTicket,
+  UserAddress,
+  UserProfile,
+  UserSessionRecord,
+} from '../types';
+import {
+  calculateProfileCompletion,
+  formatMoney,
+  getOrderSummaryCounts,
+} from '../utils/account';
+import {
+  DELIVERY_OPTIONS,
+  getFacebookLabel,
+  getFacebookUrl,
+  getInstagramLabel,
+  getInstagramUrl,
+  getShopMapUrl,
+  ORDER_STATUS_LABELS,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_PHONE_RAW,
+  SUPPORT_WHATSAPP_NUMBER,
+  TRACKING_STEPS,
+} from '../utils/commerce';
+import {
+  AddressesSection,
+  NotificationsSection,
+  ProfileSection,
+  ReviewsSection,
+  SecuritySection,
+  SupportSection,
+} from './CustomerAccountSections';
+import { ProductVisual } from './ProductVisual';
+
+interface CustomerAccountViewProps {
+  section: AccountSection;
+  onSelectSection: (s: AccountSection) => void;
+  user: User | null;
+  profile: UserProfile | null;
+  orders: OrderRecord[];
+  guestOrders: OrderRecord[];
+  wishlistProducts: Product[];
+  recentlyViewed: Product[];
+  allProducts: Product[];
+  coupons: Coupon[];
+  notifications: AppNotification[];
+  settings: StoreSettings;
+  currency: CurrencyCode;
+  isAdmin?: boolean;
+  onOpenAdminPortal?: () => void;
+  onOpenAuth: (mode?: 'login' | 'register' | 'otp' | 'forgot') => void;
+  onSignOut: () => void;
+  onOrdersRefresh: () => void;
+  onProfileSaved: (p: UserProfile) => void;
+  onReorder: (order: OrderRecord) => void;
+  onAddToCart: (product: Product) => void;
+  onToggleWishlist: (product: Product) => void;
+  onOpenProduct: (product: Product) => void;
+  onViewInvoice: (order: OrderRecord) => void;
+  onOpenInfoPage: (page: InfoPageId) => void;
+  onNotify: (msg: string, tone?: 'info' | 'success' | 'error') => void;
+  t: Translations;
+}
+
+export function CustomerAccountView({
+  section,
+  onSelectSection,
+  user,
+  profile,
+  orders,
+  guestOrders,
+  wishlistProducts,
+  recentlyViewed,
+  allProducts,
+  coupons,
+  notifications,
+  settings,
+  currency,
+  isAdmin,
+  onOpenAdminPortal,
+  onOpenAuth,
+  onSignOut,
+  onOrdersRefresh,
+  onProfileSaved,
+  onReorder,
+  onAddToCart,
+  onToggleWishlist,
+  onOpenProduct,
+  onViewInvoice,
+  onOpenInfoPage,
+  onNotify,
+  t,
+}: CustomerAccountViewProps) {
+  const [addresses, setAddresses] = useState<UserAddress[]>([]);
+  const [reviews, setReviews] = useState<ReviewRecord[]>([]);
+  const [sessions, setSessions] = useState<UserSessionRecord[]>([]);
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [avatarDataUrl, setAvatarDataUrl] = useState('');
+
+  const [returnOrderId, setReturnOrderId] = useState<string | null>(null);
+  const [returnType, setReturnType] = useState<'return' | 'exchange'>('return');
+  const [returnReason, setReturnReason] = useState('');
+  const [orderSearch, setOrderSearch] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    try {
+      setAvatarDataUrl(localStorage.getItem(`devitex_avatar_${user.uid}`) || '');
+    } catch {}
+    fetchUserAddresses(user.uid).then(setAddresses);
+    fetchUserReviews(user.uid).then(setReviews);
+    fetchUserSessions(user.uid).then(setSessions);
+    fetchUserSupportTickets(user.uid).then(setTickets);
+  }, [user]);
+
+  const renderOrderCard = (order: OrderRecord, isGuest: boolean) => {
+    const currentIdx = TRACKING_STEPS.indexOf(order.status);
+    const isCancelled = order.status === 'cancelled';
+    const isReturnFlow = ['return_requested', 'return_approved', 'refund_initiated', 'refunded'].includes(order.status);
+
+    return (
+      <article
+        key={order.id}
+        className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#F1F5F9] dark:border-[#1E293B]">
+          <div>
+            <p className="font-mono-num text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+              {order.orderNumber}
+              {isGuest && <span className="ml-2 text-[11px] font-sans font-normal text-[#64748B]">(Guest)</span>}
+            </p>
+            <p className="text-xs text-[#64748B]">
+              {new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}
+              {DELIVERY_OPTIONS[order.deliveryMethod]?.label} · {order.paymentMethod.replace('_', ' ').toUpperCase()} ({order.paymentStatus})
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="font-mono-num text-base font-semibold">{formatMoney(order.total, currency)}</p>
+            <p className={`text-xs font-medium ${isCancelled ? 'text-rose-600' : isReturnFlow ? 'text-amber-600' : 'text-[#1D4ED8] dark:text-[#60A5FA]'}`}>
+              {ORDER_STATUS_LABELS[order.status] || order.status}
+            </p>
+          </div>
+        </div>
+
+        {!isCancelled && !isReturnFlow ? (
+          <div className="grid grid-cols-7 gap-1.5 text-center pt-1">
+            {TRACKING_STEPS.map((st, idx) => {
+              const done = idx <= currentIdx;
+              const lbl = st === 'out_for_delivery' ? 'Out' : st === 'placed' ? 'Placed' : st.charAt(0).toUpperCase() + st.slice(1);
+              return (
+                <div key={st} className="space-y-1">
+                  <div className={`h-1.5 rounded-full ${done ? 'bg-[#1D4ED8] dark:bg-[#2563EB]' : 'bg-[#E2E8F0] dark:bg-[#1E293B]'}`} />
+                  <p className={`text-[10px] truncate ${done ? 'font-medium text-[#0F172A] dark:text-[#F8FAFC]' : 'text-[#94A3B8]'}`}>{lbl}</p>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className={`text-xs font-medium ${isCancelled ? 'text-rose-600' : 'text-amber-700 dark:text-amber-400'}`}>
+            {ORDER_STATUS_LABELS[order.status]} — {order.trackingNote || order.returnReason || 'Updated by store desk.'}
+          </p>
+        )}
+
+        {(order.courierPartner || order.trackingNumber) && (
+          <p className="text-[11px] font-mono-num text-[#64748B] inline-flex items-center gap-1.5">
+            <Truck className="w-3.5 h-3.5 text-[#1D4ED8]" />
+            {order.courierPartner} {order.trackingNumber ? `· AWB ${order.trackingNumber}` : ''}
+          </p>
+        )}
+
+        <ul className="text-xs text-[#475569] dark:text-[#94A3B8] space-y-1 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
+          {order.items.map((it, i) => (
+            <li key={`${it.productId}_${i}`} className="flex justify-between gap-2">
+              <span>{it.qty}× {it.name} <span className="font-mono-num text-[#94A3B8]">({it.barcode})</span></span>
+              <span className="font-mono-num">{formatMoney(it.price * it.qty, currency)}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B] text-xs">
+          <div className="flex items-center gap-4">
+            <button type="button" onClick={() => onViewInvoice(order)} className="inline-flex items-center gap-1 font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer">
+              <Printer className="w-3.5 h-3.5" /> Invoice
+            </button>
+            <button type="button" onClick={() => onReorder(order)} className="inline-flex items-center gap-1 font-medium text-[#334155] dark:text-[#CBD5E1] hover:underline cursor-pointer">
+              <RefreshCw className="w-3.5 h-3.5" /> Reorder
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {!isGuest && order.status === 'placed' && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await cancelOwnOrder(order.id);
+                  onOrdersRefresh();
+                  onNotify('Order cancelled before dispatch.', 'info');
+                }}
+                className="font-medium text-rose-600 hover:underline cursor-pointer"
+              >
+                Cancel Order
+              </button>
+            )}
+            {!isGuest && order.status === 'delivered' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReturnOrderId(returnOrderId === order.id ? null : order.id);
+                  setReturnReason('');
+                }}
+                className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> Return / Exchange
+              </button>
+            )}
+          </div>
+        </div>
+
+        {returnOrderId === order.id && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await requestOrderReturn(order.id, returnReason, returnType);
+              setReturnOrderId(null);
+              onOrdersRefresh();
+              onNotify(`${returnType === 'exchange' ? 'Exchange' : 'Return'} request submitted.`, 'success');
+            }}
+            className="pt-2 flex flex-wrap gap-2 text-xs"
+          >
+            <PremiumSelect<'return' | 'exchange'>
+              value={returnType}
+              onChange={(val) => setReturnType(val)}
+              ariaLabel="Return or exchange type"
+              size="sm"
+              options={[
+                { value: 'return', label: 'Return & Refund' },
+                { value: 'exchange', label: 'Size / Item Exchange' },
+              ]}
+            />
+            <input
+              required
+              minLength={5}
+              value={returnReason}
+              onChange={(e) => setReturnReason(e.target.value)}
+              placeholder="Reason for return or exchange…"
+              className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+            />
+            <button type="submit" className="px-3.5 py-1.5 rounded-full bg-amber-600 text-white font-medium cursor-pointer">
+              Submit
+            </button>
+          </form>
+        )}
+      </article>
+    );
+  };
+
+  if (!user) {
+    return (
+      <section className="max-w-4xl mx-auto px-4 py-14 space-y-10">
+        <div className="max-w-xl mx-auto text-center space-y-5">
+          <img src="/assets/aistudio/df_logo_rb_5025c004.png" alt="DEVITEX" className="w-12 h-12 mx-auto object-contain" />
+          <h1 className="font-display text-4xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+            Your Customer Account
+          </h1>
+          <p className="text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed">
+            Sign in with Google, Email & Password, or Mobile OTP to access your orders, saved addresses, wishlist alerts, coupons, and help & support tickets.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => onOpenAuth('login')}
+              className="px-6 py-3 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-sm font-medium cursor-pointer"
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenAuth('register')}
+              className="px-6 py-3 rounded-lg border border-[#CBD5E1] dark:border-[#334155] text-sm font-medium hover:bg-[#F1F5F9] dark:hover:bg-[#0F172A] cursor-pointer"
+            >
+              Create Account
+            </button>
+          </div>
+        </div>
+        {guestOrders.length > 0 && (
+          <div className="space-y-4">
+            <h2 className="font-display text-2xl font-semibold">Recent Guest Orders (This Device)</h2>
+            {guestOrders.map((o) => renderOrderCard(o, true))}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  const completion = calculateProfileCompletion(profile, {
+    email: user.email,
+    emailVerified: user.emailVerified,
+    displayName: user.displayName,
+    hasPhoto: Boolean(avatarDataUrl || user.photoURL),
+  });
+  const orderCounts = getOrderSummaryCounts(orders);
+  const waClean = (settings.whatsappNumber || SUPPORT_WHATSAPP_NUMBER).replace(/\D/g, '') || SUPPORT_WHATSAPP_NUMBER;
+
+  const navItems: { id: AccountSection; label: string; icon: React.ReactNode }[] = [
+    { id: 'overview', label: 'My Account', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'profile', label: 'My Profile', icon: <UserIcon className="w-4 h-4" /> },
+    { id: 'orders', label: `My Orders (${orders.length})`, icon: <Package className="w-4 h-4" /> },
+    { id: 'track', label: 'Our Details', icon: <Info className="w-4 h-4" /> },
+    { id: 'addresses', label: 'My Addresses', icon: <MapPin className="w-4 h-4" /> },
+    { id: 'wishlist', label: `My Wishlist (${wishlistProducts.length})`, icon: <Heart className="w-4 h-4" /> },
+    { id: 'reviews', label: 'My Reviews', icon: <Star className="w-4 h-4" /> },
+    { id: 'coupons', label: 'My Coupons', icon: <Tag className="w-4 h-4" /> },
+    { id: 'notifications', label: 'Notifications', icon: <Bell className="w-4 h-4" /> },
+    { id: 'security', label: 'Security Settings', icon: <Shield className="w-4 h-4" /> },
+    { id: 'support', label: 'Help & Support', icon: <LifeBuoy className="w-4 h-4" /> },
+  ];
+
+  const activeTitle = navItems.find((n) => n.id === section)?.label || t.orderTracking;
+  const filteredOrders = orders.filter((o) => {
+    const q = orderSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      o.orderNumber.toLowerCase().includes(q) ||
+      o.items.some((it) => it.name.toLowerCase().includes(q))
+    );
+  });
+
+  return (
+    <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+      {/* Left Account Navigation */}
+      <aside className="lg:col-span-3 space-y-4">
+        <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex items-center gap-3">
+          <div className="w-11 h-11 rounded-full overflow-hidden bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white flex items-center justify-center font-semibold shrink-0">
+            {avatarDataUrl || profile?.photoUrl || user.photoURL ? (
+              <img src={avatarDataUrl || profile?.photoUrl || user.photoURL || ''} alt="" className="w-full h-full object-cover" />
+            ) : (
+              (profile?.displayName || user.email || 'U').charAt(0).toUpperCase()
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold truncate">{profile?.displayName || user.displayName || 'Customer'}</p>
+            <p className="text-[11px] text-[#64748B] truncate">{user.email || profile?.phone}</p>
+          </div>
+        </div>
+
+        <nav className="p-2 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex lg:flex-col gap-1 overflow-x-auto text-xs font-medium">
+          {isAdmin && onOpenAdminPortal && (
+            <button
+              type="button"
+              onClick={onOpenAdminPortal}
+              className="flex items-center gap-2.5 px-3 py-2.5 rounded-full whitespace-nowrap shrink-0 bg-[#F1F5F9] dark:bg-[#1E293B]/50 text-[#1D4ED8] dark:text-[#60A5FA] border border-[#E2E8F0] dark:border-[#334155] font-semibold hover:bg-[#DBEAFE] dark:hover:bg-[#1E293B]/80 transition-colors cursor-pointer"
+            >
+              <Crown className="w-4 h-4 text-amber-500 fill-amber-400/30 shrink-0" />
+              <span>Admin Dashboard</span>
+            </button>
+          )}
+          {navItems.map((it) => (
+            <button
+              key={it.id}
+              type="button"
+              onClick={() => onSelectSection(it.id)}
+              className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                section === it.id
+                  ? 'bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white'
+                  : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
+              }`}
+            >
+              {it.icon}
+              <span>{it.label}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="flex items-center gap-2.5 px-3 py-2.5 rounded-full text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Logout</span>
+          </button>
+        </nav>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="lg:col-span-9 space-y-6">
+        <div className="pb-4 border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-end justify-between gap-4">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+            {activeTitle}
+          </h1>
+          {profile?.status === 'deactivated' && (
+            <span className="text-xs font-medium text-amber-700">Account Deactivated</span>
+          )}
+        </div>
+
+        {/* OVERVIEW DASHBOARD */}
+        {section === 'overview' && (
+          <div className="space-y-6">
+            <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#334155] bg-[#F1F5F9]/40 dark:bg-[#1E293B]/20 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold">
+                  Welcome back, {profile?.displayName?.split(' ')[0] || user.displayName?.split(' ')[0] || 'Customer'}
+                </p>
+                <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
+                  Profile completion: <strong>{completion.percent}%</strong>
+                  {completion.missing.length > 0 ? ` · Missing: ${completion.missing.slice(0, 3).join(', ')}` : ' · All set!'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectSection('profile')}
+                className="px-4 py-2 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white text-xs font-medium cursor-pointer"
+              >
+                {completion.percent < 100 ? 'Complete Profile' : 'View Profile'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+                <p className="text-xs text-[#64748B]">Total Orders</p>
+                <p className="font-mono-num text-2xl font-semibold mt-1">{orderCounts.total}</p>
+              </div>
+              <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+                <p className="text-xs text-[#64748B]">Pending / Active</p>
+                <p className="font-mono-num text-2xl font-semibold mt-1 text-[#1D4ED8] dark:text-[#60A5FA]">{orderCounts.pending}</p>
+              </div>
+              <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+                <p className="text-xs text-[#64748B]">Delivered</p>
+                <p className="font-mono-num text-2xl font-semibold mt-1 text-emerald-700 dark:text-emerald-400">{orderCounts.delivered}</p>
+              </div>
+              <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+                <p className="text-xs text-[#64748B]">Cancelled</p>
+                <p className="font-mono-num text-2xl font-semibold mt-1 text-rose-600">{orderCounts.cancelled}</p>
+              </div>
+              <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+                <p className="text-xs text-[#64748B]">Wishlist Items</p>
+                <p className="font-mono-num text-2xl font-semibold mt-1">{wishlistProducts.length}</p>
+              </div>
+              <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+                <p className="text-xs text-[#64748B]">Saved Addresses</p>
+                <p className="font-mono-num text-2xl font-semibold mt-1">{addresses.length}</p>
+              </div>
+              <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+                <p className="text-xs text-[#64748B]">Available Coupons</p>
+                <p className="font-mono-num text-2xl font-semibold mt-1">{coupons.filter((c) => c.active).length}</p>
+              </div>
+            </div>
+
+            {orders.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold">Recent Orders</h2>
+                  <button type="button" onClick={() => onSelectSection('orders')} className="text-xs text-[#1D4ED8] hover:underline cursor-pointer">
+                    View all
+                  </button>
+                </div>
+                {orders.slice(0, 2).map((o) => renderOrderCard(o, false))}
+              </div>
+            )}
+
+            {recentlyViewed.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-sm font-semibold">Recently Viewed Products</h2>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {recentlyViewed.slice(0, 4).map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => onOpenProduct(p)}
+                      className="text-left rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] overflow-hidden cursor-pointer"
+                    >
+                      <ProductVisual product={p} className="aspect-[4/3]" />
+                      <div className="p-2.5">
+                        <p className="text-xs font-medium truncate">{p.name}</p>
+                        <p className="font-mono-num text-xs font-semibold text-[#1D4ED8]">{formatMoney(p.price, currency)}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {section === 'profile' && (
+          <ProfileSection
+            user={user}
+            profile={profile}
+            avatarDataUrl={avatarDataUrl}
+            onAvatarChanged={setAvatarDataUrl}
+            onProfileSaved={onProfileSaved}
+            onNotify={onNotify}
+          />
+        )}
+
+        {section === 'orders' && (
+          <div className="space-y-4">
+            <input
+              type="search"
+              value={orderSearch}
+              onChange={(e) => setOrderSearch(e.target.value)}
+              placeholder="Search by Order ID (e.g. DVX-...) or product name…"
+              className="w-full sm:w-80 px-3.5 py-2 text-xs rounded-lg bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155]"
+            />
+            {filteredOrders.length === 0 && guestOrders.length === 0 ? (
+              <div className="p-10 text-center rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] text-xs text-[#64748B]">
+                No matching orders found.
+              </div>
+            ) : (
+              <>
+                {filteredOrders.map((o) => renderOrderCard(o, false))}
+                {guestOrders.map((o) => renderOrderCard(o, true))}
+              </>
+            )}
+          </div>
+        )}
+
+        {section === 'track' && (
+          <div className="p-6 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-5 text-sm">
+            <div className="flex items-center gap-3.5 pb-4 border-b border-[#F1F5F9] dark:border-[#1E293B]">
+              <img
+                src="/assets/aistudio/df_logo_rb_5025c004.png"
+                alt={settings.storeName}
+                className="w-12 h-12 object-contain shrink-0"
+              />
+              <div>
+                <h2 className="font-display text-2xl font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                  {settings.storeName}
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  {settings.heroHoverTitle || "DEVITEX Women's Style Corner"}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-[#475569] dark:text-[#CBD5E1] leading-relaxed max-w-2xl">
+              Direct from our showroom barcode catalog — silk sarees, cotton &amp; poonam daily wear, designer blouses, lehengas, western tops, nightwear, and family essentials with transparent INR billing and prompt dispatch.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
+                <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">Help &amp; Support Helpline</p>
+                <a
+                  href={`tel:+91${SUPPORT_PHONE_RAW}`}
+                  className="font-mono-num text-base font-bold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1.5"
+                >
+                  <Phone className="w-4 h-4" />
+                  {SUPPORT_PHONE_DISPLAY}
+                </a>
+                <p className="text-[11px] text-[#64748B]">Mon–Sun, 9:30 AM – 9:00 PM IST</p>
+              </div>
+              <div className="p-4 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
+                <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">Shop Location / Address</p>
+                <p className="text-[#475569] dark:text-[#CBD5E1]">{settings.address}</p>
+                <a
+                  href={getShopMapUrl(settings.mapUrl, settings.address)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[#1D4ED8] dark:text-[#60A5FA] font-medium hover:underline pt-0.5"
+                >
+                  <span>Open in Maps</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+                {settings.gstin && (
+                  <p className="font-mono-num text-[11px] text-[#64748B] pt-1">GSTIN: {settings.gstin}</p>
+                )}
+              </div>
+              <div className="p-4 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
+                <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] inline-flex items-center gap-1.5">
+                  <Instagram className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400" />
+                  Instagram ID
+                </p>
+                {getInstagramUrl(settings.instagramId) ? (
+                  <a
+                    href={getInstagramUrl(settings.instagramId)!}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block text-sm font-semibold text-pink-600 dark:text-pink-400 hover:underline break-all"
+                  >
+                    {getInstagramLabel(settings.instagramId)}
+                  </a>
+                ) : (
+                  <p className="text-[#64748B]">Coming soon</p>
+                )}
+              </div>
+              <div className="p-4 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
+                <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] inline-flex items-center gap-1.5">
+                  <Facebook className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                  Facebook ID
+                </p>
+                {getFacebookUrl(settings.facebookId) ? (
+                  <a
+                    href={getFacebookUrl(settings.facebookId)!}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block text-sm font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline break-all"
+                  >
+                    {getFacebookLabel(settings.facebookId)}
+                  </a>
+                ) : (
+                  <p className="text-[#64748B]">Coming soon</p>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 pt-2 text-xs">
+              <a
+                href={`tel:+91${SUPPORT_PHONE_RAW}`}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white font-medium"
+              >
+                <Phone className="w-3.5 h-3.5" />
+                Call {SUPPORT_PHONE_RAW}
+              </a>
+              <a
+                href={`https://wa.me/${waClean}?text=${encodeURIComponent('Hi DEVITEX, I want to know more about your showroom & products.')}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                WhatsApp Showroom Desk
+              </a>
+              <button
+                type="button"
+                onClick={() => onSelectSection('orders')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#334155] font-medium hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer"
+              >
+                <Package className="w-3.5 h-3.5" />
+                View My Orders
+              </button>
+            </div>
+          </div>
+        )}
+
+        {section === 'addresses' && (
+          <AddressesSection
+            user={user}
+            addresses={addresses}
+            onAddressesChanged={setAddresses}
+            onNotify={onNotify}
+          />
+        )}
+
+        {section === 'wishlist' && (
+          <div className="space-y-4">
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  const text = wishlistProducts.map((p) => `${p.name} (${formatMoney(p.price, currency)})`).join(', ');
+                  navigator.clipboard?.writeText(`My DEVITEX Wishlist: ${text || 'Empty'}`);
+                  onNotify('Wishlist summary copied to share!', 'success');
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#334155] text-xs font-medium cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5" /> Share Wishlist
+              </button>
+            </div>
+            {wishlistProducts.length === 0 ? (
+              <div className="p-10 text-center rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] text-xs text-[#64748B]">
+                Your wishlist is empty. Save your favorite sarees and apparel from the Catalog.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {wishlistProducts.map((p) => (
+                  <article key={p.id} className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] overflow-hidden flex flex-col">
+                    <button type="button" onClick={() => onOpenProduct(p)} className="cursor-pointer">
+                      <ProductVisual product={p} className="aspect-[4/3]" />
+                    </button>
+                    <div className="p-3.5 space-y-2 text-xs flex-1 flex flex-col justify-between">
+                      <div>
+                        <p className="font-semibold truncate">{p.name}</p>
+                        <p className="font-mono-num text-[#1D4ED8] font-semibold mt-0.5">
+                          {formatMoney(p.price, currency)} · {p.stockQty > 0 ? 'In Stock' : 'Out of Stock'}
+                        </p>
+                      </div>
+                      <div className="flex gap-2 pt-2">
+                        <button
+                          type="button"
+                          disabled={p.stockQty <= 0}
+                          onClick={() => onAddToCart(p)}
+                          className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-[#0F172A] dark:bg-[#2563EB] text-white dark:text-white font-medium disabled:opacity-40 cursor-pointer"
+                        >
+                          <ShoppingBag className="w-3 h-3" /> Move to Cart
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onToggleWishlist(p)}
+                          className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-[#334155] text-rose-600 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {section === 'reviews' && (
+          <ReviewsSection
+            reviews={reviews}
+            products={allProducts}
+            onReviewsChanged={setReviews}
+            onNotify={onNotify}
+          />
+        )}
+
+        {section === 'coupons' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {coupons.filter((c) => c.active).map((c) => (
+              <div key={c.id} className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex items-center justify-between gap-4">
+                <div className="space-y-1 text-xs">
+                  <p className="font-mono-num text-base font-bold text-[#1D4ED8] dark:text-[#60A5FA]">{c.code}</p>
+                  <p className="font-medium">{c.type === 'percent' ? `${c.value}% OFF` : `${formatMoney(c.value, currency)} OFF`} on min {formatMoney(c.minOrder, currency)}</p>
+                  <p className="text-[#64748B]">{c.description || 'Apply at checkout bag'}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(c.code);
+                    onNotify(`Coupon ${c.code} copied!`, 'success');
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] text-xs font-medium cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" /> Copy
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {section === 'notifications' && (
+          <NotificationsSection
+            user={user}
+            profile={profile}
+            notifications={notifications}
+            onProfileSaved={onProfileSaved}
+            onNotify={onNotify}
+          />
+        )}
+
+        {section === 'security' && (
+          <SecuritySection
+            user={user}
+            profile={profile}
+            sessions={sessions}
+            onSessionsChanged={setSessions}
+            onProfileSaved={onProfileSaved}
+            onNotify={onNotify}
+          />
+        )}
+
+        {section === 'support' && (
+          <SupportSection
+            user={user}
+            tickets={tickets}
+            settings={settings}
+            onTicketsChanged={setTickets}
+            onOpenInfoPage={onOpenInfoPage}
+            onNotify={onNotify}
+          />
+        )}
+      </div>
+    </section>
+  );
+}
