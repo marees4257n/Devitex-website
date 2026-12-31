@@ -6,12 +6,14 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
   where,
+  type Unsubscribe,
 } from 'firebase/firestore';
 import type {
   AccountStatus,
@@ -253,6 +255,25 @@ export async function requestAccountDeactivationOrDelete(
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `users/${userId}`);
   }
+}
+
+export function subscribeUserProfile(
+  userId: string,
+  cb: (profile: UserProfile | null) => void
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, 'users', userId),
+    (snap) => {
+      if (!snap.exists()) {
+        cb(null);
+        return;
+      }
+      cb(mapUserProfile(snap.id, snap.data() as Record<string, unknown>));
+    },
+    (error) => {
+      console.warn('User profile listener error:', error);
+    }
+  );
 }
 
 export async function adminUpdateCustomerAccount(

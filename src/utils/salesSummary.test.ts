@@ -100,7 +100,10 @@ test('computeSalesSummaryReport aggregates units, totals, methods, and statuses'
   const upi = report.methodBreakdown.find((m) => m.key === 'gpay_upi');
   const card = report.methodBreakdown.find((m) => m.key === 'stripe_card');
   const cod = report.methodBreakdown.find((m) => m.key === 'cod');
+  const pendingStatus = report.statusBreakdown.find((s) => s.key === 'pending_payment');
   assert.equal(upi?.amount, 1005);
   assert.equal(card?.amount, 400);
-  assert.equal(cod?.amount, 525);
+  assert.equal(cod, undefined);
+  assert.equal(pendingStatus?.label, 'Pending Payment');
+  assert.equal(pendingStatus?.amount, 525);
 });

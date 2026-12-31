@@ -38,10 +38,12 @@ import {
   YAxis,
 } from 'recharts';
 import type { User } from 'firebase/auth';
-import { CATEGORIES, CATEGORY_MAP, HERO_IMAGE } from '../data/pdfCatalog';
+import { CATEGORIES, CATEGORY_MAP, DEFAULT_COUPONS, HERO_IMAGE } from '../data/pdfCatalog';
 import {
   createStockLog,
   deleteCouponFromFirestore,
+  deleteOrderFromFirestore,
+  eraseAllOrdersAndInvoicesFromFirestore,
   fetchAdminCosts,
   fetchAllChatThreads,
   fetchAllCustomersForAdmin,
@@ -88,8 +90,11 @@ import {
   computeInventoryStats,
   computeSalesAnalytics,
   formatINR,
+  getEffectiveProductStock,
+  isColorVariantAvailable,
   ORDER_STATUS_LABELS,
   ORDER_STATUS_NOTES,
+  formatPaymentVerificationLabel,
 } from '../utils/commerce';
 import {
   AdminCsvImportPanel,
@@ -101,6 +106,7 @@ import {
   AdminStockLogsPanel,
 } from './AdminPortalParts';
 import { AdminAccessPanel } from './AdminAccessPanel';
+import { AdminColorVariantsEditor } from './AdminColorVariantsEditor';
 import { AdminImageUploadField } from './AdminImageUploadField';
 import { AdminOrdersReturnsPanel } from './AdminOrdersReturnsPanel';
 import { AdminPromoPanel } from './AdminPromoPanel';
@@ -139,6 +145,7 @@ interface AdminDashboardProps {
   onOwnershipTransferred?: (newOwnerEmail: string) => void;
   onProductSaved: (p: Product) => void;
   onPromoSlidesChanged?: (slides: PromoSlide[]) => void;
+  onCouponDeleted?: (couponId: string) => void;
   onCouponsChanged: () => void;
   onSettingsSaved: (s: StoreSettings) => void;
   onOpenInvoice: (order: OrderRecord) => void;
@@ -166,6 +173,7 @@ export function AdminDashboard({
   onOwnershipTransferred,
   onProductSaved,
   onPromoSlidesChanged,
+  onCouponDeleted,
   onCouponsChanged,
   onSettingsSaved,
   onOpenInvoice,
@@ -214,6 +222,8 @@ export function AdminDashboard({
   const [newCouponValue, setNewCouponValue] = useState('10');
   const [newCouponMin, setNewCouponMin] = useState('499');
   const [newCouponDesc, setNewCouponDesc] = useState('');
+  const [deletingCouponId, setDeletingCouponId] = useState<string | null>(null);
+  const [seedingCoupons, setSeedingCoupons] = useState(false);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -416,16 +426,49 @@ export function AdminDashboard({
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
-    if (!editingProduct.barcode.trim() || !editingProduct.name.trim()) {
+    const cleanBarcode = editingProduct.barcode.trim();
+    if (!cleanBarcode || !editingProduct.name.trim()) {
       onNotify('Barcode and product name are required.', 'error');
       return;
     }
+    const variants = editingProduct.colorVariants || [];
+    const effectiveStockQty =
+      variants.length > 0
+        ? getEffectiveProductStock({ stockQty: editingProduct.stockQty, colorVariants: variants })
+        : Math.max(0, Math.floor(Number(editingProduct.stockQty) || 0));
+    const saved: Product = {
+      ...editingProduct,
+      barcode: cleanBarcode,
+      id: `prod_${cleanBarcode}`,
+      stockQty: effectiveStockQty,
+      colorVariants: variants.length > 0 ? variants : undefined,
+      isOverride: true,
+    };
+    const prevSettings = settings;
+    const currentHidden = new Set(settings.hiddenBarcodes || []);
+    const wasHidden = currentHidden.has(saved.barcode);
+    let nextSettings: StoreSettings | null = null;
+    if (!saved.active && !wasHidden) {
+      currentHidden.add(saved.barcode);
+      nextSettings = { ...settings, hiddenBarcodes: Array.from(currentHidden) };
+    } else if (saved.active && wasHidden) {
+      currentHidden.delete(saved.barcode);
+      nextSettings = { ...settings, hiddenBarcodes: Array.from(currentHidden) };
+    }
+
+    // Optimistic update so UI responds instantaneously
+    onProductSaved(saved);
+    if (nextSettings) onSettingsSaved(nextSettings);
+    setEditingProduct(null);
+    setCreatingProduct(false);
+
     try {
-      await saveProductToFirestore(editingProduct);
-      const saved = { ...editingProduct, id: `prod_${editingProduct.barcode.trim()}`, isOverride: true };
-      onProductSaved(saved);
+      await Promise.all([
+        saveProductToFirestore(saved),
+        nextSettings ? saveStoreSettings(nextSettings).catch(() => {}) : Promise.resolve(),
+      ]);
       if (user) {
-        await createStockLog({
+        createStockLog({
           barcode: saved.barcode,
           productName: saved.name,
           changeType: creatingProduct ? 'in' : 'adjust',
@@ -435,60 +478,56 @@ export function AdminDashboard({
           adminId: user.uid,
         }).catch(() => {});
       }
-      setEditingProduct(null);
-      setCreatingProduct(false);
-      // Keep hiddenBarcodes synced with Active toggle
-      const currentHidden = new Set(settings.hiddenBarcodes || []);
-      const wasHidden = currentHidden.has(saved.barcode);
-      if (!saved.active && !wasHidden) {
-        const nextSettings: StoreSettings = {
-          ...settings,
-          hiddenBarcodes: [...Array.from(currentHidden), saved.barcode],
-        };
-        await saveStoreSettings(nextSettings).catch(() => {});
-        onSettingsSaved(nextSettings);
-      } else if (saved.active && wasHidden) {
-        currentHidden.delete(saved.barcode);
-        const nextSettings: StoreSettings = {
-          ...settings,
-          hiddenBarcodes: Array.from(currentHidden),
-        };
-        await saveStoreSettings(nextSettings).catch(() => {});
-        onSettingsSaved(nextSettings);
-      }
-      onNotify(`Saved ${editingProduct.name} to Firestore.`, 'success');
+      onNotify(`Saved ${saved.name} — live on website.`, 'success');
     } catch {
+      if (nextSettings) onSettingsSaved(prevSettings);
       onNotify('Failed to save product.', 'error');
     }
   };
 
   const handleDeleteProduct = async (p: Product) => {
+    const prevSettings = settings;
+    const deactivated: Product = { ...p, active: false, isOverride: true };
+    const nextHidden = Array.from(new Set([...(settings.hiddenBarcodes || []), p.barcode]));
+    const nextSettings: StoreSettings = { ...settings, hiddenBarcodes: nextHidden };
+
+    // Optimistic removal so product disappears instantly from Admin & Storefront
+    onSettingsSaved(nextSettings);
+    onProductSaved(deactivated);
+    setConfirmDeleteBarcode(null);
+
     try {
-      const deactivated: Product = { ...p, active: false, isOverride: true };
-      await saveProductToFirestore(deactivated).catch(() => {});
-      const nextHidden = Array.from(new Set([...(settings.hiddenBarcodes || []), p.barcode]));
-      const nextSettings: StoreSettings = { ...settings, hiddenBarcodes: nextHidden };
-      await saveStoreSettings(nextSettings);
-      onSettingsSaved(nextSettings);
-      onProductSaved(deactivated);
-      setConfirmDeleteBarcode(null);
-      onNotify(`Removed ${p.name} (${p.barcode}) from storefront. Restore anytime under "Removed".`, 'info');
+      await Promise.all([
+        saveProductToFirestore(deactivated).catch(() => {}),
+        saveStoreSettings(nextSettings),
+      ]);
+      onNotify(`Removed ${p.name} (${p.barcode}) — live on website.`, 'info');
     } catch {
+      onSettingsSaved(prevSettings);
+      onProductSaved({ ...p, active: true, isOverride: p.isOverride });
       onNotify('Could not remove product.', 'error');
     }
   };
 
   const handleRestoreProduct = async (p: Product) => {
+    const prevSettings = settings;
+    const restored: Product = { ...p, active: true, isOverride: true };
+    const nextHidden = (settings.hiddenBarcodes || []).filter((b) => b !== p.barcode);
+    const nextSettings: StoreSettings = { ...settings, hiddenBarcodes: nextHidden };
+
+    // Optimistic restore so product reappears instantly
+    onSettingsSaved(nextSettings);
+    onProductSaved(restored);
+
     try {
-      const restored: Product = { ...p, active: true, isOverride: true };
-      await saveProductToFirestore(restored);
-      const nextHidden = (settings.hiddenBarcodes || []).filter((b) => b !== p.barcode);
-      const nextSettings: StoreSettings = { ...settings, hiddenBarcodes: nextHidden };
-      await saveStoreSettings(nextSettings);
-      onSettingsSaved(nextSettings);
-      onProductSaved(restored);
-      onNotify(`Restored ${p.name} (${p.barcode}) to storefront.`, 'success');
+      await Promise.all([
+        saveProductToFirestore(restored),
+        saveStoreSettings(nextSettings),
+      ]);
+      onNotify(`Restored ${p.name} (${p.barcode}) — live on website.`, 'success');
     } catch {
+      onSettingsSaved(prevSettings);
+      onProductSaved({ ...p, active: false, isOverride: true });
       onNotify('Could not restore product.', 'error');
     }
   };
@@ -566,7 +605,13 @@ export function AdminDashboard({
             : o
         )
       );
-      onNotify(`Order ${order.orderNumber} updated to ${ORDER_STATUS_LABELS[status]}.`, 'success');
+      const paymentChanged = Boolean(options?.paymentStatus && options.paymentStatus !== order.paymentStatus && status === order.status);
+      onNotify(
+        paymentChanged
+          ? `Payment for ${order.orderNumber} updated to ${formatPaymentVerificationLabel(nextPayStatus)}.`
+          : `Order ${order.orderNumber} updated to ${ORDER_STATUS_LABELS[status]}.`,
+        'success'
+      );
     } catch {
       onNotify('Could not update order status.', 'error');
     }
@@ -574,9 +619,9 @@ export function AdminDashboard({
 
   const handleAddCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = newCouponCode.trim().toUpperCase();
+    const clean = newCouponCode.trim().toUpperCase().replace(/[^A-Z0-9_\-]/g, '').slice(0, 32);
     if (clean.length < 3) {
-      onNotify('Coupon code must be at least 3 characters.', 'error');
+      onNotify('Coupon code must be at least 3 letters/numbers.', 'error');
       return;
     }
     try {
@@ -594,7 +639,36 @@ export function AdminDashboard({
       onCouponsChanged();
       onNotify(`Coupon ${clean} saved.`, 'success');
     } catch {
-      onNotify('Could not save coupon.', 'error');
+      onNotify('Could not save coupon. Check your admin access and try again.', 'error');
+    }
+  };
+
+  const handleDeleteCoupon = async (coupon: Coupon) => {
+    if (deletingCouponId) return;
+    setDeletingCouponId(coupon.id);
+    try {
+      await deleteCouponFromFirestore(coupon.id);
+      onCouponDeleted?.(coupon.id);
+      onCouponsChanged();
+      onNotify(`Deleted coupon ${coupon.code}.`, 'success');
+    } catch {
+      onNotify(`Could not delete coupon ${coupon.code}. Please confirm admin access.`, 'error');
+    } finally {
+      setDeletingCouponId(null);
+    }
+  };
+
+  const handleSeedStarterCoupons = async () => {
+    if (seedingCoupons) return;
+    setSeedingCoupons(true);
+    try {
+      await Promise.all(DEFAULT_COUPONS.map((c) => saveCouponToFirestore(c)));
+      onCouponsChanged();
+      onNotify('Starter coupons added to your store.', 'success');
+    } catch {
+      onNotify('Could not add starter coupons.', 'error');
+    } finally {
+      setSeedingCoupons(false);
     }
   };
 
@@ -931,7 +1005,27 @@ export function AdminDashboard({
                           </button>
                         </td>
                         <td className="py-2.5 px-4 font-mono-num text-xs text-[#64748B]">{p.barcode}</td>
-                        <td className="py-2.5 px-4 font-medium">{p.name}</td>
+                        <td className="py-2.5 px-4 font-medium">
+                          <p>{p.name}</p>
+                          {p.colorVariants && p.colorVariants.length > 0 && (
+                            <div className="flex items-center gap-1 mt-1 flex-wrap">
+                              {p.colorVariants.slice(0, 6).map((cv) => {
+                                const avail = isColorVariantAvailable(cv);
+                                return (
+                                  <span
+                                    key={cv.name}
+                                    title={`${cv.name}: ${avail ? `${cv.stockQty} left` : 'Not Available'}`}
+                                    className={`w-3 h-3 rounded-full border border-black/20 ${avail ? '' : 'opacity-35 ring-1 ring-rose-400'}`}
+                                    style={{ backgroundColor: cv.hex }}
+                                  />
+                                );
+                              })}
+                              <span className="text-[10px] text-[#64748B] font-mono-num">
+                                {p.colorVariants.length} colors
+                              </span>
+                            </div>
+                          )}
+                        </td>
                         <td className="py-2.5 px-4 text-xs text-[#64748B]">{CATEGORY_MAP.get(p.category)?.label}</td>
                         <td className="py-2.5 px-4 font-mono-num text-right">{formatINR(p.price)}</td>
                         <td className={`py-2.5 px-4 font-mono-num text-right font-medium ${p.stockQty === 0 ? 'text-rose-600' : p.stockQty <= 5 ? 'text-amber-600' : ''}`}>
@@ -1053,8 +1147,36 @@ export function AdminDashboard({
             <AdminOrdersReturnsPanel
               mode="orders"
               orders={orders}
+              customers={customers}
+              posBillsCount={posBills.length}
               settings={settings}
               onUpdateOrder={handleOrderStatusChange}
+              onDeleteOrder={async (order) => {
+                try {
+                  await deleteOrderFromFirestore(order.id);
+                  setOrders((prev) => prev.filter((o) => o.id !== order.id));
+                  onNotify(`Deleted order ${order.orderNumber}.`, 'success');
+                } catch {
+                  onNotify('Could not delete order.', 'error');
+                }
+              }}
+              onEraseAllOrdersAndInvoices={async () => {
+                try {
+                  const res = await eraseAllOrdersAndInvoicesFromFirestore();
+                  setOrders([]);
+                  setPosBills([]);
+                  try {
+                    localStorage.removeItem('devitex_guest_orders_v1');
+                    localStorage.removeItem('devitex_guest_orders_v2');
+                  } catch {}
+                  onNotify(
+                    `Erased ${res.deletedOrders} order(s) and ${res.deletedBills} showroom bill(s). Store is now completely fresh!`,
+                    'success'
+                  );
+                } catch {
+                  onNotify('Could not erase orders & invoices. Confirm you are signed in as Admin.', 'error');
+                }
+              }}
               onOpenInvoice={onOpenInvoice}
               onNotify={onNotify}
             />
@@ -1065,8 +1187,19 @@ export function AdminDashboard({
             <AdminOrdersReturnsPanel
               mode="returns"
               orders={orders}
+              customers={customers}
+              posBillsCount={posBills.length}
               settings={settings}
               onUpdateOrder={handleOrderStatusChange}
+              onDeleteOrder={async (order) => {
+                try {
+                  await deleteOrderFromFirestore(order.id);
+                  setOrders((prev) => prev.filter((o) => o.id !== order.id));
+                  onNotify(`Deleted return order ${order.orderNumber}.`, 'success');
+                } catch {
+                  onNotify('Could not delete return order.', 'error');
+                }
+              }}
               onOpenInvoice={onOpenInvoice}
               onNotify={onNotify}
             />
@@ -1145,32 +1278,53 @@ export function AdminDashboard({
               </form>
 
               <div className="lg:col-span-2 space-y-3">
-                {coupons.map((c) => (
-                  <div
-                    key={c.id}
-                    className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex items-center justify-between gap-4"
-                  >
-                    <div>
-                      <p className="font-mono-num text-sm font-semibold">{c.code}</p>
-                      <p className="text-xs text-[#64748B]">
-                        {c.type === 'percent' ? `${c.value}% off` : `${formatINR(c.value)} flat off`} · Min order {formatINR(c.minOrder)}
+                {coupons.length === 0 ? (
+                  <div className="p-8 rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-center space-y-3">
+                    <Tag className="w-6 h-6 text-[#94A3B8] mx-auto" />
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                        No active coupons yet
                       </p>
-                      {c.description && <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-0.5">{c.description}</p>}
+                      <p className="text-xs text-[#64748B]">
+                        Create a custom coupon on the left, or load starter offers anytime.
+                      </p>
                     </div>
                     <button
                       type="button"
-                      onClick={async () => {
-                        await deleteCouponFromFirestore(c.id);
-                        onCouponsChanged();
-                        onNotify(`Deleted coupon ${c.code}.`, 'info');
-                      }}
-                      aria-label={`Delete coupon ${c.code}`}
-                      className="p-2 text-[#94A3B8] hover:text-rose-600 cursor-pointer"
+                      disabled={seedingCoupons}
+                      onClick={handleSeedStarterCoupons}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#1E293B] hover:border-[#1D4ED8] text-xs font-medium cursor-pointer disabled:opacity-50"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      {seedingCoupons ? 'Loading…' : 'Load Starter Coupons'}
                     </button>
                   </div>
-                ))}
+                ) : (
+                  coupons.map((c) => (
+                    <div
+                      key={c.id}
+                      className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex items-center justify-between gap-4"
+                    >
+                      <div>
+                        <p className="font-mono-num text-sm font-semibold">{c.code}</p>
+                        <p className="text-xs text-[#64748B]">
+                          {c.type === 'percent' ? `${c.value}% off` : `${formatINR(c.value)} flat off`} · Min order {formatINR(c.minOrder)}
+                        </p>
+                        {c.description && <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-0.5">{c.description}</p>}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={deletingCouponId === c.id}
+                        onClick={() => handleDeleteCoupon(c)}
+                        aria-label={`Delete coupon ${c.code}`}
+                        title={`Delete coupon ${c.code}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-transparent text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:border-rose-200 dark:hover:border-rose-900 cursor-pointer disabled:opacity-40 transition-colors text-xs font-medium"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>{deletingCouponId === c.id ? 'Deleting…' : 'Delete'}</span>
+                      </button>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -1181,6 +1335,8 @@ export function AdminDashboard({
               customers={customers}
               orders={orders}
               reviews={reviews}
+              currentAdminUid={user?.uid}
+              actorIsOwner={Boolean(adminAccess?.isOwner)}
               onCustomerUpdated={(upd) =>
                 setCustomers((prev) => prev.map((c) => (c.userId === upd.userId ? upd : c)))
               }
@@ -1410,14 +1566,20 @@ export function AdminDashboard({
                 </label>
 
                 <label className="space-y-1 text-xs">
-                  <span className="font-medium text-[#475569] dark:text-[#94A3B8]">Stock Quantity *</span>
+                  <span className="font-medium text-[#475569] dark:text-[#94A3B8]">
+                    Stock Quantity *{' '}
+                    {editingProduct.colorVariants && editingProduct.colorVariants.length > 0 && (
+                      <span className="text-[10px] text-[#1D4ED8] dark:text-[#60A5FA]">(auto-synced from colors)</span>
+                    )}
+                  </span>
                   <input
                     type="number"
                     min={0}
                     required
+                    readOnly={Boolean(editingProduct.colorVariants && editingProduct.colorVariants.length > 0)}
                     value={editingProduct.stockQty}
                     onChange={(e) => setEditingProduct({ ...editingProduct, stockQty: Number(e.target.value) })}
-                    className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                    className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155] read-only:opacity-75"
                   />
                 </label>
 
@@ -1442,6 +1604,25 @@ export function AdminDashboard({
                   />
                 </label>
               </div>
+
+              <AdminColorVariantsEditor
+                variants={editingProduct.colorVariants || []}
+                onChange={(nextVariants) => {
+                  const syncedStock =
+                    nextVariants.length > 0
+                      ? getEffectiveProductStock({
+                          stockQty: editingProduct.stockQty,
+                          colorVariants: nextVariants,
+                        })
+                      : editingProduct.stockQty;
+                  setEditingProduct({
+                    ...editingProduct,
+                    colorVariants: nextVariants,
+                    stockQty: syncedStock,
+                  });
+                }}
+                onNotify={onNotify}
+              />
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
                 <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" className="accent-[#1D4ED8]" checked={Boolean(editingProduct.featured)} onChange={(e) => setEditingProduct({ ...editingProduct, featured: e.target.checked })} />Featured</label>

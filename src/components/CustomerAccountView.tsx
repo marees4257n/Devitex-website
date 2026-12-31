@@ -58,6 +58,8 @@ import {
 } from '../utils/account';
 import {
   DELIVERY_OPTIONS,
+  formatPaymentMethodLabel,
+  formatPaymentVerificationLabel,
   getFacebookLabel,
   getFacebookUrl,
   getInstagramLabel,
@@ -170,22 +172,73 @@ export function CustomerAccountView({
         key={order.id}
         className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#F1F5F9] dark:border-[#1E293B]">
-          <div>
-            <p className="font-mono-num text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-              {order.orderNumber}
-              {isGuest && <span className="ml-2 text-[11px] font-sans font-normal text-[#64748B]">(Guest)</span>}
-            </p>
-            <p className="text-xs text-[#64748B]">
-              {new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}
-              {DELIVERY_OPTIONS[order.deliveryMethod]?.label} · {order.paymentMethod.replace('_', ' ').toUpperCase()} ({order.paymentStatus})
-            </p>
+        <div className="space-y-3 pb-3 border-b border-[#F1F5F9] dark:border-[#1E293B]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-full bg-[#DBEAFE] dark:bg-[#1E3A8A]/50 text-[#1D4ED8] dark:text-[#93C5FD] font-semibold text-xs flex items-center justify-center shrink-0">
+                {(order.customerName || 'G')
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((p) => p[0]?.toUpperCase() || '')
+                  .join('') || 'G'}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                    {order.customerName || 'Guest Customer'}
+                  </p>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]">
+                    {isGuest ? 'Guest Order' : 'Customer Profile'}
+                  </span>
+                </div>
+                <p className="text-[11px] font-mono-num text-[#64748B]">
+                  Order #{order.orderNumber}
+                </p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="font-mono-num text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                {formatMoney(order.total, currency)}
+              </p>
+              <p className={`text-xs font-semibold ${isCancelled ? 'text-rose-600' : isReturnFlow ? 'text-amber-600' : 'text-[#1D4ED8] dark:text-[#60A5FA]'}`}>
+                {ORDER_STATUS_LABELS[order.status] || order.status}
+              </p>
+            </div>
           </div>
-          <div className="text-right">
-            <p className="font-mono-num text-base font-semibold">{formatMoney(order.total, currency)}</p>
-            <p className={`text-xs font-medium ${isCancelled ? 'text-rose-600' : isReturnFlow ? 'text-amber-600' : 'text-[#1D4ED8] dark:text-[#60A5FA]'}`}>
-              {ORDER_STATUS_LABELS[order.status] || order.status}
-            </p>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+            <div className="px-3 py-2 rounded-lg bg-[#F8FAFC] dark:bg-[#020617]/60 border border-[#E2E8F0]/80 dark:border-[#1E293B]">
+              <p className="text-[#64748B] uppercase tracking-wider text-[10px] font-medium">Placed On</p>
+              <p className="font-medium text-[#0F172A] dark:text-[#E2E8F0] mt-0.5">
+                {new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </p>
+            </div>
+            <div className="px-3 py-2 rounded-lg bg-[#F8FAFC] dark:bg-[#020617]/60 border border-[#E2E8F0]/80 dark:border-[#1E293B]">
+              <p className="text-[#64748B] uppercase tracking-wider text-[10px] font-medium">Delivery</p>
+              <p className="font-medium text-[#0F172A] dark:text-[#E2E8F0] mt-0.5 truncate">
+                {DELIVERY_OPTIONS[order.deliveryMethod]?.label || 'Standard Delivery'}
+              </p>
+            </div>
+            <div className="col-span-2 sm:col-span-1 px-3 py-2 rounded-lg bg-[#F8FAFC] dark:bg-[#020617]/60 border border-[#E2E8F0]/80 dark:border-[#1E293B]">
+              <p className="text-[#64748B] uppercase tracking-wider text-[10px] font-medium">Payment</p>
+              <p className="font-medium text-[#0F172A] dark:text-[#E2E8F0] mt-0.5">
+                {formatPaymentMethodLabel(order.paymentMethod)}{' '}
+                <span
+                  className={
+                    order.paymentStatus === 'paid'
+                      ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                      : order.paymentStatus === 'failed'
+                      ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                      : order.paymentStatus === 'refunded'
+                      ? 'text-amber-700 dark:text-amber-400 font-semibold'
+                      : 'text-amber-700 dark:text-amber-300 font-semibold'
+                  }
+                >
+                  · {formatPaymentVerificationLabel(order.paymentStatus)}
+                </span>
+              </p>
+            </div>
           </div>
         </div>
 
@@ -218,7 +271,19 @@ export function CustomerAccountView({
         <ul className="text-xs text-[#475569] dark:text-[#94A3B8] space-y-1 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
           {order.items.map((it, i) => (
             <li key={`${it.productId}_${i}`} className="flex justify-between gap-2">
-              <span>{it.qty}× {it.name} <span className="font-mono-num text-[#94A3B8]">({it.barcode})</span></span>
+              <span className="inline-flex items-center flex-wrap gap-1.5">
+                <span>{it.qty}× {it.name}</span>
+                {it.selectedColor && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#334155] dark:text-[#E2E8F0] bg-[#F1F5F9] dark:bg-[#1E293B] px-1.5 py-0.5 rounded-full">
+                    <span
+                      className="w-2 h-2 rounded-full border border-black/20"
+                      style={{ backgroundColor: it.selectedColorHex || '#1D4ED8' }}
+                    />
+                    {it.selectedColor}
+                  </span>
+                )}
+                <span className="font-mono-num text-[#94A3B8]">({it.barcode})</span>
+              </span>
               <span className="font-mono-num">{formatMoney(it.price * it.qty, currency)}</span>
             </li>
           ))}

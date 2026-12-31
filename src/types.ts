@@ -54,6 +54,14 @@ export interface CommunicationPreferences {
   newArrivals: boolean;
 }
 
+export interface ProductColorVariant {
+  name: string;
+  hex: string;
+  stockQty: number;
+  available?: boolean;
+  imageUrl?: string;
+}
+
 export interface Product {
   id: string;
   barcode: string;
@@ -65,6 +73,7 @@ export interface Product {
   unit?: string;
   description?: string;
   imageUrl?: string;
+  colorVariants?: ProductColorVariant[];
   featured?: boolean;
   isNewArrival?: boolean;
   isBestSeller?: boolean;
@@ -132,6 +141,8 @@ export interface PromoSlide {
   productBarcode?: string;
   sortOrder: number;
   active: boolean;
+  startAt?: string;
+  endAt?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -169,6 +180,8 @@ export interface CartItem {
   qty: number;
   imageUrl?: string;
   maxStock: number;
+  selectedColor?: string;
+  selectedColorHex?: string;
 }
 
 export interface Coupon {
@@ -188,6 +201,8 @@ export interface OrderItem {
   category: CategoryId;
   price: number;
   qty: number;
+  selectedColor?: string;
+  selectedColorHex?: string;
 }
 
 export interface OrderRecord {

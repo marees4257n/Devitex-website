@@ -3,16 +3,20 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  ExternalLink,
   Loader2,
   MapPin,
   Minus,
   Plus,
   Printer,
   QrCode,
+  RotateCcw,
+  Smartphone,
   Tag,
   Trash2,
   Truck,
   X,
+  XCircle,
 } from 'lucide-react';
 import { UpiPaymentPanel } from './UpiPaymentPanel';
 import type { User } from 'firebase/auth';
@@ -32,11 +36,14 @@ import type {
   UserProfile,
 } from '../types';
 import {
+  buildUpiAppLinks,
   buildUpiUri,
   calculateOrderTotals,
   checkPincodeDelivery,
   DELIVERY_OPTIONS,
   formatINR,
+  getCartItemKey,
+  normalizeUpiId,
   type PincodeCheckResult,
   verifyPincodeRealTime,
 } from '../utils/commerce';
@@ -79,8 +86,8 @@ export function CartCheckoutDrawer({
   onNotify,
   t,
 }: CartCheckoutDrawerProps) {
-  // Flow: cart -> checkout (address) -> payment (UPI QR + App + UTR) -> success (Order Placed & Thank You!)
-  const [step, setStep] = useState<'cart' | 'checkout' | 'payment' | 'success'>(initialStep);
+  // Flow: cart -> checkout (address) -> payment (UPI QR + App) -> success (Your Order Placed!) | payment_cancelled (Pay Again)
+  const [step, setStep] = useState<'cart' | 'checkout' | 'payment' | 'payment_cancelled' | 'success'>(initialStep);
   const [guestMode, setGuestMode] = useState(false);
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
@@ -89,8 +96,11 @@ export function CartCheckoutDrawer({
   // Standard Delivery only & UPI Only
   const deliveryMethod: DeliveryMethod = 'standard';
   const paymentMethod: PaymentMethod = 'gpay_upi';
-  const [upiRef, setUpiRef] = useState('');
   const [draftOrderNumber, setDraftOrderNumber] = useState('');
+  const [appPickerOpen, setAppPickerOpen] = useState(false);
+  const [upiAppLaunched, setUpiAppLaunched] = useState(false);
+  const [showReturnPrompt, setShowReturnPrompt] = useState(false);
+  const [lastLaunchedApp, setLastLaunchedApp] = useState('');
 
   const [customerName, setCustomerName] = useState(profile?.displayName || user?.displayName || '');
   const [customerEmail, setCustomerEmail] = useState(profile?.email || user?.email || '');
@@ -110,8 +120,40 @@ export function CartCheckoutDrawer({
   useEffect(() => {
     if (open) {
       setStep(initialStep);
+      setAppPickerOpen(false);
+      setUpiAppLaunched(false);
+      setShowReturnPrompt(false);
     }
   }, [open, initialStep]);
+
+  // Detect user returning from GPay / PhonePe / Paytm / UPI app so we ask if payment succeeded or was cancelled
+  useEffect(() => {
+    if (!open || step !== 'payment' || !upiAppLaunched) return;
+    let hiddenAt = 0;
+
+    const triggerReturnCheck = () => {
+      setShowReturnPrompt(true);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+      } else if (hiddenAt === 0 || Date.now() - hiddenAt > 250) {
+        triggerReturnCheck();
+      }
+    };
+
+    const handleFocus = () => {
+      triggerReturnCheck();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [open, step, upiAppLaunched]);
 
   useEffect(() => {
     if (profile) {
@@ -156,10 +198,7 @@ export function CartCheckoutDrawer({
     };
   }, [pincode]);
 
-  const merchantUpi =
-    settings.upiId && settings.upiId.trim().toLowerCase() !== 'devitex@okaxis'
-      ? settings.upiId.trim()
-      : 'msqr.deviempire.sib';
+  const merchantUpi = normalizeUpiId(settings.upiId);
 
   const totals = useMemo(
     () =>
@@ -185,6 +224,61 @@ export function CartCheckoutDrawer({
         : '',
     [draftOrderNumber, merchantUpi, settings.storeName, totals.total]
   );
+
+  const isAndroid = useMemo(() => {
+    if (typeof navigator === 'undefined') return false;
+    return /android/i.test(navigator.userAgent);
+  }, []);
+
+  const upiAppLinks = useMemo(
+    () =>
+      buildUpiAppLinks({
+        upiId: merchantUpi,
+        merchantName: settings.storeName,
+        amount: totals.total,
+        orderNumber: draftOrderNumber || 'DVX-ORDER',
+      }),
+    [merchantUpi, settings.storeName, totals.total, draftOrderNumber]
+  );
+
+  const upiAppChoices = [
+    {
+      id: 'gpay',
+      label: 'Google Pay (GPay)',
+      shortLabel: 'GPay',
+      subtitle: 'Fast UPI payment',
+      badge: 'GP',
+      badgeClass: 'bg-blue-600 text-white',
+      href: isAndroid ? upiAppLinks.gpayAndroid : upiAppLinks.gpay,
+    },
+    {
+      id: 'phonepe',
+      label: 'PhonePe',
+      shortLabel: 'PhonePe',
+      subtitle: 'UPI & bank transfer',
+      badge: 'Pe',
+      badgeClass: 'bg-purple-700 text-white',
+      href: isAndroid ? upiAppLinks.phonepeAndroid : upiAppLinks.phonepe,
+    },
+    {
+      id: 'paytm',
+      label: 'Paytm UPI',
+      shortLabel: 'Paytm',
+      subtitle: 'Paytm app UPI',
+      badge: 'PT',
+      badgeClass: 'bg-sky-500 text-white',
+      href: isAndroid ? upiAppLinks.paytmAndroid : upiAppLinks.paytm,
+    },
+    {
+      id: 'any',
+      label: 'Any UPI App',
+      shortLabel: 'UPI App',
+      subtitle: 'BHIM, Amazon Pay, Cred & more',
+      badge: '₹',
+      badgeClass: 'bg-[#0F172A] text-white dark:bg-[#2563EB]',
+      href: upiAppLinks.universal,
+    },
+  ];
 
   if (!open) return null;
 
@@ -246,17 +340,40 @@ export function CartCheckoutDrawer({
     if (!draftOrderNumber) {
       setDraftOrderNumber(`DVX-${String(Date.now()).slice(-6)}`);
     }
-    setUpiRef('');
+    setAppPickerOpen(false);
+    setUpiAppLaunched(false);
+    setShowReturnPrompt(false);
+    setLastLaunchedApp('');
     setStep('payment');
   };
 
-  // Step 3 -> Step 4: ONLY create order & show "Thank You" AFTER payment confirmation (UTR entered!)
+  // User clicked a UPI app inside the Buy Now picker — launch deep link & watch for return redirect
+  const handleSelectUpiApp = (appLabel: string) => {
+    setAppPickerOpen(false);
+    setLastLaunchedApp(appLabel);
+    setUpiAppLaunched(true);
+    setShowReturnPrompt(false);
+    onNotify(`Opening ${appLabel} with ${formatINR(totals.total)} pre-filled…`, 'info');
+  };
+
+  // User exited / cancelled without completing payment — do NOT save any order!
+  const handleCancelPayment = () => {
+    setAppPickerOpen(false);
+    setUpiAppLaunched(false);
+    setShowReturnPrompt(false);
+    setStep('payment_cancelled');
+    onNotify('Payment cancelled. No order was placed.', 'info');
+  };
+
+  const handlePayAgain = () => {
+    setUpiAppLaunched(false);
+    setShowReturnPrompt(false);
+    setStep('payment');
+    setAppPickerOpen(true);
+  };
+
+  // Step 3 -> Step 4: Create order & show "Your Order Placed" after user completes UPI payment (NO UTR required!)
   const handleConfirmPaymentAndPlaceOrder = async () => {
-    const cleanRef = upiRef.trim();
-    if (cleanRef.length < 6) {
-      onNotify('Please complete UPI payment and enter your 6+ digit UTR / Transaction Ref number.', 'error');
-      return;
-    }
     if (items.length === 0) return;
 
     const isGuest = !user;
@@ -266,6 +383,7 @@ export function CartCheckoutDrawer({
     const finalCity = pinCheck?.city || city.trim() || pinCheck?.district || 'Erode';
     const finalDistrict = pinCheck?.district || district.trim() || finalCity;
     const orderNum = draftOrderNumber || `DVX-${String(Date.now()).slice(-6)}`;
+    const autoRef = `UPI-${orderNum}`;
 
     setSubmitting(true);
     try {
@@ -284,16 +402,16 @@ export function CartCheckoutDrawer({
         deliveryMethod,
         deliveryFee: totals.deliveryFee,
         paymentMethod,
-        // Keep 'pending' until Admin verifies the UTR credit against the bank statement.
+        // Keep 'pending' until store team verifies the actual UPI credit in bank statement.
         paymentStatus: 'pending',
-        paymentRef: cleanRef,
+        paymentRef: autoRef,
         couponCode: totals.couponValid ? appliedCoupon?.code : '',
         discount: totals.discount,
         gstAmount: totals.gstAmount,
         subtotal: totals.subtotal,
         total: totals.total,
         status: 'placed',
-        trackingNote: `Payment Ref: ${cleanRef} submitted. Standard Delivery (${pinCheck?.etaLabel || '1–5 business days'}${pinCheck?.expectedDateRange ? `, Est. ${pinCheck.expectedDateRange}` : ''}).`,
+        trackingNote: `UPI payment confirmed by customer (${autoRef}). Standard Delivery (${pinCheck?.etaLabel || '1–5 business days'}${pinCheck?.expectedDateRange ? `, Est. ${pinCheck.expectedDateRange}` : ''}).`,
         items: items.map((it) => ({
           productId: it.productId,
           barcode: it.barcode,
@@ -301,6 +419,8 @@ export function CartCheckoutDrawer({
           category: it.category,
           price: it.price,
           qty: it.qty,
+          ...(it.selectedColor ? { selectedColor: it.selectedColor } : {}),
+          ...(it.selectedColorHex ? { selectedColorHex: it.selectedColorHex } : {}),
         })),
       };
 
@@ -334,12 +454,14 @@ export function CartCheckoutDrawer({
       setCouponInput('');
       setCouponMsg('');
       setDraftOrderNumber('');
+      setUpiAppLaunched(false);
+      setShowReturnPrompt(false);
       setStep('success');
       triggerBrowserPushNotification(
         `DEVITEX Order ${created.orderNumber}`,
-        `Order placed for ${formatINR(created.total)} (UPI Ref: ${cleanRef}). View invoice & tracking inside Orders.`
+        `Your order is placed for ${formatINR(created.total)}. View invoice & tracking inside Orders.`
       );
-      onNotify(`Payment ref submitted! Order ${created.orderNumber} placed.`, 'success');
+      onNotify(`Your order ${created.orderNumber} is placed! Thank you.`, 'success');
     } catch {
       onNotify('Could not place order. Please check your details and try again.', 'error');
     } finally {
@@ -361,8 +483,10 @@ export function CartCheckoutDrawer({
       : step === 'checkout'
       ? 'Delivery Address'
       : step === 'payment'
-      ? 'Complete UPI Payment'
-      : 'Order Confirmed';
+      ? 'Pay via UPI'
+      : step === 'payment_cancelled'
+      ? 'Payment Cancelled'
+      : 'Your Order Placed';
 
   return (
     <div
@@ -371,7 +495,7 @@ export function CartCheckoutDrawer({
       aria-modal="true"
       aria-label={t.cartTitle}
     >
-      <div className="w-full max-w-lg h-full bg-white dark:bg-[#0F172A] border-l border-[#E2E8F0] dark:border-[#1E293B] flex flex-col shadow-2xl">
+      <div className="relative w-full max-w-lg h-full bg-white dark:bg-[#0F172A] border-l border-[#E2E8F0] dark:border-[#1E293B] flex flex-col shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] dark:border-[#1E293B]">
           <div>
@@ -382,7 +506,7 @@ export function CartCheckoutDrawer({
               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-0.5">
                 {step === 'checkout'
                   ? 'Step 1 of 2 · Verify Tamil Nadu delivery address'
-                  : 'Step 2 of 2 · Pay via UPI & enter UTR to place your order'}
+                  : 'Step 2 of 2 · Scan QR or tap Buy Now to select UPI app'}
               </p>
             )}
           </div>
@@ -403,11 +527,14 @@ export function CartCheckoutDrawer({
             <div className="text-center py-6 space-y-5">
               <CheckCircle2 className="w-14 h-14 text-emerald-600 mx-auto" />
               <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-600 dark:text-emerald-400">
+                  Your Order Placed
+                </p>
                 <h3 className="font-display text-3xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
                   Thank you, {confirmedOrder.customerName}
                 </h3>
                 <p className="text-sm text-[#475569] dark:text-[#CBD5E1]">
-                  Order <span className="font-mono-num font-semibold text-[#0F172A] dark:text-[#F8FAFC]">{confirmedOrder.orderNumber}</span> placed successfully! Our store team will verify your UPI payment and dispatch promptly.
+                  Order <span className="font-mono-num font-semibold text-[#0F172A] dark:text-[#F8FAFC]">{confirmedOrder.orderNumber}</span> has been placed successfully! Our store team will verify the UPI payment and dispatch promptly.
                 </p>
               </div>
 
@@ -417,7 +544,7 @@ export function CartCheckoutDrawer({
                   <span className="font-medium font-mono-num">UPI · {merchantUpi}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#64748B]">UTR / Payment Ref</span>
+                  <span className="text-[#64748B]">Order Ref</span>
                   <span className="font-semibold font-mono-num text-emerald-700 dark:text-emerald-400">
                     {confirmedOrder.paymentRef}
                   </span>
@@ -469,9 +596,115 @@ export function CartCheckoutDrawer({
                 </button>
               </div>
             </div>
+          ) : step === 'payment_cancelled' ? (
+            /* Payment Cancelled State — shown if customer exits without paying */
+            <div className="text-center py-8 space-y-5">
+              <div className="w-16 h-16 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 flex items-center justify-center mx-auto">
+                <XCircle className="w-9 h-9 text-rose-600 dark:text-rose-400" />
+              </div>
+              <div className="space-y-2 max-w-sm mx-auto">
+                <h3 className="font-display text-3xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                  Payment Cancelled
+                </h3>
+                <p className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
+                  You exited without completing the UPI payment. <strong>No order was placed</strong> and your bag items are safely saved.
+                </p>
+              </div>
+
+              <div className="text-left bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] rounded-xl p-4 space-y-2 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-[#64748B]">Pending Amount</span>
+                  <span className="font-mono-num font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                    {formatINR(totals.total)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#64748B]">UPI ID</span>
+                  <span className="font-mono-num font-medium text-[#1D4ED8] dark:text-[#60A5FA]">
+                    {merchantUpi}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#64748B]">Status</span>
+                  <span className="font-semibold text-rose-600 dark:text-rose-400">
+                    Cancelled · Not Paid
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={handlePayAgain}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Pay Again · {formatINR(totals.total)}
+                </button>
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStep('checkout')}
+                    className="px-4 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#334155] text-xs font-medium text-[#334155] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer"
+                  >
+                    Edit Address
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeAndReset}
+                    className="px-4 py-2 rounded-lg text-xs font-medium text-[#64748B] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
           ) : step === 'payment' ? (
-            /* Step 3: UPI Payment Screen — order NOT created yet! */
+            /* Step 3: UPI QR + Buy Now -> UPI App Picker -> Return Redirect Status */
             <div className="space-y-4">
+              {(showReturnPrompt || upiAppLaunched) && (
+                <div
+                  role="region"
+                  aria-label="UPI payment status confirmation"
+                  className={`p-4 rounded-2xl border-2 space-y-3 ${
+                    showReturnPrompt
+                      ? 'border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40'
+                      : 'border-[#93C5FD] dark:border-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#1E3A8A]/25'
+                  }`}
+                >
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                      {showReturnPrompt
+                        ? `Returned from ${lastLaunchedApp || 'UPI App'} — did you pay?`
+                        : `Complete ${formatINR(totals.total)} in ${lastLaunchedApp || 'your UPI app'}`}
+                    </p>
+                    <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                      {showReturnPrompt
+                        ? 'Confirm below to redirect to Order Placed or Payment Cancelled.'
+                        : 'Once you return after paying, confirm below to place your order or cancel.'}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleConfirmPaymentAndPlaceOrder}
+                      className="py-2.5 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {submitting ? 'Placing Order…' : 'Paid · Place Order'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleCancelPayment}
+                      className="py-2.5 px-3 rounded-full border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#0F172A] text-rose-600 dark:text-rose-400 hover:bg-rose-50 text-xs font-semibold cursor-pointer"
+                    >
+                      Not Paid · Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] text-xs space-y-1.5">
                 <div className="flex justify-between gap-2">
                   <span className="text-[#64748B]">Deliver To</span>
@@ -495,14 +728,12 @@ export function CartCheckoutDrawer({
                 amount={totals.total}
                 orderNumber={draftOrderNumber || 'DVX-ORDER'}
                 upiUri={upiUri}
-                upiRef={upiRef}
-                onUpiRefChange={setUpiRef}
                 whatsappNumber={settings.whatsappNumber}
                 onNotify={onNotify}
               />
 
               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] text-center leading-relaxed">
-                Your order will be confirmed and placed only after you complete the UPI payment and enter your <strong>6+ digit UTR / Transaction Ref</strong> above.
+                Tap <strong>Buy Now</strong> below to choose your UPI app and pay <strong>{formatINR(totals.total)}</strong>. When you return here, you will see Order Placed or Payment Cancelled.
               </p>
             </div>
           ) : step === 'cart' ? (
@@ -520,13 +751,24 @@ export function CartCheckoutDrawer({
             ) : (
               <>
                 <div className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
-                  {items.map((item) => (
-                    <div key={item.productId} className="py-4 flex items-start justify-between gap-4">
+                  {items.map((item) => {
+                    const itemKey = getCartItemKey(item);
+                    return (
+                    <div key={itemKey} className="py-4 flex items-start justify-between gap-4">
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-mono-num text-[#94A3B8]">#{item.barcode}</p>
                         <p className="text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] truncate">
                           {item.name}
                         </p>
+                        {item.selectedColor && (
+                          <p className="inline-flex items-center gap-1.5 mt-1 px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[11px] font-medium text-[#334155] dark:text-[#E2E8F0]">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                              style={{ backgroundColor: item.selectedColorHex || '#1D4ED8' }}
+                            />
+                            {item.selectedColor}
+                          </p>
+                        )}
                         <p className="text-sm font-mono-num text-[#334155] dark:text-[#CBD5E1] mt-0.5">
                           {formatINR(item.price)}
                         </p>
@@ -534,7 +776,7 @@ export function CartCheckoutDrawer({
                           <button
                             type="button"
                             aria-label={`Decrease quantity for ${item.name}`}
-                            onClick={() => onUpdateQty(item.productId, item.qty - 1)}
+                            onClick={() => onUpdateQty(itemKey, item.qty - 1)}
                             className="p-1.5 text-[#475569] dark:text-[#CBD5E1] cursor-pointer"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -544,7 +786,7 @@ export function CartCheckoutDrawer({
                             type="button"
                             aria-label={`Increase quantity for ${item.name}`}
                             disabled={item.qty >= item.maxStock}
-                            onClick={() => onUpdateQty(item.productId, item.qty + 1)}
+                            onClick={() => onUpdateQty(itemKey, item.qty + 1)}
                             className="p-1.5 text-[#475569] dark:text-[#CBD5E1] disabled:opacity-40 cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -557,7 +799,7 @@ export function CartCheckoutDrawer({
                         </span>
                         <button
                           type="button"
-                          onClick={() => onRemoveItem(item.productId)}
+                          onClick={() => onRemoveItem(itemKey)}
                           aria-label={`Remove ${item.name}`}
                           className="text-[#94A3B8] hover:text-rose-600 p-1 cursor-pointer"
                         >
@@ -565,7 +807,8 @@ export function CartCheckoutDrawer({
                         </button>
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
 
                 {/* Coupon Section */}
@@ -835,7 +1078,7 @@ export function CartCheckoutDrawer({
         </div>
 
         {/* Footer Totals & CTA */}
-        {step !== 'success' && items.length > 0 && (
+        {step !== 'success' && step !== 'payment_cancelled' && items.length > 0 && (
           <div className="px-6 py-4 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC]/80 dark:bg-[#020617]/60 space-y-3">
             <div className="space-y-1 text-xs">
               <div className="flex justify-between text-[#475569] dark:text-[#94A3B8]">
@@ -902,28 +1145,114 @@ export function CartCheckoutDrawer({
                 </button>
               </div>
             ) : (
-              <div className="flex gap-2">
+              <div className="space-y-2">
                 <button
                   type="button"
-                  onClick={() => setStep('checkout')}
-                  className="px-4 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] text-sm font-medium cursor-pointer"
+                  disabled={submitting}
+                  onClick={() => setAppPickerOpen(true)}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] disabled:bg-[#CBD5E1] dark:disabled:bg-[#334155] disabled:text-[#64748B] text-white text-sm font-semibold cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
                 >
-                  Back
+                  <Smartphone className="w-4 h-4" />
+                  {submitting ? 'Processing…' : `Buy Now · ${formatINR(totals.total)}`}
                 </button>
-                <button
-                  type="button"
-                  disabled={submitting || upiRef.trim().length < 6}
-                  onClick={handleConfirmPaymentAndPlaceOrder}
-                  className="flex-1 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-[#CBD5E1] dark:disabled:bg-[#334155] disabled:text-[#64748B] text-white text-sm font-semibold cursor-pointer transition-colors"
-                >
-                  {submitting
-                    ? 'Placing Order…'
-                    : upiRef.trim().length < 6
-                    ? 'Enter UTR After Paying'
-                    : 'I Have Paid · Place Order'}
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => setStep('checkout')}
+                    className="px-4 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#334155] text-xs font-medium cursor-pointer"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleCancelPayment}
+                    className="flex-1 py-2 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100 text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    Cancel Payment
+                  </button>
+                </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Buy Now -> Select UPI App Picker Overlay */}
+        {appPickerOpen && step === 'payment' && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Select UPI app to pay"
+            className="absolute inset-0 z-20 flex items-end justify-center bg-[#020617]/55 backdrop-blur-[2px]"
+          >
+            <div className="w-full bg-white dark:bg-[#0F172A] border-t border-[#E2E8F0] dark:border-[#1E293B] rounded-t-3xl p-5 space-y-4 shadow-2xl">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-0.5">
+                  <h3 className="font-display text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                    Select UPI App
+                  </h3>
+                  <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    Pay <strong className="font-mono-num text-[#1D4ED8] dark:text-[#60A5FA]">{formatINR(totals.total)}</strong> to <span className="font-mono-num">{merchantUpi}</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close UPI app selector"
+                  onClick={() => setAppPickerOpen(false)}
+                  className="p-1.5 rounded-full text-[#64748B] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {upiAppChoices.map((app) => (
+                  <a
+                    key={app.id}
+                    href={app.href}
+                    onClick={() => handleSelectUpiApp(app.shortLabel)}
+                    className="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] hover:border-[#1D4ED8] hover:bg-[#EFF6FF]/60 dark:hover:bg-[#1E3A8A]/20 transition-all"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${app.badgeClass}`}>
+                        {app.badge}
+                      </span>
+                      <div className="text-left min-w-0">
+                        <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                          {app.label}
+                        </p>
+                        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                          {app.subtitle} · {formatINR(totals.total)}
+                        </p>
+                      </div>
+                    </div>
+                    <ExternalLink className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
+                  </a>
+                ))}
+              </div>
+
+              <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B] space-y-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => {
+                    setAppPickerOpen(false);
+                    void handleConfirmPaymentAndPlaceOrder();
+                  }}
+                  className="w-full py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {submitting ? 'Placing Order…' : 'Already Paid via QR? Confirm Order'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAppPickerOpen(false)}
+                  className="w-full py-2 rounded-lg text-xs font-medium text-[#64748B] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] cursor-pointer"
+                >
+                  Back to QR Code
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>

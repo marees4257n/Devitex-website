@@ -9,8 +9,10 @@ import type {
   OrderStatus,
   PosBillRecord,
   Product,
+  ProductColorVariant,
   StoreSettings,
 } from '../types';
+import { isValidAdminImageUrl } from './imageUpload';
 
 export const FREE_DELIVERY_THRESHOLD = 999;
 
@@ -18,10 +20,168 @@ export const SUPPORT_PHONE_RAW = '6382655865';
 export const SUPPORT_PHONE_DISPLAY = '+91 6382655865';
 export const SUPPORT_WHATSAPP_NUMBER = '916382655865';
 
+export const DEFAULT_MERCHANT_UPI_ID = 'msqr.deviempire@sib';
+
+/**
+ * Normalizes a UPI VPA so bank-handle typos like `msqr.deviempire.sib` (missing `@`)
+ * become valid NPCI VPAs (`msqr.deviempire@sib`) that GPay / PhonePe / Paytm can scan.
+ */
+export function normalizeUpiId(raw?: string): string {
+  const clean = (raw || '').trim().replace(/\s+/g, '');
+  if (!clean) return DEFAULT_MERCHANT_UPI_ID;
+  if (clean.toLowerCase() === 'devitex@okaxis') return DEFAULT_MERCHANT_UPI_ID;
+  if (clean.includes('@')) return clean;
+  // Recover common missing-'@' merchant handle format (e.g. name.sib -> name@sib)
+  const handleMatch = clean.match(
+    /^([a-zA-Z0-9._\-]+)\.(sib|okaxis|okhdfcbank|okicici|oksbi|ybl|ibl|axl|paytm|upi|icici|sbi|hdfcbank|axisbank|kotak|fbl|federal|cnrb|barodampay|pnb|indus)$/i
+  );
+  if (handleMatch) {
+    return `${handleMatch[1]}@${handleMatch[2].toLowerCase()}`;
+  }
+  return clean;
+}
+
+export function isValidUpiId(raw?: string): boolean {
+  const vpa = (raw || '').trim();
+  return /^[a-zA-Z0-9._\-]{2,256}@[a-zA-Z0-9]{2,64}$/.test(vpa);
+}
+
+export const PRESET_SAREE_COLORS: { name: string; hex: string }[] = [
+  { name: 'Maroon', hex: '#7F1D1D' },
+  { name: 'Royal Blue', hex: '#1D4ED8' },
+  { name: 'Peacock Green', hex: '#0F766E' },
+  { name: 'Mustard Gold', hex: '#CA8A04' },
+  { name: 'Rani Pink', hex: '#DB2777' },
+  { name: 'Emerald', hex: '#047857' },
+  { name: 'Navy Blue', hex: '#1E3A8A' },
+  { name: 'Crimson Red', hex: '#DC2626' },
+  { name: 'Lavender', hex: '#8B5CF6' },
+  { name: 'Ivory Cream', hex: '#F5E6CA' },
+  { name: 'Jet Black', hex: '#111827' },
+  { name: 'Burnt Orange', hex: '#EA580C' },
+  { name: 'Wine Purple', hex: '#581C87' },
+  { name: 'Rose Pink', hex: '#F472B6' },
+  { name: 'Teal', hex: '#0D9488' },
+  { name: 'Peach', hex: '#FDBA74' },
+];
+
+export function isValidHexColor(hex: string): boolean {
+  return /^#[0-9a-fA-F]{6}$/.test((hex || '').trim());
+}
+
+export function normalizeColorVariants(raw: unknown): ProductColorVariant[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: ProductColorVariant[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const name = String(obj.name || '').trim().slice(0, 40);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const hexRaw = String(obj.hex || '').trim();
+    const hex = isValidHexColor(hexRaw) ? hexRaw.toUpperCase() : '#1D4ED8';
+    const stockQty = Math.max(0, Math.min(100000, Math.floor(Number(obj.stockQty) || 0)));
+    const available = obj.available !== false;
+    const rawImg = typeof obj.imageUrl === 'string' ? obj.imageUrl.trim() : '';
+    const imageUrl = rawImg && isValidAdminImageUrl(rawImg) ? rawImg : '';
+    out.push(
+      imageUrl
+        ? { name, hex, stockQty, available, imageUrl }
+        : { name, hex, stockQty, available }
+    );
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+export function isColorVariantAvailable(variant: ProductColorVariant): boolean {
+  return variant.available !== false && Math.max(0, Math.floor(Number(variant.stockQty) || 0)) > 0;
+}
+
+export function getColorVariantStock(variant: ProductColorVariant): number {
+  if (variant.available === false) return 0;
+  return Math.max(0, Math.floor(Number(variant.stockQty) || 0));
+}
+
+export function getEffectiveProductStock(product: Pick<Product, 'stockQty' | 'colorVariants'>): number {
+  if (product.colorVariants && product.colorVariants.length > 0) {
+    return product.colorVariants.reduce((sum, v) => sum + getColorVariantStock(v), 0);
+  }
+  return Math.max(0, Math.floor(Number(product.stockQty) || 0));
+}
+
+export function getCartItemKey(item: Pick<CartItem, 'productId' | 'selectedColor'>): string {
+  const colorKey = (item.selectedColor || '').trim().toLowerCase();
+  return colorKey ? `${item.productId}__${colorKey}` : item.productId;
+}
+
+/**
+ * Keeps cart items synchronized with the latest live catalog prices, names,
+ * images, and stock counts so any admin price update reflects immediately in
+ * the bag, checkout totals, Proceed to Pay button, and UPI payment amount.
+ */
+export function syncCartWithCatalog(cart: CartItem[], products: Product[]): CartItem[] {
+  if (cart.length === 0 || products.length === 0) return cart;
+  const byId = new Map<string, Product>();
+  const byBarcode = new Map<string, Product>();
+  for (const p of products) {
+    byId.set(p.id, p);
+    byBarcode.set(p.barcode, p);
+  }
+
+  let changed = false;
+  const next = cart.map((item) => {
+    const product = byId.get(item.productId) || byBarcode.get(item.barcode);
+    if (!product) return item;
+
+    const matchedVariant =
+      item.selectedColor && product.colorVariants && product.colorVariants.length > 0
+        ? product.colorVariants.find(
+            (v) => v.name.trim().toLowerCase() === item.selectedColor!.trim().toLowerCase()
+          )
+        : undefined;
+
+    const livePrice = Math.max(0, Number(product.price) || 0);
+    const liveMaxStock = matchedVariant
+      ? getColorVariantStock(matchedVariant)
+      : product.stockQty;
+    const liveQty = liveMaxStock > 0 ? Math.min(item.qty, liveMaxStock) : item.qty;
+    const liveImage = matchedVariant?.imageUrl?.trim() || product.imageUrl || item.imageUrl;
+
+    if (
+      item.price === livePrice &&
+      item.name === product.name &&
+      item.barcode === product.barcode &&
+      item.maxStock === liveMaxStock &&
+      item.qty === liveQty &&
+      item.imageUrl === liveImage
+    ) {
+      return item;
+    }
+    changed = true;
+    return {
+      ...item,
+      price: livePrice,
+      name: product.name,
+      barcode: product.barcode,
+      maxStock: liveMaxStock,
+      qty: liveQty,
+      imageUrl: liveImage,
+    };
+  });
+
+  return changed ? next : cart;
+}
+
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: 'DEVITEX',
   whatsappNumber: SUPPORT_WHATSAPP_NUMBER,
-  upiId: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_MERCHANT_UPI_ID) || 'msqr.deviempire.sib',
+  upiId: normalizeUpiId(
+    typeof import.meta !== 'undefined' ? import.meta.env?.VITE_MERCHANT_UPI_ID : undefined
+  ),
   gstPercent: 5,
   freeShippingThreshold: FREE_DELIVERY_THRESHOLD,
   gstin: '',
@@ -308,19 +468,76 @@ function buildUpiQueryString(params: {
   merchantName: string;
   amount: number;
   orderNumber: string;
+  includeTr?: boolean;
+  compactNote?: boolean;
 }): string {
-  const safeName = (params.merchantName || 'DEVITEX').trim().slice(0, 60);
-  const safeOrder = (params.orderNumber || 'ORDER').trim().replace(/[^a-zA-Z0-9\-]/g, '');
+  const normalizedVpa = normalizeUpiId(params.upiId);
+  const safeName = (params.merchantName || 'DEVITEX')
+    .replace(/[^a-zA-Z0-9 .\-]/g, '')
+    .trim()
+    .slice(0, 50) || 'DEVITEX';
+  const safeOrder = (params.orderNumber || 'ORDER').trim().replace(/[^a-zA-Z0-9\-]/g, '').slice(0, 30);
+  const safeOrderAlnum = safeOrder.replace(/[^a-zA-Z0-9]/g, '');
+  const safeAmount = Math.max(0, Number(params.amount) || 0);
   const parts: [string, string][] = [
-    ['pa', params.upiId.trim()],
+    ['pa', normalizedVpa],
     ['pn', safeName],
-    ['am', Math.max(0, params.amount).toFixed(2)],
-    ['cu', 'INR'],
-    ['tr', safeOrder],
-    ['tn', `DEVITEX Order ${safeOrder}`],
   ];
-  // Use encodeURIComponent (%20) instead of URLSearchParams (+) so GPay/PhonePe/Paytm parse cleanly.
-  return parts.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  if (safeAmount > 0) {
+    parts.push(['am', safeAmount.toFixed(2)]);
+  }
+  parts.push(['cu', 'INR']);
+  if (params.includeTr !== false && safeOrder) {
+    parts.push(['tr', safeOrder]);
+  }
+  const noteText = params.compactNote
+    ? `Order${safeOrderAlnum || 'DEVITEX'}`.slice(0, 40)
+    : `DEVITEX Order ${safeOrder}`.slice(0, 50);
+  parts.push(['tn', noteText]);
+  // Do NOT percent-encode '@' inside `pa` since some older GPay/PhonePe scanners prefer literal '@'.
+  return parts
+    .map(([k, v]) => (k === 'pa' ? `${k}=${encodeURIComponent(v).replace(/%40/gi, '@')}` : `${k}=${encodeURIComponent(v)}`))
+    .join('&');
+}
+
+export interface UpiQrValidation {
+  valid: boolean;
+  normalizedUpi: string;
+  exactAmount: string;
+  amountValue: number;
+  reason: string;
+}
+
+export function getUpiQrValidation(upiId: string | undefined, amount: number): UpiQrValidation {
+  const normalizedUpi = normalizeUpiId(upiId);
+  const numericAmount = Number(amount);
+  const safeAmount = Number.isFinite(numericAmount) ? Math.max(0, numericAmount) : 0;
+  const exactAmount = safeAmount.toFixed(2);
+  if (!isValidUpiId(normalizedUpi)) {
+    return {
+      valid: false,
+      normalizedUpi,
+      exactAmount,
+      amountValue: safeAmount,
+      reason: `UPI ID "${normalizedUpi}" is missing a valid @bank handle (e.g. @sib).`,
+    };
+  }
+  if (safeAmount <= 0) {
+    return {
+      valid: false,
+      normalizedUpi,
+      exactAmount,
+      amountValue: safeAmount,
+      reason: 'Order amount must be greater than ₹0 to generate a payment QR code.',
+    };
+  }
+  return {
+    valid: true,
+    normalizedUpi,
+    exactAmount,
+    amountValue: safeAmount,
+    reason: '',
+  };
 }
 
 export function buildUpiUri(params: {
@@ -329,7 +546,21 @@ export function buildUpiUri(params: {
   amount: number;
   orderNumber: string;
 }): string {
-  return `upi://pay?${buildUpiQueryString(params)}`;
+  return `upi://pay?${buildUpiQueryString({ ...params, includeTr: true })}`;
+}
+
+/**
+ * Generates an NPCI-compatible UPI QR URI omitting unregistered `tr=` references
+ * and using a compact alphanumeric `tn=` so GPay, PhonePe, Paytm, and BHIM scanners
+ * immediately display the pre-filled amount on scan.
+ */
+export function buildUpiQrUri(params: {
+  upiId: string;
+  merchantName: string;
+  amount: number;
+  orderNumber: string;
+}): string {
+  return `upi://pay?${buildUpiQueryString({ ...params, includeTr: false, compactNote: true })}`;
 }
 
 export function buildUpiAppLinks(params: {
@@ -346,7 +577,7 @@ export function buildUpiAppLinks(params: {
   paytm: string;
   paytmAndroid: string;
 } {
-  const qs = buildUpiQueryString(params);
+  const qs = buildUpiQueryString({ ...params, includeTr: false, compactNote: true });
   const universal = `upi://pay?${qs}`;
   return {
     universal,
@@ -910,9 +1141,9 @@ export function formatPaymentMethodLabel(method: OrderRecord['paymentMethod']): 
     case 'gpay_upi':
       return 'GPay / UPI';
     case 'stripe_card':
-      return 'Stripe / Card';
+      return 'Online / Card';
     case 'cod':
-      return 'Cash on Delivery';
+      return 'Online Payment';
     default:
       return String(method).replace('_', ' ');
   }
@@ -923,7 +1154,7 @@ export function formatPaymentStatusLabel(status: OrderRecord['paymentStatus']): 
     case 'paid':
       return 'Paid';
     case 'cod_due':
-      return 'COD Due';
+      return 'Payment Pending';
     case 'pending':
       return 'Pending';
     case 'failed':
@@ -935,9 +1166,34 @@ export function formatPaymentStatusLabel(status: OrderRecord['paymentStatus']): 
   }
 }
 
+export const PAYMENT_VERIFICATION_NOTES: Record<'paid' | 'pending' | 'failed' | 'refunded', string> = {
+  paid: 'Payment received and verified (Completed).',
+  pending: 'Payment verification in progress (Processing).',
+  failed: 'Payment not received yet. Please verify UPI transfer or contact support.',
+  refunded: 'Payment refunded to original payment mode.',
+};
+
+export function formatPaymentVerificationLabel(status: OrderRecord['paymentStatus']): string {
+  switch (status) {
+    case 'paid':
+      return 'Completed';
+    case 'pending':
+    case 'cod_due':
+      return 'Processing';
+    case 'failed':
+      return 'Payment Not Received';
+    case 'refunded':
+      return 'Refunded';
+    default:
+      return String(status);
+  }
+}
+
 export interface ItemPaymentRow {
   barcode: string;
   name: string;
+  selectedColor?: string;
+  selectedColorHex?: string;
   qty: number;
   unitPrice: number;
   grossAmount: number;
@@ -978,6 +1234,8 @@ export function computeItemPaymentBreakdown(order: OrderRecord): ItemPaymentRow[
     return {
       barcode: it.barcode,
       name: it.name,
+      selectedColor: it.selectedColor,
+      selectedColorHex: it.selectedColorHex,
       qty: it.qty,
       unitPrice: it.price,
       grossAmount,
@@ -1070,7 +1328,7 @@ export function generateInvoicesCsv(orders: OrderRecord[], settings: StoreSettin
           order.pincode,
           ORDER_STATUS_LABELS[order.status] || order.status,
           row.barcode,
-          row.name,
+          row.selectedColor ? `${row.name} (Color: ${row.selectedColor})` : row.name,
           row.qty,
           row.unitPrice.toFixed(2),
           row.grossAmount.toFixed(2),
@@ -1125,7 +1383,7 @@ export function buildSingleInvoiceHtmlBody(order: OrderRecord, settings: StoreSe
     .map(
       (r) => `<tr>
         <td>${escapeHtml(r.barcode)}</td>
-        <td><strong>${escapeHtml(r.name)}</strong></td>
+        <td><strong>${escapeHtml(r.name)}</strong>${r.selectedColor ? ` <span style="color:#475569;font-size:11px;">(${escapeHtml(r.selectedColor)})</span>` : ''}</td>
         <td class="r">${r.qty}</td>
         <td class="r">${escapeHtml(formatINR(r.unitPrice))}</td>
         <td class="r">${r.discountShare > 0 ? `-${escapeHtml(formatINR(r.discountShare))}` : '—'}</td>
@@ -1153,11 +1411,12 @@ export function buildSingleInvoiceHtmlBody(order: OrderRecord, settings: StoreSe
 
     <div class="grid">
       <div>
-        <div class="lbl">Billed / Shipped To</div>
-        <div><strong>${escapeHtml(order.customerName)}</strong></div>
-        <div>${escapeHtml(order.shippingAddress)}</div>
-        <div>${escapeHtml(order.city)}, ${escapeHtml(order.state)} - ${escapeHtml(order.pincode)}</div>
+        <div class="lbl">Customer Profile &amp; Delivery (${escapeHtml(order.userId && !order.userId.startsWith('guest') ? 'Registered Member' : 'Guest Order')})</div>
+        <div><strong>${escapeHtml(order.customerName || 'Guest Customer')}</strong></div>
+        ${order.customerEmail ? `<div>Email: ${escapeHtml(order.customerEmail)}</div>` : ''}
         <div>Ph: ${escapeHtml(order.customerPhone)}</div>
+        <div>${escapeHtml(order.shippingAddress)}</div>
+        <div>${escapeHtml(order.city)}${order.district && order.district !== order.city ? `, ${escapeHtml(order.district)}` : ''}, ${escapeHtml(order.state)} - ${escapeHtml(order.pincode)}</div>
       </div>
       <div class="r">
         <div class="lbl">Payment Details</div>
@@ -1270,7 +1529,7 @@ export function buildBulkInvoicesHtml(
     <div class="kpis">
       <div class="kpi">Total Invoices<strong>${orders.length}</strong></div>
       <div class="kpi">Paid Amount<strong>${escapeHtml(formatINR(paidTotal))}</strong></div>
-      <div class="kpi">Pending / COD Due<strong>${escapeHtml(formatINR(dueTotal))}</strong></div>
+      <div class="kpi">Pending Payment<strong>${escapeHtml(formatINR(dueTotal))}</strong></div>
       <div class="kpi">Refunded<strong>${escapeHtml(formatINR(refundedTotal))}</strong></div>
     </div>
     <table>

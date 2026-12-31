@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { PremiumSelect } from './PremiumSelect';
 import {
   browserLocalPersistence,
-  browserSessionPersistence,
   createUserWithEmailAndPassword,
   RecaptchaVerifier,
   sendEmailVerification,
@@ -11,6 +10,7 @@ import {
   signInWithEmailAndPassword,
   signInWithPhoneNumber,
   signInWithPopup,
+  signOut,
   updateProfile,
   type ConfirmationResult,
 } from 'firebase/auth';
@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { auth, googleProvider } from '../lib/firebase';
 import { recordUserLoginSession, saveFullUserProfile } from '../lib/accountService';
+import { fetchUserProfile } from '../lib/storeService';
 import type { InfoPageId } from '../types';
 import {
   DEFAULT_COMMUNICATION_PREFS,
@@ -79,7 +80,6 @@ export function AuthModal({
   // Login fields
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
   const [showLoginPw, setShowLoginPw] = useState(false);
 
   // Brute force throttle
@@ -145,14 +145,25 @@ export function AuthModal({
     } catch {}
   };
 
+  const rejectIfBanned = async (uid: string): Promise<boolean> => {
+    const prof = await fetchUserProfile(uid).catch(() => null);
+    if (prof?.status === 'blocked') {
+      await signOut(auth).catch(() => {});
+      setErrorMsg('This account has been banned by DEVITEX Admin. Contact +91 6382655865 for support.');
+      return true;
+    }
+    return false;
+  };
+
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
     setInfoMsg('');
     setBusy(true);
     try {
-      await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
+      await setPersistence(auth, browserLocalPersistence);
       const res = await signInWithPopup(auth, googleProvider);
       const u = res.user;
+      if (await rejectIfBanned(u.uid)) return;
       const parts = (u.displayName || '').trim().split(/\s+/);
       await saveFullUserProfile({
         userId: u.uid,
@@ -190,8 +201,9 @@ export function AuthModal({
     }
     setBusy(true);
     try {
-      await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
+      await setPersistence(auth, browserLocalPersistence);
       const cred = await signInWithEmailAndPassword(auth, loginEmail.trim(), loginPassword);
+      if (await rejectIfBanned(cred.user.uid)) return;
       persistThrottle({ attempts: 0, lockedUntil: 0 });
       await recordUserLoginSession(cred.user.uid, 'password').catch(() => {});
       if (!cred.user.emailVerified) {
@@ -262,6 +274,7 @@ export function AuthModal({
 
     setBusy(true);
     try {
+      await setPersistence(auth, browserLocalPersistence);
       const cred = await createUserWithEmailAndPassword(auth, regEmail.trim(), regPassword);
       await updateProfile(cred.user, { displayName: combinedName });
       await sendEmailVerification(cred.user).catch(() => {});
@@ -305,6 +318,7 @@ export function AuthModal({
     }
     setBusy(true);
     try {
+      await setPersistence(auth, browserLocalPersistence);
       if (!recaptchaRef.current) {
         recaptchaRef.current = new RecaptchaVerifier(auth, 'devitex-recaptcha-container', {
           size: 'invisible',
@@ -336,7 +350,9 @@ export function AuthModal({
     }
     setBusy(true);
     try {
+      await setPersistence(auth, browserLocalPersistence);
       const cred = await confirmRef.current.confirm(otpCode.trim());
+      if (await rejectIfBanned(cred.user.uid)) return;
       await saveFullUserProfile({
         userId: cred.user.uid,
         displayName: cred.user.displayName || 'Customer',
@@ -527,15 +543,10 @@ export function AuthModal({
               </label>
 
               <div className="flex items-center justify-between text-xs">
-                <label className="inline-flex items-center gap-1.5 text-[#475569] dark:text-[#94A3B8] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="accent-[#1D4ED8]"
-                  />
-                  Remember me
-                </label>
+                <span className="inline-flex items-center gap-1.5 text-[#475569] dark:text-[#94A3B8]">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  Stays signed in until logout
+                </span>
                 <button
                   type="button"
                   onClick={() => setMode('forgot')}

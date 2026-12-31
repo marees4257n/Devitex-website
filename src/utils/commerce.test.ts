@@ -4,6 +4,7 @@ import {
   applyCouponDiscount,
   buildBulkInvoicesHtml,
   buildUpiAppLinks,
+  buildUpiQrUri,
   buildUpiUri,
   calculateDeliveryFee,
   calculateGst,
@@ -18,8 +19,15 @@ import {
   DEFAULT_STORE_SETTINGS,
   filterOrdersByDateRange,
   generateInvoicesCsv,
+  getCartItemKey,
+  getColorVariantStock,
+  getEffectiveProductStock,
+  isColorVariantAvailable,
   isReturnOrder,
+  isValidUpiId,
   mergeCatalogWithOverrides,
+  normalizeColorVariants,
+  normalizeUpiId,
   parseCsvProductImport,
   SUPPORT_PHONE_RAW,
 } from './commerce';
@@ -138,7 +146,13 @@ test('parseCsvProductImport flags missing price/qty without guessing and catches
   assert.equal(result.duplicateCount, 2);
 });
 
-test('buildUpiUri and buildUpiAppLinks create valid encoded INR UPI deep links', () => {
+test('buildUpiUri and buildUpiAppLinks normalize missing-@ VPA and create valid INR UPI links', () => {
+  assert.equal(normalizeUpiId('msqr.deviempire.sib'), 'msqr.deviempire@sib');
+  assert.equal(normalizeUpiId('msqr.deviempire@sib'), 'msqr.deviempire@sib');
+  assert.equal(normalizeUpiId('devitex@okaxis'), 'msqr.deviempire@sib');
+  assert.equal(isValidUpiId('msqr.deviempire@sib'), true);
+  assert.equal(isValidUpiId('msqr.deviempire.sib'), false);
+
   const params = {
     upiId: 'msqr.deviempire.sib',
     merchantName: 'DEVITEX',
@@ -149,18 +163,121 @@ test('buildUpiUri and buildUpiAppLinks create valid encoded INR UPI deep links',
   assert.ok(uri.startsWith('upi://pay?'));
   assert.ok(uri.includes('cu=INR'));
   assert.ok(uri.includes('am=715.50'));
-  assert.ok(uri.includes('pa=msqr.deviempire.sib'));
+  assert.ok(uri.includes('pa=msqr.deviempire@sib'));
   assert.ok(uri.includes('tr=DVX-1001'));
   assert.ok(uri.includes('tn=DEVITEX%20Order%20DVX-1001'));
   assert.ok(!uri.includes('+'));
 
+  const qrUri = buildUpiQrUri(params);
+  assert.ok(qrUri.startsWith('upi://pay?'));
+  assert.ok(qrUri.includes('pa=msqr.deviempire@sib'));
+  assert.ok(qrUri.includes('am=715.50'));
+  assert.ok(qrUri.includes('cu=INR'));
+  assert.ok(qrUri.includes('tn=OrderDVX1001'));
+  assert.ok(!qrUri.includes('tr='));
+  assert.ok(!qrUri.includes('+'));
+  assert.ok(!qrUri.includes('%20'));
+
   const links = buildUpiAppLinks(params);
   assert.ok(links.gpay.startsWith('tez://upi/pay?'));
+  assert.ok(links.gpay.includes('pa=msqr.deviempire@sib'));
+  assert.ok(!links.gpay.includes('tr='));
   assert.ok(links.gpayAndroid.includes('com.google.android.apps.nbu.paisa.user'));
   assert.ok(links.phonepe.startsWith('phonepe://pay?'));
+  assert.ok(!links.phonepe.includes('tr='));
   assert.ok(links.phonepeAndroid.includes('com.phonepe.app'));
   assert.ok(links.paytm.startsWith('paytmmp://pay?'));
+  assert.ok(!links.paytm.includes('tr='));
   assert.ok(links.paytmAndroid.includes('net.one97.paytm'));
+});
+
+test('getUpiQrValidation validates normalized UPI ID and positive amount', async () => {
+  const { getUpiQrValidation } = await import('./commerce');
+  const ok = getUpiQrValidation('msqr.deviempire.sib', 1299.5);
+  assert.equal(ok.valid, true);
+  assert.equal(ok.normalizedUpi, 'msqr.deviempire@sib');
+  assert.equal(ok.exactAmount, '1299.50');
+
+  const zero = getUpiQrValidation('msqr.deviempire@sib', 0);
+  assert.equal(zero.valid, false);
+  assert.ok(zero.reason.includes('greater than ₹0'));
+
+  const badVpa = getUpiQrValidation('not-a-upi-id', 500);
+  assert.equal(badVpa.valid, false);
+  assert.ok(badVpa.reason.includes('@bank'));
+
+  const zeroUri = buildUpiQrUri({
+    upiId: 'msqr.deviempire@sib',
+    merchantName: 'DEVITEX',
+    amount: 0,
+    orderNumber: 'DVX-0',
+  });
+  assert.ok(!zeroUri.includes('am='));
+});
+
+test('syncCartWithCatalog updates stale cart prices, names, and stock from live catalog', async () => {
+  const { syncCartWithCatalog } = await import('./commerce');
+  const cart = [
+    {
+      productId: 'p-1',
+      barcode: '5471',
+      name: 'Old Name',
+      category: 'designer-sarees' as const,
+      price: 690,
+      qty: 3,
+      imageUrl: 'old.jpg',
+      maxStock: 10,
+      selectedColor: 'Maroon',
+      selectedColorHex: '#7F1D1D',
+    },
+  ];
+  const updatedProducts = [
+    {
+      id: 'p-1',
+      barcode: '5471',
+      name: 'New Saree Name',
+      category: 'designer-sarees' as const,
+      price: 750,
+      stockQty: 5,
+      active: true,
+      colorVariants: [
+        { name: 'Maroon', hex: '#7F1D1D', stockQty: 2, available: true, imageUrl: 'https://example.com/maroon-new.jpg' },
+      ],
+    },
+  ];
+  const synced = syncCartWithCatalog(cart, updatedProducts);
+  assert.notEqual(synced, cart);
+  assert.equal(synced[0].price, 750);
+  assert.equal(synced[0].name, 'New Saree Name');
+  assert.equal(synced[0].maxStock, 2);
+  assert.equal(synced[0].qty, 2);
+  assert.equal(synced[0].imageUrl, 'https://example.com/maroon-new.jpg');
+
+  // Calling again when already synced returns the same array reference (no re-render churn).
+  assert.equal(syncCartWithCatalog(synced, updatedProducts), synced);
+});
+
+test('color variant helpers normalize, check availability, compute stock, and generate cart keys', () => {
+  const variants = normalizeColorVariants([
+    { name: 'Maroon', hex: '#7f1d1d', stockQty: 4, available: true, imageUrl: 'https://example.com/maroon.jpg' },
+    { name: 'maroon', hex: '#000000', stockQty: 99, available: true }, // duplicate ignored
+    { name: 'Royal Blue', hex: 'invalid', stockQty: 0, available: true, imageUrl: 'javascript:alert(1)' },
+    { name: 'Peacock Green', hex: '#0F766E', stockQty: 6, available: false }, // manually unavailable
+  ]);
+  assert.equal(variants.length, 3);
+  assert.equal(variants[0].hex, '#7F1D1D');
+  assert.equal(variants[0].imageUrl, 'https://example.com/maroon.jpg');
+  assert.equal(variants[1].hex, '#1D4ED8');
+  assert.equal(variants[1].imageUrl, undefined);
+  assert.equal(isColorVariantAvailable(variants[0]), true);
+  assert.equal(isColorVariantAvailable(variants[1]), false);
+  assert.equal(isColorVariantAvailable(variants[2]), false);
+  assert.equal(getColorVariantStock(variants[0]), 4);
+  assert.equal(getColorVariantStock(variants[2]), 0);
+  assert.equal(getEffectiveProductStock({ stockQty: 50, colorVariants: variants }), 4);
+  assert.equal(getEffectiveProductStock({ stockQty: 12 }), 12);
+  assert.equal(getCartItemKey({ productId: 'p1', selectedColor: 'Maroon' }), 'p1__maroon');
+  assert.equal(getCartItemKey({ productId: 'p1' }), 'p1');
 });
 
 test('mergeCatalogWithOverrides applies admin edits and hides inactive products', () => {
@@ -304,5 +421,14 @@ test('filterOrdersByDateRange, isReturnOrder, computeItemPaymentBreakdown, and i
   assert.ok(html.includes('Kanchipuram Pattu'));
   assert.ok(html.includes('Size mismatch'));
   assert.ok(!html.includes('<script'));
+});
+
+test('formatPaymentVerificationLabel maps payment statuses to admin verification labels', async () => {
+  const { formatPaymentVerificationLabel } = await import('./commerce');
+  assert.equal(formatPaymentVerificationLabel('paid'), 'Completed');
+  assert.equal(formatPaymentVerificationLabel('pending'), 'Processing');
+  assert.equal(formatPaymentVerificationLabel('cod_due'), 'Processing');
+  assert.equal(formatPaymentVerificationLabel('failed'), 'Payment Not Received');
+  assert.equal(formatPaymentVerificationLabel('refunded'), 'Refunded');
 });
 

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { browserLocalPersistence, onAuthStateChanged, setPersistence, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { Heart, ShoppingBag, Tag } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AtelierMarqueeRibbon, SignatureCollectionsGrid } from './components/AtelierLookbook';
@@ -21,21 +21,22 @@ import { TRANSLATIONS } from './data/i18n';
 import {
   CATEGORIES,
   CATEGORY_MAP,
-  DEFAULT_COUPONS,
   HERO_IMAGE,
   PDF_CATALOG,
 } from './data/pdfCatalog';
+import { subscribeUserProfile } from './lib/accountService';
 import { resolveAdminAccess } from './lib/adminAccessService';
 import { auth, googleProvider, testConnection } from './lib/firebase';
 import {
-  fetchActivePromoSlides,
   fetchCoupons,
-  fetchProductOverrides,
-  fetchStoreSettings,
   fetchUserOrders,
   fetchUserProfile,
   fetchWishlistIds,
   logAnalyticsEvent,
+  subscribeToActivePromoSlides,
+  subscribeToCoupons,
+  subscribeToProductOverrides,
+  subscribeToStoreSettings,
   subscribeUserNotifications,
   toggleWishlistInFirestore,
 } from './lib/storeService';
@@ -52,6 +53,7 @@ import type {
   OrderRecord,
   PosBillRecord,
   Product,
+  ProductColorVariant,
   PromoSlide,
   StoreSettings,
   UserProfile,
@@ -60,6 +62,10 @@ import { formatMoney } from './utils/account';
 import {
   DEFAULT_STORE_SETTINGS,
   formatINR,
+  getCartItemKey,
+  syncCartWithCatalog,
+  getColorVariantStock,
+  isColorVariantAvailable,
   mergeCatalogWithOverrides,
 } from './utils/commerce';
 
@@ -71,13 +77,183 @@ const LS_WISH_KEY = 'devitex_wishlist_v1';
 const LS_THEME_KEY = 'devitex_theme_v1';
 const LS_LANG_KEY = 'devitex_lang_v1';
 const LS_RECENT_KEY = 'devitex_recent_v1';
-const LS_GUEST_ORDERS_KEY = 'devitex_guest_orders_v1';
+const LS_GUEST_ORDERS_KEY = 'devitex_guest_orders_v2';
 
 interface ToastState {
   id: number;
   message: string;
   tone: 'info' | 'success' | 'error';
 }
+
+interface StoreProductCardProps {
+  product: Product;
+  categoryLabel: string;
+  currency: CurrencyCode;
+  isSaved: boolean;
+  addToCartLabel: string;
+  outOfStockLabel: string;
+  onOpen: (p: Product) => void;
+  onAddToCart: (p: Product, selectedVariant?: ProductColorVariant) => void;
+  onToggleWishlist: (p: Product) => void;
+}
+
+const StoreProductCard = memo(function StoreProductCard({
+  product,
+  categoryLabel,
+  currency,
+  isSaved,
+  addToCartLabel,
+  outOfStockLabel,
+  onOpen,
+  onAddToCart,
+  onToggleWishlist,
+}: StoreProductCardProps) {
+  const colorVariants = product.colorVariants || [];
+  const hasColors = colorVariants.length > 0;
+  const [selectedColorName, setSelectedColorName] = useState<string>(() => {
+    if (!hasColors) return '';
+    const firstAvail = colorVariants.find(isColorVariantAvailable);
+    return (firstAvail || colorVariants[0]).name;
+  });
+
+  useEffect(() => {
+    if (!hasColors) {
+      if (selectedColorName) setSelectedColorName('');
+      return;
+    }
+    const stillExists = colorVariants.some((v) => v.name === selectedColorName);
+    if (!stillExists) {
+      const firstAvail = colorVariants.find(isColorVariantAvailable);
+      setSelectedColorName((firstAvail || colorVariants[0]).name);
+    }
+  }, [colorVariants, hasColors, selectedColorName]);
+
+  const selectedVariant = hasColors
+    ? colorVariants.find((v) => v.name === selectedColorName) || colorVariants[0]
+    : undefined;
+  const cardStock = selectedVariant ? getColorVariantStock(selectedVariant) : product.stockQty;
+  const inStock = selectedVariant ? isColorVariantAvailable(selectedVariant) : product.stockQty > 0;
+  const activeColorPhoto = selectedVariant?.imageUrl?.trim() || undefined;
+
+  return (
+    <article className="group bg-[#FFFFFF] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#93C5FD] dark:hover:border-[#2563EB]/60 rounded-2xl overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_36px_-18px_rgba(15,23,42,0.15)]">
+      <button
+        type="button"
+        onClick={() => onOpen(product)}
+        className="text-left block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] dark:focus-visible:ring-[#60A5FA] cursor-pointer overflow-hidden"
+      >
+        <ProductVisual
+          product={product}
+          imageUrlOverride={activeColorPhoto}
+          transitionKey={selectedVariant ? `${product.id}_${selectedVariant.name}` : undefined}
+          colorTintHex={selectedVariant && !product.imageUrl && !activeColorPhoto ? selectedVariant.hex : undefined}
+          className="aspect-[4/3] w-full transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+        />
+      </button>
+
+      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+        <div className="space-y-1.5">
+          <p className="text-[11px] uppercase tracking-[0.12em] text-[#64748B] dark:text-[#94A3B8]">
+            {categoryLabel} · <span className="font-mono-num">{product.barcode}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => onOpen(product)}
+            className="text-left w-full font-display text-[19px] leading-snug font-semibold text-[#0F172A] dark:text-[#F8FAFC] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] line-clamp-1 transition-colors cursor-pointer"
+          >
+            {product.name}
+          </button>
+          <div className="flex items-baseline justify-between gap-2 pt-0.5">
+            <div className="flex items-baseline gap-2">
+              <span className="font-mono-num text-[15px] font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                {formatMoney(product.price, currency)}
+              </span>
+              {product.mrp && product.mrp > product.price && (
+                <span className="font-mono-num text-xs line-through text-[#94A3B8] dark:text-[#64748B]">
+                  {formatMoney(product.mrp, currency)}
+                </span>
+              )}
+            </div>
+            <span
+              className={`text-[11px] font-medium ${
+                !inStock
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : cardStock <= 5
+                  ? 'text-[#1D4ED8] dark:text-[#60A5FA]'
+                  : 'text-[#64748B] dark:text-[#94A3B8]'
+              }`}
+            >
+              {!inStock ? (selectedVariant ? 'Not Available' : outOfStockLabel) : `${cardStock} left`}
+            </span>
+          </div>
+          {hasColors && (
+            <div className="flex items-center gap-1.5 pt-1 flex-wrap">
+              {colorVariants.slice(0, 6).map((cv) => {
+                const avail = isColorVariantAvailable(cv);
+                const isSelected = selectedVariant?.name === cv.name;
+                return (
+                  <button
+                    key={cv.name}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedColorName(cv.name);
+                    }}
+                    aria-label={`Select color ${cv.name} (${avail ? `${getColorVariantStock(cv)} left` : 'Not Available'})`}
+                    aria-pressed={isSelected}
+                    title={`${cv.name}: ${avail ? `${getColorVariantStock(cv)} left` : 'Not Available'}`}
+                    className={`w-4 h-4 rounded-full border transition-all duration-200 cursor-pointer shrink-0 ${
+                      isSelected
+                        ? avail
+                          ? 'ring-2 ring-[#1D4ED8] ring-offset-1 ring-offset-white dark:ring-offset-[#0F172A] scale-110 border-white'
+                          : 'ring-2 ring-rose-500 ring-offset-1 ring-offset-white dark:ring-offset-[#0F172A] scale-110 border-white opacity-60'
+                        : avail
+                        ? 'border-black/25 hover:scale-110'
+                        : 'border-rose-400 opacity-35 hover:opacity-70'
+                    }`}
+                    style={{ backgroundColor: cv.hex }}
+                  />
+                );
+              })}
+              {colorVariants.length > 6 && (
+                <span className="text-[10px] font-mono-num text-[#64748B]">
+                  +{colorVariants.length - 6}
+                </span>
+              )}
+              <span className="text-[10px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate max-w-[110px]">
+                {selectedVariant ? selectedVariant.name : `${colorVariants.filter(isColorVariantAvailable).length}/${colorVariants.length} colors`}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 pt-3 border-t border-[#F1F5F9] dark:border-[#1E293B]">
+          <button
+            type="button"
+            disabled={!inStock}
+            onClick={() => onAddToCart(product, selectedVariant)}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-[#0F172A] dark:bg-[#2563EB] hover:bg-[#1D4ED8] dark:hover:bg-[#3B82F6] disabled:bg-[#F1F5F9] dark:disabled:bg-[#1E293B] disabled:text-[#94A3B8] text-white dark:text-white text-[11px] uppercase tracking-[0.09em] font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.28)] active:scale-[0.97] cursor-pointer whitespace-nowrap"
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            {inStock ? addToCartLabel : selectedVariant ? 'Not Available' : outOfStockLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => onToggleWishlist(product)}
+            aria-label={`${isSaved ? 'Remove' : 'Add'} ${product.name} ${isSaved ? 'from' : 'to'} wishlist`}
+            className={`p-2.5 rounded-full border transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${
+              isSaved
+                ? 'border-[#1D4ED8] bg-[#F1F5F9] dark:border-[#60A5FA] dark:bg-[#2563EB]/20 text-[#1D4ED8] dark:text-[#60A5FA]'
+                : 'border-[#E2E8F0] dark:border-[#1E293B] text-[#64748B] dark:text-[#94A3B8] hover:border-[#1D4ED8]/60 hover:bg-[#F1F5F9] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA]'
+            }`}
+          >
+            <Heart className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+});
 
 export default function App() {
   const [isAdminPortal, setIsAdminPortal] = useState<boolean>(() =>
@@ -100,10 +276,11 @@ export default function App() {
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
   const [overrides, setOverrides] = useState<Product[]>([]);
   const [promoSlides, setPromoSlides] = useState<PromoSlide[]>([]);
-  const [coupons, setCoupons] = useState<Coupon[]>(DEFAULT_COUPONS);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [guestOrders, setGuestOrders] = useState<OrderRecord[]>(() => {
     try {
+      localStorage.removeItem('devitex_guest_orders_v1');
       const raw = localStorage.getItem(LS_GUEST_ORDERS_KEY);
       return raw ? (JSON.parse(raw) as OrderRecord[]) : [];
     } catch {
@@ -257,14 +434,18 @@ export default function App() {
 
   useEffect(() => {
     testConnection();
-    fetchStoreSettings().then(setSettings);
-    fetchActivePromoSlides().then(setPromoSlides);
-    fetchProductOverrides().then((list) => {
-      if (list.length > 0) setOverrides(list);
+    const unsubSettings = subscribeToStoreSettings(setSettings);
+    const unsubSlides = subscribeToActivePromoSlides(setPromoSlides);
+    const unsubProducts = subscribeToProductOverrides(setOverrides);
+    const unsubCoupons = subscribeToCoupons((remote) => {
+      setCoupons(remote);
     });
-    fetchCoupons().then((remote) => {
-      if (remote.length > 0) setCoupons(remote);
-    });
+    return () => {
+      unsubSettings();
+      unsubSlides();
+      unsubProducts();
+      unsubCoupons();
+    };
   }, []);
 
   useEffect(() => {
@@ -292,7 +473,21 @@ export default function App() {
           setAdminAccess({ isAdmin: false, isOwner: false, role: 'customer', isBootstrapOwner: false });
         }
       });
-    fetchUserProfile(user.uid).then(setProfile);
+    const unsubProfile = subscribeUserProfile(user.uid, (nextProfile) => {
+      if (!active) return;
+      if (nextProfile?.status === 'blocked') {
+        void signOut(auth).catch(() => {});
+        setProfile(null);
+        setOrders([]);
+        setNotifications([]);
+        showNotify(
+          'Your account has been banned by DEVITEX Admin. Contact +91 6382655865 for support.',
+          'error'
+        );
+        return;
+      }
+      setProfile(nextProfile);
+    });
     fetchUserOrders(user.uid)
       .then(setOrders)
       .catch(() => setOrders([]));
@@ -304,6 +499,7 @@ export default function App() {
     const unsubNotifs = subscribeUserNotifications(user.uid, setNotifications);
     return () => {
       active = false;
+      unsubProfile();
       unsubNotifs();
     };
   }, [authReady, user]);
@@ -321,6 +517,15 @@ export default function App() {
     () => mergeCatalogWithOverrides(PDF_CATALOG, overrides, settings.hiddenBarcodes || []),
     [overrides, settings.hiddenBarcodes]
   );
+
+  // Sync bag items live against catalog prices & stock whenever admin updates a product.
+  const liveCart = useMemo(() => syncCartWithCatalog(cart, products), [cart, products]);
+
+  useEffect(() => {
+    if (liveCart !== cart) {
+      setCart(liveCart);
+    }
+  }, [liveCart, cart]);
 
   const categoryCounts = useMemo(() => {
     const counts: Partial<Record<'all' | CategoryId, number>> = { all: products.length };
@@ -347,8 +552,42 @@ export default function App() {
     [recentIds, products]
   );
 
-  const filteredProducts = useMemo(() => {
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
+  // Precompute lowercase searchable text once whenever products change (makes keystroke filtering <1ms)
+  const searchIndexMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of products) {
+      const cat = CATEGORY_MAP.get(p.category);
+      map.set(
+        p.id,
+        `${p.barcode} ${p.name} ${cat?.label || ''} ${cat?.labelTa || ''} ${p.description || ''}`.toLowerCase()
+      );
+    }
+    return map;
+  }, [products]);
+
+  // Instant dropdown matches for the Header search bar (exact barcode & prefix hits first)
+  const quickSearch = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    if (!q) return { items: [] as Product[], total: 0 };
+    const exact: Product[] = [];
+    const partial: Product[] = [];
+    for (const p of products) {
+      const hay = searchIndexMap.get(p.id) || '';
+      if (!hay.includes(q)) continue;
+      if (p.barcode.toLowerCase().startsWith(q) || p.name.toLowerCase().startsWith(q)) {
+        exact.push(p);
+      } else {
+        partial.push(p);
+      }
+    }
+    const merged = exact.concat(partial);
+    return { items: merged.slice(0, 6), total: merged.length };
+  }, [products, searchIndexMap, searchQuery]);
+
+  const filteredProducts = useMemo(() => {
+    const q = deferredSearchQuery.trim().toLowerCase();
     const list = products.filter((p) => {
       if (selectedCategory !== 'all' && p.category !== selectedCategory) return false;
       if (inStockOnly && p.stockQty <= 0) return false;
@@ -357,11 +596,7 @@ export default function App() {
       if (priceBand === '600-999' && (p.price < 600 || p.price > 999)) return false;
       if (priceBand === '1000-plus' && p.price < 1000) return false;
       if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.barcode.toLowerCase().includes(q) ||
-        (CATEGORY_MAP.get(p.category)?.label.toLowerCase().includes(q) ?? false)
-      );
+      return (searchIndexMap.get(p.id) || '').includes(q);
     });
 
     const sorted = [...list];
@@ -372,15 +607,16 @@ export default function App() {
     else if (sortKey === 'best') sorted.sort((a, b) => Number(Boolean(b.isBestSeller)) - Number(Boolean(a.isBestSeller)) || b.stockQty - a.stockQty);
     else sorted.sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
     return sorted;
-  }, [products, selectedCategory, searchQuery, sortKey, inStockOnly, priceBand]);
+  }, [products, searchIndexMap, selectedCategory, deferredSearchQuery, sortKey, inStockOnly, priceBand]);
 
+  const wishlistIdSet = useMemo(() => new Set(wishlistIds), [wishlistIds]);
   const displayedProducts = filteredProducts.slice(0, visibleCount);
   const wishlistedProducts = useMemo(
     () => products.filter((p) => wishlistIds.includes(p.id)),
     [products, wishlistIds]
   );
 
-  const cartCount = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
+  const cartCount = useMemo(() => liveCart.reduce((s, i) => s + i.qty, 0), [liveCart]);
   const unreadNotifications = useMemo(
     () => notifications.filter((n) => !n.read).length,
     [notifications]
@@ -393,7 +629,17 @@ export default function App() {
 
   const handleSignIn = async () => {
     try {
-      await signInWithPopup(auth, googleProvider);
+      await setPersistence(auth, browserLocalPersistence);
+      const res = await signInWithPopup(auth, googleProvider);
+      const prof = await fetchUserProfile(res.user.uid).catch(() => null);
+      if (prof?.status === 'blocked') {
+        await signOut(auth).catch(() => {});
+        showNotify(
+          'This account has been banned by DEVITEX Admin. Contact +91 6382655865 for support.',
+          'error'
+        );
+        return;
+      }
       showNotify('Signed in with Google.', 'success');
     } catch {
       showNotify('Google sign-in popup was closed or blocked.', 'error');
@@ -424,16 +670,57 @@ export default function App() {
     }
   };
 
-  const handleAddToCart = (product: Product, qty = 1, openCheckout = false) => {
-    if (product.stockQty <= 0) {
-      showNotify('This item is currently out of stock.', 'error');
+  const handleAddToCart = (
+    product: Product,
+    qty = 1,
+    openCheckout = false,
+    selectedVariant?: ProductColorVariant
+  ) => {
+    const resolvedVariant =
+      selectedVariant ||
+      (product.colorVariants && product.colorVariants.length > 0
+        ? product.colorVariants.find(isColorVariantAvailable)
+        : undefined);
+    const maxAvail = resolvedVariant
+      ? getColorVariantStock(resolvedVariant)
+      : product.colorVariants && product.colorVariants.length > 0
+      ? 0
+      : product.stockQty;
+
+    if (maxAvail <= 0) {
+      showNotify(
+        resolvedVariant
+          ? `${resolvedVariant.name} color is currently Not Available.`
+          : 'This item is currently out of stock.',
+        'error'
+      );
       return;
     }
+
+    const targetKey = getCartItemKey({
+      productId: product.id,
+      selectedColor: resolvedVariant?.name,
+    });
+
+    const resolvedImageUrl = resolvedVariant?.imageUrl?.trim() || product.imageUrl;
+
     setCart((prev) => {
-      const existing = prev.find((it) => it.productId === product.id);
+      const existing = prev.find((it) => getCartItemKey(it) === targetKey);
       if (existing) {
-        const nextQty = Math.min(product.stockQty, existing.qty + qty);
-        return prev.map((it) => (it.productId === product.id ? { ...it, qty: nextQty } : it));
+        const nextQty = Math.min(maxAvail, existing.qty + qty);
+        return prev.map((it) =>
+          getCartItemKey(it) === targetKey
+            ? {
+                ...it,
+                qty: nextQty,
+                maxStock: maxAvail,
+                price: product.price,
+                name: product.name,
+                barcode: product.barcode,
+                imageUrl: resolvedImageUrl,
+              }
+            : it
+        );
       }
       return [
         ...prev,
@@ -443,9 +730,11 @@ export default function App() {
           name: product.name,
           category: product.category,
           price: product.price,
-          qty: Math.min(product.stockQty, qty),
-          imageUrl: product.imageUrl,
-          maxStock: product.stockQty,
+          qty: Math.min(maxAvail, qty),
+          imageUrl: resolvedImageUrl,
+          maxStock: maxAvail,
+          selectedColor: resolvedVariant?.name,
+          selectedColorHex: resolvedVariant?.hex,
         },
       ];
     });
@@ -461,7 +750,12 @@ export default function App() {
       setCartInitialStep('checkout');
       setCartOpen(true);
     } else {
-      showNotify(`Added ${product.name} to bag.`, 'success');
+      showNotify(
+        resolvedVariant
+          ? `Added ${product.name} (${resolvedVariant.name}) to bag.`
+          : `Added ${product.name} to bag.`,
+        'success'
+      );
     }
   };
 
@@ -489,87 +783,37 @@ export default function App() {
     }
   };
 
-  const renderProductCard = (product: Product) => {
-    const cat = CATEGORY_MAP.get(product.category);
-    const isSaved = wishlistIds.includes(product.id);
-    const inStock = product.stockQty > 0;
-    return (
-      <article
-        key={product.id}
-        className="group bg-[#FFFFFF] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#93C5FD] dark:hover:border-[#2563EB]/60 rounded-2xl overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_36px_-18px_rgba(15,23,42,0.15)]"
-      >
-        <button
-          type="button"
-          onClick={() => handleOpenProduct(product)}
-          className="text-left block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] dark:focus-visible:ring-[#60A5FA] cursor-pointer overflow-hidden"
-        >
-          <ProductVisual product={product} className="aspect-[4/3] w-full transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
-        </button>
+  const addToCartRef = useRef(handleAddToCart);
+  addToCartRef.current = handleAddToCart;
+  const toggleWishlistRef = useRef(handleToggleWishlist);
+  toggleWishlistRef.current = handleToggleWishlist;
+  const openProductRef = useRef(handleOpenProduct);
+  openProductRef.current = handleOpenProduct;
 
-        <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-          <div className="space-y-1.5">
-            <p className="text-[11px] uppercase tracking-[0.12em] text-[#64748B] dark:text-[#94A3B8]">
-              {cat?.label} · <span className="font-mono-num">{product.barcode}</span>
-            </p>
-            <button
-              type="button"
-              onClick={() => handleOpenProduct(product)}
-              className="text-left w-full font-display text-[19px] leading-snug font-semibold text-[#0F172A] dark:text-[#F8FAFC] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] line-clamp-1 transition-colors cursor-pointer"
-            >
-              {product.name}
-            </button>
-            <div className="flex items-baseline justify-between gap-2 pt-0.5">
-              <div className="flex items-baseline gap-2">
-                <span className="font-mono-num text-[15px] font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                  {formatMoney(product.price, currency)}
-                </span>
-                {product.mrp && product.mrp > product.price && (
-                  <span className="font-mono-num text-xs line-through text-[#94A3B8] dark:text-[#64748B]">
-                    {formatMoney(product.mrp, currency)}
-                  </span>
-                )}
-              </div>
-              <span
-                className={`text-[11px] font-medium ${
-                  !inStock
-                    ? 'text-[#1D4ED8] dark:text-[#60A5FA]'
-                    : product.stockQty <= 5
-                    ? 'text-[#1D4ED8] dark:text-[#60A5FA]'
-                    : 'text-[#64748B] dark:text-[#94A3B8]'
-                }`}
-              >
-                {!inStock ? t.outOfStock : `${product.stockQty} left`}
-              </span>
-            </div>
-          </div>
+  const stableAddToCart = useCallback(
+    (p: Product, selectedVariant?: ProductColorVariant) =>
+      addToCartRef.current(p, 1, false, selectedVariant),
+    []
+  );
+  const stableToggleWishlist = useCallback((p: Product) => {
+    void toggleWishlistRef.current(p);
+  }, []);
+  const stableOpenProduct = useCallback((p: Product) => openProductRef.current(p), []);
 
-          <div className="flex items-center gap-2 pt-3 border-t border-[#F1F5F9] dark:border-[#1E293B]">
-            <button
-              type="button"
-              disabled={!inStock}
-              onClick={() => handleAddToCart(product, 1, false)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-[#0F172A] dark:bg-[#2563EB] hover:bg-[#1D4ED8] dark:hover:bg-[#3B82F6] disabled:bg-[#F1F5F9] dark:disabled:bg-[#1E293B] disabled:text-[#94A3B8] text-white dark:text-white text-[11px] uppercase tracking-[0.09em] font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.28)] active:scale-[0.97] cursor-pointer whitespace-nowrap"
-            >
-              <ShoppingBag className="w-3.5 h-3.5" />
-              {inStock ? t.addToCart : t.outOfStock}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleToggleWishlist(product)}
-              aria-label={`${isSaved ? 'Remove' : 'Add'} ${product.name} ${isSaved ? 'from' : 'to'} wishlist`}
-              className={`p-2.5 rounded-full border transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${
-                isSaved
-                  ? 'border-[#1D4ED8] bg-[#F1F5F9] dark:border-[#60A5FA] dark:bg-[#2563EB]/20 text-[#1D4ED8] dark:text-[#60A5FA]'
-                  : 'border-[#E2E8F0] dark:border-[#1E293B] text-[#64748B] dark:text-[#94A3B8] hover:border-[#1D4ED8]/60 hover:bg-[#F1F5F9] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA]'
-              }`}
-            >
-              <Heart className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
-            </button>
-          </div>
-        </div>
-      </article>
-    );
-  };
+  const renderProductCard = (product: Product) => (
+    <StoreProductCard
+      key={product.id}
+      product={product}
+      categoryLabel={CATEGORY_MAP.get(product.category)?.label || ''}
+      currency={currency}
+      isSaved={wishlistIdSet.has(product.id)}
+      addToCartLabel={t.addToCart}
+      outOfStockLabel={t.outOfStock}
+      onOpen={stableOpenProduct}
+      onAddToCart={stableAddToCart}
+      onToggleWishlist={stableToggleWishlist}
+    />
+  );
 
   // STRICT ROLE SEPARATION: Admin Portal renders completely isolated from Customer Storefront!
   if (isAdminPortal) {
@@ -602,11 +846,18 @@ export default function App() {
             );
           }}
           onProductSaved={(saved) => {
-            setOverrides((prev) => [...prev.filter((p) => p.barcode !== saved.barcode), saved]);
+            setOverrides((prev) =>
+              saved.active === false
+                ? prev.filter((p) => p.barcode !== saved.barcode)
+                : [...prev.filter((p) => p.barcode !== saved.barcode), saved]
+            );
           }}
           onPromoSlidesChanged={setPromoSlides}
+          onCouponDeleted={(id) => {
+            setCoupons((prev) => prev.filter((c) => c.id !== id));
+          }}
           onCouponsChanged={() => {
-            fetchCoupons().then((remote) => setCoupons(remote.length > 0 ? remote : DEFAULT_COUPONS));
+            fetchCoupons().then((remote) => setCoupons(remote));
           }}
           onSettingsSaved={setSettings}
           onOpenInvoice={(ord) => {
@@ -691,6 +942,9 @@ export default function App() {
         onChangeLanguage={setLanguage}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        quickSearchMatches={quickSearch.items}
+        totalSearchMatches={quickSearch.total}
+        onSelectSearchProduct={stableOpenProduct}
         user={user}
         isAdmin={isAdmin}
         onOpenAuth={handleOpenAuth}
@@ -768,7 +1022,7 @@ export default function App() {
                   </div>
                   <div>
                     <p className="font-display text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">UPI Only · QR</p>
-                    <p className="text-[#64748B] dark:text-[#94A3B8] mt-0.5 font-mono-num">msqr.deviempire.sib</p>
+                    <p className="text-[#64748B] dark:text-[#94A3B8] mt-0.5 font-mono-num">{settings.upiId}</p>
                   </div>
                   <div>
                     <p className="font-display text-2xl font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">DEVITEX10</p>
@@ -1185,8 +1439,8 @@ export default function App() {
         settings={settings}
         onClose={() => setSelectedProduct(null)}
         onSelectProduct={handleOpenProduct}
-        onAddToCart={(p, q) => handleAddToCart(p, q, false)}
-        onBuyNow={(p, q) => handleAddToCart(p, q, true)}
+        onAddToCart={(p, q, variant) => handleAddToCart(p, q, false, variant)}
+        onBuyNow={(p, q, variant) => handleAddToCart(p, q, true, variant)}
         wishlisted={selectedProduct ? wishlistIds.includes(selectedProduct.id) : false}
         onToggleWishlist={handleToggleWishlist}
         user={user}
@@ -1199,12 +1453,12 @@ export default function App() {
         open={cartOpen}
         initialStep={cartInitialStep}
         onClose={() => setCartOpen(false)}
-        items={cart}
-        onUpdateQty={(productId, qty) => {
-          if (qty <= 0) setCart((prev) => prev.filter((i) => i.productId !== productId));
-          else setCart((prev) => prev.map((i) => (i.productId === productId ? { ...i, qty } : i)));
+        items={liveCart}
+        onUpdateQty={(itemKey, qty) => {
+          if (qty <= 0) setCart((prev) => prev.filter((i) => getCartItemKey(i) !== itemKey));
+          else setCart((prev) => prev.map((i) => (getCartItemKey(i) === itemKey ? { ...i, qty } : i)));
         }}
-        onRemoveItem={(productId) => setCart((prev) => prev.filter((i) => i.productId !== productId))}
+        onRemoveItem={(itemKey) => setCart((prev) => prev.filter((i) => getCartItemKey(i) !== itemKey))}
         onClearCart={() => setCart([])}
         coupons={coupons}
         settings={settings}
@@ -1280,7 +1534,14 @@ export default function App() {
         onOpenInfoPage={setInfoPage}
       />
 
-      <LiveChatWidget user={user} onSignIn={() => handleOpenAuth('login')} label={t.liveChat} />
+      <LiveChatWidget
+        user={user}
+        onSignIn={() => {
+          showNotify('Please login to use Support Chat.', 'info');
+          handleOpenAuth('login');
+        }}
+        label={t.liveChat}
+      />
 
       {toast && (
         <div

@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  AlertTriangle,
   Check,
-  CheckCircle2,
   Copy,
-  ExternalLink,
+  Download,
   MessageCircle,
   QrCode,
-  Send,
-  Smartphone,
 } from 'lucide-react';
 import {
-  buildUpiAppLinks,
+  buildUpiQrUri,
   formatINR,
+  isValidUpiId,
+  normalizeUpiId,
   SUPPORT_PHONE_DISPLAY,
   SUPPORT_WHATSAPP_NUMBER,
 } from '../utils/commerce';
@@ -23,11 +23,6 @@ interface UpiPaymentPanelProps {
   amount: number;
   orderNumber: string;
   upiUri?: string;
-  upiRef: string;
-  onUpiRefChange: (val: string) => void;
-  onSubmitUpiRef?: () => void;
-  savingRef?: boolean;
-  refSaved?: boolean;
   whatsappNumber?: string;
   onNotify: (msg: string, tone?: 'info' | 'success' | 'error') => void;
 }
@@ -37,44 +32,43 @@ export function UpiPaymentPanel({
   storeName,
   amount,
   orderNumber,
-  upiUri,
-  upiRef,
-  onUpiRefChange,
-  onSubmitUpiRef,
-  savingRef = false,
-  refSaved = false,
   whatsappNumber,
   onNotify,
 }: UpiPaymentPanelProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [copied, setCopied] = useState(false);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [copiedAmt, setCopiedAmt] = useState(false);
 
-  const isAndroid = useMemo(() => {
-    if (typeof navigator === 'undefined') return false;
-    return /android/i.test(navigator.userAgent);
-  }, []);
+  const normalizedUpi = useMemo(() => normalizeUpiId(upiId), [upiId]);
+  const validUpi = useMemo(() => isValidUpiId(normalizedUpi), [normalizedUpi]);
+  const safeAmount = Math.max(0, Number(amount) || 0);
+  const exactAmount = safeAmount.toFixed(2);
 
-  const appLinks = useMemo(
+  const qrUri = useMemo(
     () =>
-      buildUpiAppLinks({
-        upiId,
-        merchantName: storeName,
-        amount,
-        orderNumber,
-      }),
-    [upiId, storeName, amount, orderNumber]
+      validUpi && safeAmount > 0
+        ? buildUpiQrUri({
+            upiId: normalizedUpi,
+            merchantName: storeName,
+            amount: safeAmount,
+            orderNumber,
+          })
+        : '',
+    [validUpi, normalizedUpi, storeName, safeAmount, orderNumber]
   );
 
-  const qrUri = upiUri || appLinks.universal;
-
   useEffect(() => {
+    if (!qrUri) {
+      setQrDataUrl('');
+      return;
+    }
     let active = true;
     QRCode.toDataURL(qrUri, {
-      width: 220,
-      margin: 1,
+      width: 400,
+      margin: 4,
       errorCorrectionLevel: 'M',
       color: {
-        dark: '#0F172A',
+        dark: '#000000',
         light: '#FFFFFF',
       },
     })
@@ -91,42 +85,39 @@ export function UpiPaymentPanel({
 
   const handleCopyUpi = async () => {
     try {
-      await navigator.clipboard.writeText(upiId);
-      setCopied(true);
-      onNotify(`UPI ID copied: ${upiId}`, 'success');
-      window.setTimeout(() => setCopied(false), 1800);
+      await navigator.clipboard.writeText(normalizedUpi);
+      setCopiedUpi(true);
+      onNotify(`UPI ID copied: ${normalizedUpi}`, 'success');
+      window.setTimeout(() => setCopiedUpi(false), 1800);
     } catch {
-      onNotify(`Copy manually: ${upiId}`, 'info');
+      onNotify(`Copy manually: ${normalizedUpi}`, 'info');
     }
   };
 
-  const waClean = (whatsappNumber || SUPPORT_WHATSAPP_NUMBER).replace(/\D/g, '') || SUPPORT_WHATSAPP_NUMBER;
-  const waMessage = `Hi ${storeName}, I placed order ${orderNumber} for ${formatINR(amount)}. ${
-    upiRef.trim() ? `My UPI UTR/Ref is: ${upiRef.trim()}.` : 'Sharing my UPI payment screenshot shortly.'
-  }`;
+  const handleCopyAmount = async () => {
+    try {
+      await navigator.clipboard.writeText(exactAmount);
+      setCopiedAmt(true);
+      onNotify(`Amount copied: ₹${exactAmount}`, 'success');
+      window.setTimeout(() => setCopiedAmt(false), 1800);
+    } catch {
+      onNotify(`Exact amount: ₹${exactAmount}`, 'info');
+    }
+  };
 
-  const upiApps = [
-    {
-      label: 'GPay',
-      href: isAndroid ? appLinks.gpayAndroid : appLinks.gpay,
-      aria: 'Pay with Google Pay',
-    },
-    {
-      label: 'PhonePe',
-      href: isAndroid ? appLinks.phonepeAndroid : appLinks.phonepe,
-      aria: 'Pay with PhonePe',
-    },
-    {
-      label: 'Paytm',
-      href: isAndroid ? appLinks.paytmAndroid : appLinks.paytm,
-      aria: 'Pay with Paytm',
-    },
-    {
-      label: 'Any UPI',
-      href: appLinks.universal,
-      aria: 'Open any installed UPI payment app',
-    },
-  ];
+  const handleDownloadQr = () => {
+    if (!qrDataUrl) return;
+    const link = document.createElement('a');
+    link.href = qrDataUrl;
+    link.download = `DEVITEX-UPI-${orderNumber || 'QR'}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    onNotify('QR saved! Note: GPay may cap gallery scans; live scan or Buy Now works best.', 'info');
+  };
+
+  const waClean = (whatsappNumber || SUPPORT_WHATSAPP_NUMBER).replace(/\D/g, '') || SUPPORT_WHATSAPP_NUMBER;
+  const waMessage = `Hi ${storeName}, I paid for order ${orderNumber} (${formatINR(amount)}) via UPI (${normalizedUpi}). Sharing my payment screenshot here.`;
 
   return (
     <div className="p-4 rounded-2xl border border-[#BFDBFE] dark:border-[#1E3A8A] bg-[#F8FAFC] dark:bg-[#020617] space-y-4 text-xs text-left">
@@ -135,122 +126,89 @@ export function UpiPaymentPanel({
         <div className="space-y-0.5">
           <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] flex items-center gap-1.5">
             <QrCode className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
-            Complete UPI Payment
+            Scan QR or Tap Buy Now
           </p>
           <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-            Scan QR or tap below to open GPay, PhonePe, Paytm or any UPI app.
+            Scan live with GPay, PhonePe, or Paytm — exact amount is pre-filled.
           </p>
         </div>
         <div className="text-right shrink-0">
-          <span className="text-[10px] uppercase tracking-wider text-[#64748B] block">Payable</span>
+          <span className="text-[10px] uppercase tracking-wider text-[#64748B] block">Amount</span>
           <span className="font-mono-num text-base font-bold text-[#1D4ED8] dark:text-[#60A5FA]">
-            {formatINR(amount)}
+            {formatINR(safeAmount)}
           </span>
         </div>
       </div>
+
+      {!validUpi && (
+        <div className="p-3 rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 flex items-start gap-2 text-[11px]">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <p>
+            UPI ID <strong>{normalizedUpi}</strong> looks incomplete (missing <code>@bank</code> handle like <code>@sib</code>). Please update it in Admin Settings before scanning in GPay.
+          </p>
+        </div>
+      )}
 
       {/* Scannable QR Code Card */}
       <div className="flex flex-col items-center gap-3 p-4 rounded-xl bg-white border border-[#E2E8F0] shadow-xs">
         {qrDataUrl ? (
           <img
             src={qrDataUrl}
-            alt={`UPI QR code to pay ${formatINR(amount)} to ${upiId}`}
-            className="w-44 h-44 object-contain"
+            alt={`UPI QR code to pay ${formatINR(safeAmount)} to ${normalizedUpi}`}
+            className="w-60 h-60 object-contain bg-white"
+            style={{ imageRendering: 'pixelated' }}
           />
         ) : (
-          <div className="w-44 h-44 flex items-center justify-center rounded-lg bg-[#F8FAFC] text-[#64748B] text-[11px]">
-            Generating QR…
+          <div className="w-60 h-60 flex items-center justify-center rounded-lg bg-[#F8FAFC] text-[#64748B] text-[11px] text-center px-4">
+            {!validUpi
+              ? 'Valid @bank UPI ID required for QR'
+              : safeAmount <= 0
+              ? 'Order amount must be greater than ₹0'
+              : 'Generating QR…'}
           </div>
         )}
-        <div className="text-center space-y-1">
+        <div className="text-center space-y-2 w-full">
           <p className="text-[11px] font-semibold text-[#0F172A]">
             {storeName} · <span className="font-mono-num">{orderNumber}</span>
           </p>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8]">
-            <span className="font-mono-num font-semibold text-[11px]">{upiId}</span>
+          <div className="flex items-center justify-center gap-1.5 flex-wrap">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8]">
+              <span className="font-mono-num font-semibold text-[11px]">{normalizedUpi}</span>
+              <button
+                type="button"
+                onClick={handleCopyUpi}
+                aria-label="Copy UPI ID"
+                className="p-0.5 hover:text-[#1E40AF] cursor-pointer"
+              >
+                {copiedUpi ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+            </div>
             <button
               type="button"
-              onClick={handleCopyUpi}
-              aria-label="Copy UPI ID"
-              className="p-0.5 hover:text-[#1E40AF] cursor-pointer"
+              onClick={handleCopyAmount}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-[#0F172A] font-mono-num text-[11px] font-semibold cursor-pointer"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedAmt ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+              ₹{exactAmount}
             </button>
+            {qrDataUrl && (
+              <button
+                type="button"
+                onClick={handleDownloadQr}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-[#334155] text-[11px] font-semibold cursor-pointer"
+              >
+                <Download className="w-3 h-3" />
+                Save QR
+              </button>
+            )}
           </div>
-        </div>
-      </div>
-
-      {/* Direct Open UPI App CTA */}
-      <div className="space-y-2">
-        <a
-          href={appLinks.universal}
-          onClick={() => {
-            onNotify('Opening UPI app chooser… On desktop, please scan the QR code above.', 'info');
-          }}
-          className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
-        >
-          <Smartphone className="w-4 h-4" />
-          Open UPI App &amp; Pay {formatINR(amount)}
-          <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-        </a>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {upiApps.map((app) => (
-            <a
-              key={app.label}
-              href={app.href}
-              aria-label={app.aria}
-              onClick={() => {
-                onNotify(`Opening ${app.label} for ${formatINR(amount)}…`, 'info');
-              }}
-              className="py-2 px-2 text-center rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] hover:border-[#1D4ED8] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] text-[11px] font-semibold text-[#334155] dark:text-[#CBD5E1] transition-colors"
-            >
-              {app.label}
-            </a>
-          ))}
-        </div>
-        <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] text-center">
-          On mobile, tapping opens your installed UPI app directly. On desktop, scan the QR code with GPay / PhonePe / Paytm.
-        </p>
-      </div>
-
-      {/* Optional UTR Reference */}
-      <div className="space-y-1.5 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
-        <label className="text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] block">
-          UTR / Transaction Reference (after paying)
-        </label>
-        <div className="flex gap-2">
-          <input
-            value={upiRef}
-            onChange={(e) => onUpiRefChange(e.target.value)}
-            placeholder="e.g. 12-digit UPI Ref / UTR number"
-            className="flex-1 min-w-0 px-3 py-2 text-xs font-mono-num rounded-lg bg-white dark:bg-[#0F172A] border border-[#CBD5E1] dark:border-[#334155]"
-          />
-          {onSubmitUpiRef && (
-            <button
-              type="button"
-              disabled={savingRef || upiRef.trim().length < 6}
-              onClick={onSubmitUpiRef}
-              className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-[#0F172A] dark:bg-[#F1F5F9] text-white dark:text-[#0F172A] disabled:opacity-40 text-[11px] font-semibold cursor-pointer shrink-0"
-            >
-              <Send className="w-3.5 h-3.5" />
-              {savingRef ? 'Saving…' : 'Save UTR'}
-            </button>
-          )}
-        </div>
-        {refSaved ? (
-          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            UTR saved for store verification. Thank you!
+          <p className="text-[10px] text-[#64748B] leading-snug">
+            On mobile? Tap <strong>Buy Now</strong> below to open GPay directly. If GPay asks to enter amount, type <strong>₹{exactAmount}</strong>.
           </p>
-        ) : (
-          <p className="text-[10px] text-[#64748B]">
-            Enter your 6+ digit UTR number after payment so our store team can verify &amp; dispatch quickly.
-          </p>
-        )}
+        </div>
       </div>
 
-      {/* WhatsApp confirmation link */}
+      {/* Optional WhatsApp screenshot link */}
       <a
         href={`https://wa.me/${waClean}?text=${encodeURIComponent(waMessage)}`}
         target="_blank"
@@ -258,7 +216,7 @@ export function UpiPaymentPanel({
         className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 text-[11px] font-semibold transition-colors"
       >
         <MessageCircle className="w-3.5 h-3.5" />
-        Share Payment Screenshot on WhatsApp ({SUPPORT_PHONE_DISPLAY})
+        Need Help? WhatsApp ({SUPPORT_PHONE_DISPLAY})
       </a>
     </div>
   );

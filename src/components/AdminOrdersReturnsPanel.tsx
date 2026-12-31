@@ -1,17 +1,25 @@
 import { useMemo, useState } from 'react';
 import { PremiumSelect } from './PremiumSelect';
 import {
+  AlertTriangle,
   Calendar,
   CheckCircle2,
+  CreditCard,
   Download,
   FileSpreadsheet,
   FileText,
+  Mail,
+  MapPin,
+  Phone,
   Printer,
   RotateCcw,
+  ShieldCheck,
+  Trash2,
+  User,
   XCircle,
 } from 'lucide-react';
 import { SalesSummaryInvoiceModal } from './SalesSummaryInvoiceModal';
-import type { OrderRecord, OrderStatus, StoreSettings } from '../types';
+import type { OrderRecord, OrderStatus, PaymentStatus, StoreSettings, UserProfile } from '../types';
 import {
   ALL_ORDER_STATUSES,
   buildBulkInvoicesHtml,
@@ -20,22 +28,27 @@ import {
   filterOrdersByDateRange,
   formatINR,
   formatPaymentMethodLabel,
-  formatPaymentStatusLabel,
+  formatPaymentVerificationLabel,
   generateInvoicesCsv,
   isReturnOrder,
   ORDER_STATUS_LABELS,
+  PAYMENT_VERIFICATION_NOTES,
   toLocalDateKey,
 } from '../utils/commerce';
 
 interface AdminOrdersReturnsPanelProps {
   mode: 'orders' | 'returns';
   orders: OrderRecord[];
+  customers?: UserProfile[];
+  posBillsCount?: number;
   settings: StoreSettings;
   onUpdateOrder: (
     order: OrderRecord,
     status: OrderStatus,
     options?: { note?: string; paymentStatus?: OrderRecord['paymentStatus']; courierPartner?: string; trackingNumber?: string }
   ) => Promise<void>;
+  onDeleteOrder?: (order: OrderRecord) => Promise<void>;
+  onEraseAllOrdersAndInvoices?: () => Promise<void>;
   onOpenInvoice: (order: OrderRecord) => void;
   onNotify: (msg: string, tone?: 'info' | 'success' | 'error') => void;
 }
@@ -60,8 +73,12 @@ function getPresetRange(preset: 'today' | '7d' | 'month' | 'all'): { from: strin
 export function AdminOrdersReturnsPanel({
   mode,
   orders,
+  customers = [],
+  posBillsCount = 0,
   settings,
   onUpdateOrder,
+  onDeleteOrder,
+  onEraseAllOrdersAndInvoices,
   onOpenInvoice,
   onNotify,
 }: AdminOrdersReturnsPanelProps) {
@@ -74,6 +91,17 @@ export function AdminOrdersReturnsPanel({
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
   const [showSummaryInvoice, setShowSummaryInvoice] = useState(false);
+  const [confirmEraseAll, setConfirmEraseAll] = useState(false);
+  const [erasingAll, setErasingAll] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const customerMap = useMemo(() => {
+    const map = new Map<string, UserProfile>();
+    for (const c of customers) {
+      if (c.userId) map.set(c.userId, c);
+    }
+    return map;
+  }, [customers]);
 
   const baseList = useMemo(
     () => (mode === 'returns' ? orders.filter(isReturnOrder) : orders),
@@ -191,7 +219,7 @@ export function AdminOrdersReturnsPanel({
             </p>
           </div>
           <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-            <p className="text-[#64748B]">COD / Pending</p>
+            <p className="text-[#64748B]">Pending Payment</p>
             <p className="font-mono-num text-xl font-semibold mt-1 text-amber-600">
               {formatINR(summary.due)}
             </p>
@@ -299,8 +327,58 @@ export function AdminOrdersReturnsPanel({
               <Download className="w-3.5 h-3.5" />
               Download Invoices ({filteredOrders.length})
             </button>
+            {mode === 'orders' && onEraseAllOrdersAndInvoices && (orders.length > 0 || posBillsCount > 0) && (
+              <button
+                type="button"
+                onClick={() => setConfirmEraseAll(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 font-semibold cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Reset All Orders &amp; Invoices
+              </button>
+            )}
           </div>
         </div>
+
+        {confirmEraseAll && mode === 'orders' && onEraseAllOrdersAndInvoices && (
+          <div className="p-3.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50/90 dark:bg-rose-950/40 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-start gap-2 text-rose-800 dark:text-rose-200">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <p>
+                <strong>Fresh Store Reset:</strong> Permanently erase{' '}
+                <span className="font-mono-num font-bold">{orders.length}</span> order(s) and{' '}
+                <span className="font-mono-num font-bold">{posBillsCount}</span> showroom bill/invoice(s)?
+                Products, categories, and customer accounts will stay untouched.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={erasingAll}
+                onClick={() => setConfirmEraseAll(false)}
+                className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#334155] dark:text-[#E2E8F0] font-medium cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={erasingAll}
+                onClick={async () => {
+                  setErasingAll(true);
+                  try {
+                    await onEraseAllOrdersAndInvoices();
+                    setConfirmEraseAll(false);
+                  } finally {
+                    setErasingAll(false);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold cursor-pointer"
+              >
+                {erasingAll ? 'Erasing…' : 'Yes, Erase Everything'}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -358,7 +436,11 @@ export function AdminOrdersReturnsPanel({
         <div className="p-10 text-center rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-2">
           <RotateCcw className="w-6 h-6 text-[#94A3B8] mx-auto" />
           <p className="text-sm font-medium text-[#334155] dark:text-[#CBD5E1]">
-            {mode === 'returns' ? 'No return or exchange requests found.' : 'No orders match this date/status filter.'}
+            {mode === 'returns'
+              ? 'No return or exchange requests found.'
+              : orders.length === 0
+              ? 'No orders yet — your store is fresh and ready for new orders!'
+              : 'No orders match this date/status filter.'}
           </p>
           {(fromDate || toDate || search) && (
             <button
@@ -387,82 +469,261 @@ export function AdminOrdersReturnsPanel({
           return (
             <article
               key={order.id}
-              className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4"
+              className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] shadow-xs space-y-4"
             >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
+              <div className="space-y-4">
+                {/* Customer Profile Name & Primary Actions */}
+                {(() => {
+                  const isGuest = !order.userId || order.userId.startsWith('guest');
+                  const matchedProfile = !isGuest ? customerMap.get(order.userId) : undefined;
+                  const profileName = matchedProfile?.displayName || order.customerName || 'Guest Customer';
+                  const profileEmail = matchedProfile?.email || order.customerEmail || '';
+                  const profilePhone = order.customerPhone || matchedProfile?.phone || '—';
+                  const initials =
+                    profileName
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((p) => p[0]?.toUpperCase() || '')
+                      .join('') || 'G';
+                  return (
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    {matchedProfile?.photoUrl ? (
+                      <img
+                        src={matchedProfile.photoUrl}
+                        alt={profileName}
+                        className="w-11 h-11 rounded-full object-cover border border-[#BFDBFE] dark:border-[#1E40AF] shrink-0 mt-0.5"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-11 h-11 rounded-full bg-[#DBEAFE] dark:bg-[#1E3A8A]/50 text-[#1D4ED8] dark:text-[#93C5FD] font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                        {initials}
+                      </div>
+                    )}
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-base font-semibold text-[#0F172A] dark:text-[#F8FAFC] leading-tight">
+                          {profileName}
+                        </h3>
+                        {matchedProfile?.verifiedByAdmin && (
+                          <span title="Verified Customer" className="text-[#1D4ED8] dark:text-[#60A5FA]">
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 border border-[#BFDBFE] dark:border-[#1E40AF] text-[#1D4ED8] dark:text-[#93C5FD]">
+                          <User className="w-3 h-3" />
+                          {!isGuest ? 'Customer Profile' : 'Guest Order'}
+                        </span>
+                        {matchedProfile && (
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]">
+                            {matchedProfile.loyaltyPoints || 0} pts
+                          </span>
+                        )}
+                        {mode === 'returns' && (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 capitalize">
+                            {order.returnType || 'return'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#475569] dark:text-[#94A3B8]">
+                        <span className="inline-flex items-center gap-1 font-mono-num">
+                          <Phone className="w-3 h-3 text-[#64748B]" />
+                          {profilePhone}
+                        </span>
+                        {profileEmail && (
+                          <span className="inline-flex items-center gap-1 truncate max-w-[240px]">
+                            <Mail className="w-3 h-3 text-[#64748B]" />
+                            {profileEmail}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="w-3 h-3 text-[#64748B]" />
+                          {order.shippingAddress ? `${order.shippingAddress}, ` : ''}
+                          {order.city}
+                          {order.district && order.district !== order.city ? `, ${order.district}` : ''}
+                          {order.pincode ? ` - ${order.pincode}` : ''}
+                        </span>
+                      </div>
+                      {matchedProfile?.displayName &&
+                        order.customerName &&
+                        matchedProfile.displayName.trim().toLowerCase() !== order.customerName.trim().toLowerCase() && (
+                          <p className="text-[11px] text-[#64748B]">
+                            Recipient name on invoice: <span className="font-medium text-[#334155] dark:text-[#CBD5E1]">{order.customerName}</span>
+                          </p>
+                        )}
+                    </div>
+                  </div>
+
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-mono-num text-sm font-semibold">
-                      {order.orderNumber} · {formatINR(order.total)}
-                    </p>
-                    <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1]">
-                      {ORDER_STATUS_LABELS[order.status]}
-                    </span>
-                    {mode === 'returns' && (
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 capitalize">
-                        {order.returnType || 'return'}
-                      </span>
+                    <button
+                      type="button"
+                      onClick={() => onOpenInvoice(order)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#1E293B] hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      View Invoice
+                    </button>
+                    <PremiumSelect<PaymentStatus>
+                      ariaLabel={`Payment verification status for ${order.orderNumber}`}
+                      value={order.paymentStatus === 'cod_due' ? 'pending' : order.paymentStatus}
+                      align="right"
+                      size="sm"
+                      onChange={(nextPay) => {
+                        onUpdateOrder(order, order.status, {
+                          paymentStatus: nextPay,
+                          note:
+                            PAYMENT_VERIFICATION_NOTES[
+                              nextPay === 'cod_due' ? 'pending' : nextPay
+                            ],
+                          courierPartner: cd.partner,
+                          trackingNumber: cd.tracking,
+                        });
+                      }}
+                      options={[
+                        { value: 'paid', label: 'Completed' },
+                        { value: 'pending', label: 'Processing' },
+                        { value: 'failed', label: 'Payment Not Received' },
+                        ...(order.paymentStatus === 'refunded'
+                          ? [{ value: 'refunded' as PaymentStatus, label: 'Refunded' }]
+                          : []),
+                      ]}
+                    />
+                    <PremiumSelect<OrderStatus>
+                      ariaLabel={`Order status for ${order.orderNumber}`}
+                      value={order.status}
+                      align="right"
+                      size="sm"
+                      onChange={(next) => {
+                        const nextPayStatus =
+                          next === 'refunded'
+                            ? 'refunded'
+                            : next === 'delivered'
+                            ? 'paid'
+                            : order.paymentStatus;
+                        onUpdateOrder(order, next, {
+                          paymentStatus: nextPayStatus,
+                          courierPartner: cd.partner,
+                          trackingNumber: cd.tracking,
+                        });
+                      }}
+                      options={ALL_ORDER_STATUSES.map((st) => ({
+                        value: st,
+                        label: ORDER_STATUS_LABELS[st],
+                      }))}
+                    />
+                    {onDeleteOrder && (
+                      confirmDeleteId === order.id ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await onDeleteOrder(order);
+                              setConfirmDeleteId(null);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold cursor-pointer"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="px-2 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] text-[11px] font-medium cursor-pointer"
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(order.id)}
+                          aria-label={`Delete order ${order.orderNumber}`}
+                          title="Delete order & invoice"
+                          className="p-2 rounded-lg border border-[#E2E8F0] dark:border-[#334155] text-[#94A3B8] hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )
                     )}
                   </div>
-                  <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
-                    {new Date(order.createdAt).toLocaleString('en-IN', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}{' '}
-                    · {order.customerName} ({order.customerPhone}) · {order.city}, {order.pincode}
-                  </p>
-                  <p className="text-xs text-[#64748B]">
-                    {formatPaymentMethodLabel(order.paymentMethod)} ·{' '}
-                    <span
-                      className={
-                        order.paymentStatus === 'paid'
-                          ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                          : order.paymentStatus === 'refunded'
-                          ? 'text-amber-700 dark:text-amber-400 font-medium'
-                          : 'font-medium'
-                      }
-                    >
-                      {formatPaymentStatusLabel(order.paymentStatus)}
-                    </span>
-                    {order.paymentRef ? ` · Ref: ${order.paymentRef}` : ''}
-                  </p>
                 </div>
+                  );
+                })()}
 
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => onOpenInvoice(order)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-[#334155] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] text-xs font-medium cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    Invoice
-                  </button>
-                  <PremiumSelect<OrderStatus>
-                    ariaLabel={`Order status for ${order.orderNumber}`}
-                    value={order.status}
-                    align="right"
-                    size="sm"
-                    onChange={(next) => {
-                      const nextPayStatus =
-                        next === 'refunded'
-                          ? 'refunded'
-                          : next === 'delivered'
-                          ? 'paid'
-                          : order.paymentStatus;
-                      onUpdateOrder(order, next, {
-                        paymentStatus: nextPayStatus,
-                        courierPartner: cd.partner,
-                        trackingNumber: cd.tracking,
-                      });
-                    }}
-                    options={ALL_ORDER_STATUSES.map((st) => ({
-                      value: st,
-                      label: ORDER_STATUS_LABELS[st],
-                    }))}
-                  />
+                {/* Structured Order, Date, Payment & Total Tiles */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                  <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#020617]/60 border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      Order / Invoice
+                    </p>
+                    <p className="font-mono-num font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                      {order.orderNumber}
+                    </p>
+                    <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#E2E8F0]/70 dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1]">
+                      {ORDER_STATUS_LABELS[order.status]}
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#020617]/60 border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      Placed On
+                    </p>
+                    <p className="font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                      {new Date(order.createdAt).toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </p>
+                    <p className="font-mono-num text-[11px] text-[#64748B]">
+                      {new Date(order.createdAt).toLocaleTimeString('en-IN', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#020617]/60 border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
+                    <p className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      <CreditCard className="w-3 h-3" />
+                      Payment
+                    </p>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                        {formatPaymentMethodLabel(order.paymentMethod)}
+                      </span>
+                      <span
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                          order.paymentStatus === 'paid'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400'
+                            : order.paymentStatus === 'refunded'
+                            ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400'
+                            : order.paymentStatus === 'failed'
+                            ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400'
+                            : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300'
+                        }`}
+                      >
+                        {formatPaymentVerificationLabel(order.paymentStatus)}
+                      </span>
+                    </div>
+                    {order.paymentRef && (
+                      <p className="font-mono-num text-[11px] text-[#64748B] truncate">
+                        Ref: {order.paymentRef}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-[#EFF6FF]/65 dark:bg-[#1E3A8A]/20 border border-[#BFDBFE]/80 dark:border-[#1E40AF]/60 flex flex-col justify-center">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-[#93C5FD]">
+                      Grand Total
+                    </p>
+                    <p className="font-mono-num text-lg font-bold text-[#0F172A] dark:text-white mt-0.5">
+                      {formatINR(order.total)}
+                    </p>
+                    <p className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
+                      {itemRows.length} item{itemRows.length === 1 ? '' : 's'}
+                    </p>
+                  </div>
                 </div>
               </div>
 
@@ -509,7 +770,18 @@ export function AdminOrdersReturnsPanel({
                         {itemRows.map((row, idx) => (
                           <tr key={`${row.barcode}_${idx}`}>
                             <td className="py-2 px-3 font-mono-num text-[#64748B]">{row.barcode}</td>
-                            <td className="py-2 px-3 font-medium">{row.name}</td>
+                            <td className="py-2 px-3 font-medium">
+                              <span>{row.name}</span>
+                              {row.selectedColor && (
+                                <span className="inline-flex items-center gap-1 ml-1.5 text-[10px] font-medium text-[#334155] dark:text-[#E2E8F0] bg-[#F1F5F9] dark:bg-[#1E293B] px-1.5 py-0.5 rounded-full">
+                                  <span
+                                    className="w-2 h-2 rounded-full border border-black/20"
+                                    style={{ backgroundColor: row.selectedColorHex || '#1D4ED8' }}
+                                  />
+                                  {row.selectedColor}
+                                </span>
+                              )}
+                            </td>
                             <td className="py-2 px-3 font-mono-num text-right">{row.qty}</td>
                             <td className="py-2 px-3 font-mono-num text-right">{formatINR(row.unitPrice)}</td>
                             <td className="py-2 px-3 font-mono-num text-right text-emerald-700 dark:text-emerald-400">

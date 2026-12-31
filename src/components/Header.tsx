@@ -28,10 +28,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { CATEGORIES } from '../data/pdfCatalog';
 import type { Translations } from '../data/i18n';
-import type { AccountSection, CategoryId, LanguageCode } from '../types';
-import { buildInviteUrl } from '../utils/commerce';
+import type { AccountSection, CategoryId, LanguageCode, Product } from '../types';
+import { buildInviteUrl, formatINR } from '../utils/commerce';
 import { PremiumSelect } from './PremiumSelect';
 import { CatalogMegaMenu, type CatalogFilterPick } from './CatalogMegaMenu';
+import { ProductVisual } from './ProductVisual';
 
 export type ActiveTab = 'store' | 'orders' | 'wishlist';
 
@@ -53,6 +54,9 @@ interface HeaderProps {
   onChangeLanguage: (lang: LanguageCode) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  quickSearchMatches?: Product[];
+  totalSearchMatches?: number;
+  onSelectSearchProduct?: (product: Product) => void;
   user: User | null;
   isAdmin: boolean;
   onOpenAuth: (mode?: 'login' | 'register') => void;
@@ -83,6 +87,9 @@ export function Header({
   onChangeLanguage,
   searchQuery,
   onSearchChange,
+  quickSearchMatches = [],
+  totalSearchMatches = 0,
+  onSelectSearchProduct,
   user,
   isAdmin,
   onOpenAuth,
@@ -98,9 +105,21 @@ export function Header({
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [catalogMenuOpen, setCatalogMenuOpen] = useState(false);
   const [mobileCatalogOpen, setMobileCatalogOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const searchWrapRef = useRef<HTMLDivElement>(null);
   const catalogMenuRef = useRef<HTMLDivElement>(null);
   const catalogCloseTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, []);
 
   const openCatalogMega = () => {
     if (catalogCloseTimerRef.current !== null) {
@@ -347,20 +366,110 @@ export function Header({
       {/* Secondary Utility Toolbar (Search, Language, Theme, Alerts, Account) */}
       <div className="border-t border-[#E2E8F0]/80 dark:border-[#1E293B]/80 bg-[#F1F5F9]/70 dark:bg-[#0F172A]/75">
         <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-2 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
-          <label className="relative flex-1 min-w-[180px] max-w-xl">
-            <span className="sr-only">Search products</span>
-            <Search className="w-4 h-4 text-[#64748B] dark:text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => {
-                onSearchChange(e.target.value);
-                if (activeTab !== 'store') onSelectTab('store');
-              }}
-              placeholder={t.searchPlaceholder}
-              className="w-full pl-10 pr-4 py-1.5 text-sm rounded-full bg-[#FFFFFF] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25 focus:border-[#1D4ED8] dark:focus:ring-[#60A5FA]/25 transition-all"
-            />
-          </label>
+          <div ref={searchWrapRef} className="relative flex-1 min-w-[180px] max-w-xl">
+            <label className="relative block">
+              <span className="sr-only">Search products</span>
+              <Search className="w-4 h-4 text-[#64748B] dark:text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onFocus={() => setSearchFocused(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    setSearchFocused(false);
+                    if (activeTab !== 'store') onSelectTab('store');
+                    window.requestAnimationFrame(() => {
+                      document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    });
+                  } else if (e.key === 'Escape') {
+                    setSearchFocused(false);
+                  }
+                }}
+                onChange={(e) => {
+                  onSearchChange(e.target.value);
+                  setSearchFocused(true);
+                  if (activeTab !== 'store') onSelectTab('store');
+                }}
+                placeholder={t.searchPlaceholder}
+                autoComplete="off"
+                className="w-full pl-10 pr-9 py-1.5 text-sm rounded-full bg-[#FFFFFF] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25 focus:border-[#1D4ED8] dark:focus:ring-[#60A5FA]/25 transition-colors"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    onSearchChange('');
+                    setSearchFocused(false);
+                  }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </label>
+
+            {searchFocused && searchQuery.trim().length > 0 && (
+              <div
+                role="listbox"
+                aria-label="Instant search results"
+                className="absolute left-0 right-0 top-full mt-2 z-50 rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] shadow-[0_20px_48px_-16px_rgba(15,23,42,0.28)] overflow-hidden"
+              >
+                {quickSearchMatches.length === 0 ? (
+                  <div className="px-4 py-5 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    No products found for “<span className="font-semibold text-[#0F172A] dark:text-white">{searchQuery.trim()}</span>”
+                  </div>
+                ) : (
+                  <>
+                    <div className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B] max-h-80 overflow-y-auto">
+                      {quickSearchMatches.map((prod) => (
+                        <button
+                          key={prod.id}
+                          type="button"
+                          role="option"
+                          aria-selected={false}
+                          onClick={() => {
+                            setSearchFocused(false);
+                            onSelectSearchProduct?.(prod);
+                          }}
+                          className="w-full px-3.5 py-2.5 flex items-center gap-3 text-left hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/70 transition-colors cursor-pointer"
+                        >
+                          <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-[#E2E8F0] dark:border-[#334155]">
+                            <ProductVisual product={prod} className="w-full h-full" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                              {prod.name}
+                            </p>
+                            <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-num">
+                              #{prod.barcode} · {prod.stockQty > 0 ? `${prod.stockQty} in stock` : 'Out of stock'}
+                            </p>
+                          </div>
+                          <span className="text-xs font-mono-num font-bold text-[#1D4ED8] dark:text-[#60A5FA] shrink-0">
+                            {formatINR(prod.price)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchFocused(false);
+                        if (activeTab !== 'store') onSelectTab('store');
+                        window.requestAnimationFrame(() => {
+                          document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        });
+                      }}
+                      className="w-full px-4 py-2.5 bg-[#F8FAFC] dark:bg-[#020617] border-t border-[#E2E8F0] dark:border-[#1E293B] text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
+                    >
+                      View all {totalSearchMatches} matching item{totalSearchMatches === 1 ? '' : 's'} in catalog →
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <PremiumSelect<LanguageCode>

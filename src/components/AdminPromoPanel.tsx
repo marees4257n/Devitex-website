@@ -1,8 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Eye, EyeOff, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, Eye, EyeOff, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
 import { deletePromoSlide, savePromoSlide, saveStoreSettings } from '../lib/storeService';
 import type { Product, PromoSlide, StoreSettings } from '../types';
 import { isValidAdminImageUrl } from '../utils/imageUpload';
+import {
+  formatPromoScheduleLabel,
+  fromDateTimeLocalInput,
+  getPromoSlideStatus,
+  toDateTimeLocalInput,
+} from '../utils/promoSchedule';
 import { AdminImageUploadField } from './AdminImageUploadField';
 
 interface AdminPromoPanelProps {
@@ -37,6 +43,8 @@ export function AdminPromoPanel({
   const [productBarcode, setProductBarcode] = useState('');
   const [sortOrder, setSortOrder] = useState('1');
   const [active, setActive] = useState(true);
+  const [startAtLocal, setStartAtLocal] = useState('');
+  const [endAtLocal, setEndAtLocal] = useState('');
   const [savingSlide, setSavingSlide] = useState(false);
 
   const productsWithImages = useMemo(
@@ -53,6 +61,8 @@ export function AdminPromoPanel({
     setProductBarcode('');
     setSortOrder(String(promoSlides.length + 1));
     setActive(true);
+    setStartAtLocal('');
+    setEndAtLocal('');
   };
 
   const handleSaveHoverTitle = async (e: React.FormEvent) => {
@@ -79,6 +89,12 @@ export function AdminPromoPanel({
       onNotify('Please upload an image file or enter a valid https:// URL.', 'error');
       return;
     }
+    const startAtIso = fromDateTimeLocalInput(startAtLocal);
+    const endAtIso = fromDateTimeLocalInput(endAtLocal);
+    if (startAtIso && endAtIso && Date.parse(endAtIso) <= Date.parse(startAtIso)) {
+      onNotify('End date & time must be after the start date & time.', 'error');
+      return;
+    }
     setSavingSlide(true);
     try {
       const savedId = await savePromoSlide({
@@ -90,6 +106,8 @@ export function AdminPromoPanel({
         productBarcode: productBarcode.trim(),
         sortOrder: Number(sortOrder) || 0,
         active,
+        startAt: startAtIso,
+        endAt: endAtIso,
       });
       const updatedSlide: PromoSlide = {
         id: savedId,
@@ -100,13 +118,21 @@ export function AdminPromoPanel({
         productBarcode: productBarcode.trim(),
         sortOrder: Number(sortOrder) || 0,
         active,
+        startAt: startAtIso,
+        endAt: endAtIso,
       };
       const next = editingId
         ? promoSlides.map((s) => (s.id === editingId ? updatedSlide : s))
         : [...promoSlides, updatedSlide];
       onSlidesChanged(next.sort((a, b) => a.sortOrder - b.sortOrder));
       resetForm();
-      onNotify(editingId ? 'Promo slide updated.' : 'Upcoming promo slide added to hero!', 'success');
+      const status = getPromoSlideStatus(updatedSlide);
+      const notifyMsg = editingId
+        ? 'Promo slide updated.'
+        : status === 'scheduled'
+        ? 'Promo slide scheduled! It will appear automatically at start time.'
+        : 'Upcoming promo slide added to hero!';
+      onNotify(notifyMsg, 'success');
     } catch {
       onNotify('Could not save promo slide.', 'error');
     } finally {
@@ -274,6 +300,48 @@ export function AdminPromoPanel({
             />
           </label>
 
+          <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#020617] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[#334155] dark:text-[#E2E8F0] inline-flex items-center gap-1.5">
+                <CalendarClock className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                Schedule Display (Optional)
+              </span>
+              {(startAtLocal || endAtLocal) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStartAtLocal('');
+                    setEndAtLocal('');
+                  }}
+                  className="text-[10px] font-medium text-rose-600 hover:underline cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <label className="block space-y-1">
+              <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Start Date &amp; Time</span>
+              <input
+                type="datetime-local"
+                value={startAtLocal}
+                onChange={(e) => setStartAtLocal(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155]"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">End Date &amp; Time</span>
+              <input
+                type="datetime-local"
+                value={endAtLocal}
+                onChange={(e) => setEndAtLocal(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155]"
+              />
+            </label>
+            <p className="text-[10px] text-[#64748B] leading-snug">
+              Leave blank to show anytime. When set, the banner auto-appears at start time and hides after end time.
+            </p>
+          </div>
+
           <label className="inline-flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
@@ -281,7 +349,11 @@ export function AdminPromoPanel({
               onChange={(e) => setActive(e.target.checked)}
               className="accent-[#1D4ED8]"
             />
-            <span>Publish immediately on homepage hero</span>
+            <span>
+              {startAtLocal || endAtLocal
+                ? 'Enable slide (auto-shows during schedule)'
+                : 'Publish immediately on homepage hero'}
+            </span>
           </label>
 
           <div className="flex gap-2 pt-1">
@@ -337,13 +409,32 @@ export function AdminPromoPanel({
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {promoSlides.map((slide) => (
+                {promoSlides.map((slide) => {
+                  const status = getPromoSlideStatus(slide);
+                  const scheduleLabel = formatPromoScheduleLabel(slide);
+                  const statusBadgeStyle =
+                    status === 'live'
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : status === 'scheduled'
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                      : status === 'expired'
+                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                      : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+                  const statusText =
+                    status === 'live'
+                      ? 'Live'
+                      : status === 'scheduled'
+                      ? 'Scheduled'
+                      : status === 'expired'
+                      ? 'Expired'
+                      : 'Hidden';
+                  return (
                   <div
                     key={slide.id}
                     className={`rounded-2xl border overflow-hidden text-xs ${
-                      slide.active
+                      status === 'live' || status === 'scheduled'
                         ? 'border-[#E2E8F0] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#020617]'
-                        : 'border-dashed border-[#CBD5E1] dark:border-[#1E293B] opacity-70'
+                        : 'border-dashed border-[#CBD5E1] dark:border-[#1E293B] opacity-75'
                     }`}
                   >
                     <div className="relative aspect-[16/9] bg-[#E2E8F0] dark:bg-[#1E293B]">
@@ -353,20 +444,33 @@ export function AdminPromoPanel({
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                       />
-                      {slide.badge && (
-                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white text-[10px] font-semibold">
-                          {slide.badge}
-                        </span>
-                      )}
+                      <span
+                        className={`absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-semibold ${statusBadgeStyle}`}
+                      >
+                        {statusText}
+                      </span>
                       <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-[#0F172A]/75 text-white text-[10px] font-mono-num">
                         #{slide.sortOrder}
                       </span>
                     </div>
                     <div className="p-3 space-y-2">
-                      <div>
-                        <p className="font-semibold truncate">{slide.title}</p>
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="font-semibold truncate">{slide.title}</p>
+                          {slide.badge && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#1D4ED8]/10 text-[#1D4ED8] dark:bg-[#2563EB]/20 dark:text-[#93C5FD] text-[10px] font-semibold">
+                              {slide.badge}
+                            </span>
+                          )}
+                        </div>
                         {slide.subtitle && (
                           <p className="text-[#64748B] line-clamp-1">{slide.subtitle}</p>
+                        )}
+                        {scheduleLabel && (
+                          <p className="inline-flex items-center gap-1 text-[10px] text-[#475569] dark:text-[#94A3B8] pt-0.5">
+                            <CalendarClock className="w-3 h-3 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
+                            <span className="truncate">{scheduleLabel}</span>
+                          </p>
                         )}
                         {slide.productBarcode && (
                           <p className="font-mono-num text-[10px] text-[#1D4ED8] dark:text-[#60A5FA]">
@@ -382,7 +486,7 @@ export function AdminPromoPanel({
                             className="inline-flex items-center gap-1 font-medium text-[#334155] dark:text-[#CBD5E1] hover:text-[#1E40AF] cursor-pointer"
                           >
                             {slide.active ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                            {slide.active ? 'Live' : 'Hidden'}
+                            {slide.active ? statusText : 'Hidden'}
                           </button>
                           <button
                             type="button"
@@ -395,6 +499,8 @@ export function AdminPromoPanel({
                               setProductBarcode(slide.productBarcode || '');
                               setSortOrder(String(slide.sortOrder));
                               setActive(slide.active);
+                              setStartAtLocal(toDateTimeLocalInput(slide.startAt));
+                              setEndAtLocal(toDateTimeLocalInput(slide.endAt));
                             }}
                             className="text-[#1D4ED8] dark:text-[#60A5FA] font-medium hover:underline cursor-pointer"
                           >
@@ -412,7 +518,8 @@ export function AdminPromoPanel({
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

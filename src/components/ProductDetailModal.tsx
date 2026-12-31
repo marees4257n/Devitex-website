@@ -16,11 +16,13 @@ import type { User } from 'firebase/auth';
 import { CATEGORY_MAP } from '../data/pdfCatalog';
 import type { Translations } from '../data/i18n';
 import { fetchReviewsForProduct, submitReviewInFirestore } from '../lib/storeService';
-import type { Product, ReviewRecord, StoreSettings } from '../types';
+import type { Product, ProductColorVariant, ReviewRecord, StoreSettings } from '../types';
 import {
   ACTIVE_CHECKOUT_DELIVERY_OPTIONS,
   checkPincodeDelivery,
   formatINR,
+  getColorVariantStock,
+  isColorVariantAvailable,
   type PincodeCheckResult,
   verifyPincodeRealTime,
 } from '../utils/commerce';
@@ -32,8 +34,8 @@ interface ProductDetailModalProps {
   settings: StoreSettings;
   onClose: () => void;
   onSelectProduct: (p: Product) => void;
-  onAddToCart: (product: Product, qty: number) => void;
-  onBuyNow: (product: Product, qty: number) => void;
+  onAddToCart: (product: Product, qty: number, selectedVariant?: ProductColorVariant) => void;
+  onBuyNow: (product: Product, qty: number, selectedVariant?: ProductColorVariant) => void;
   wishlisted: boolean;
   onToggleWishlist: (product: Product) => void;
   user: User | null;
@@ -60,6 +62,7 @@ export function ProductDetailModal({
   t,
 }: ProductDetailModalProps) {
   const [qty, setQty] = useState(1);
+  const [selectedColorName, setSelectedColorName] = useState<string>('');
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
   const [rating, setRating] = useState(5);
@@ -75,6 +78,13 @@ export function ProductDetailModal({
     if (!product) return;
     setQty(1);
     setPincodeResult(null);
+    const variants = product.colorVariants || [];
+    if (variants.length > 0) {
+      const firstAvail = variants.find(isColorVariantAvailable) || variants[0];
+      setSelectedColorName(firstAvail.name);
+    } else {
+      setSelectedColorName('');
+    }
     setLoadingReviews(true);
     fetchReviewsForProduct(product.id)
       .then((res) => setReviews(res))
@@ -91,7 +101,13 @@ export function ProductDetailModal({
   if (!product) return null;
 
   const cat = CATEGORY_MAP.get(product.category);
-  const inStock = product.stockQty > 0;
+  const colorVariants = product.colorVariants || [];
+  const hasColors = colorVariants.length > 0;
+  const selectedVariant = hasColors
+    ? colorVariants.find((v) => v.name === selectedColorName) || colorVariants[0]
+    : undefined;
+  const availableStock = selectedVariant ? getColorVariantStock(selectedVariant) : product.stockQty;
+  const inStock = selectedVariant ? isColorVariantAvailable(selectedVariant) : product.stockQty > 0;
   const isSaree = SAREE_CATEGORIES.has(product.category);
   const discountPct =
     product.mrp && product.mrp > product.price
@@ -209,7 +225,14 @@ export function ProductDetailModal({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 p-6">
           {/* Left: Product visual + specifications */}
           <div className="space-y-4">
-            <ProductVisual product={product} forcePhoto={true} className="aspect-[4/3] rounded-lg" />
+            <ProductVisual
+              product={product}
+              forcePhoto={true}
+              imageUrlOverride={selectedVariant?.imageUrl}
+              transitionKey={selectedVariant ? `${product.id}_${selectedVariant.name}` : undefined}
+              colorTintHex={selectedVariant && !product.imageUrl && !selectedVariant.imageUrl ? selectedVariant.hex : undefined}
+              className="aspect-[4/3] rounded-lg"
+            />
             <div className="grid grid-cols-3 gap-3 text-xs text-[#475569] dark:text-[#94A3B8] pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
               <div>
                 <p className="font-medium text-[#0F172A] dark:text-[#F8FAFC]">Barcode</p>
@@ -217,7 +240,13 @@ export function ProductDetailModal({
               </div>
               <div>
                 <p className="font-medium text-[#0F172A] dark:text-[#F8FAFC]">Available</p>
-                <p className="tabular-nums mt-0.5">{product.stockQty} pcs</p>
+                <p className="tabular-nums mt-0.5">
+                  {selectedVariant
+                    ? inStock
+                      ? `${availableStock} pcs`
+                      : 'Not Available'
+                    : `${product.stockQty} pcs`}
+                </p>
               </div>
               <div>
                 <p className="font-medium text-[#0F172A] dark:text-[#F8FAFC]">Rating</p>
@@ -262,8 +291,14 @@ export function ProductDetailModal({
                     </span>
                   </>
                 )}
-                <span className="text-xs font-medium text-[#1D4ED8] dark:text-[#60A5FA]">
-                  {inStock
+                <span className={`text-xs font-medium ${inStock ? 'text-[#1D4ED8] dark:text-[#60A5FA]' : 'text-rose-600 dark:text-rose-400'}`}>
+                  {selectedVariant
+                    ? inStock
+                      ? availableStock <= 5
+                        ? `${selectedVariant.name} · ${availableStock} left`
+                        : `${selectedVariant.name} · In Stock (${availableStock} pcs)`
+                      : `${selectedVariant.name} · Not Available`
+                    : inStock
                     ? product.stockQty <= 5
                       ? `${t.lowStock} (${product.stockQty} left)`
                       : t.inStock
@@ -274,6 +309,76 @@ export function ProductDetailModal({
               <p className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
                 {product.description}
               </p>
+
+              {/* Color Variant Picker with per-color stock quantity & Not Available badge */}
+              {hasColors && (
+                <div className="pt-3 border-t border-[#F1F5F9] dark:border-[#1E293B] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                      Select Color:{' '}
+                      <span className={inStock ? 'text-[#1D4ED8] dark:text-[#60A5FA]' : 'text-rose-600 dark:text-rose-400'}>
+                        {selectedVariant?.name}
+                      </span>
+                    </p>
+                    <span className="text-[11px] text-[#64748B] font-mono-num">
+                      {colorVariants.filter(isColorVariantAvailable).length}/{colorVariants.length} available
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {colorVariants.map((variant) => {
+                      const isSelected = selectedVariant?.name === variant.name;
+                      const avail = isColorVariantAvailable(variant);
+                      const vStock = getColorVariantStock(variant);
+                      return (
+                        <button
+                          key={variant.name}
+                          type="button"
+                          onClick={() => {
+                            setSelectedColorName(variant.name);
+                            setQty(1);
+                          }}
+                          className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs transition-all cursor-pointer ${
+                            isSelected
+                              ? avail
+                                ? 'border-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 ring-2 ring-[#1D4ED8]/20'
+                                : 'border-rose-500 bg-rose-50 dark:bg-rose-950/35 ring-2 ring-rose-500/20'
+                              : avail
+                              ? 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] hover:border-[#1D4ED8]/60'
+                              : 'border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617]/60 opacity-75'
+                          }`}
+                        >
+                          <span
+                            className={`relative w-4 h-4 rounded-full border border-black/20 shrink-0 ${avail ? '' : 'opacity-45'}`}
+                            style={{ backgroundColor: variant.hex }}
+                          >
+                            {!avail && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-rose-700 leading-none"
+                              >
+                                ×
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-left leading-tight">
+                            <span className={`block font-semibold ${avail ? 'text-[#0F172A] dark:text-[#F8FAFC]' : 'line-through text-[#64748B]'}`}>
+                              {variant.name}
+                            </span>
+                            <span className={`block font-mono-num text-[10px] font-semibold ${avail ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                              {avail ? `${vStock} left` : 'Not Available'}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {!inStock && selectedVariant && (
+                    <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      {selectedVariant.name} color is currently Not Available. Please select another available color.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Delivery Pincode Check */}
               <div className="pt-3 border-t border-[#F1F5F9] dark:border-[#1E293B] space-y-2">
@@ -343,8 +448,8 @@ export function ProductDetailModal({
                   <button
                     type="button"
                     aria-label="Increase quantity"
-                    disabled={!inStock || qty >= product.stockQty}
-                    onClick={() => setQty((q) => Math.min(product.stockQty, q + 1))}
+                    disabled={!inStock || qty >= availableStock}
+                    onClick={() => setQty((q) => Math.min(availableStock, q + 1))}
                     className="p-2 text-[#334155] dark:text-[#E2E8F0] disabled:opacity-40 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
@@ -355,13 +460,13 @@ export function ProductDetailModal({
                   type="button"
                   disabled={!inStock}
                   onClick={() => {
-                    onAddToCart(product, qty);
+                    onAddToCart(product, qty, selectedVariant);
                     onClose();
                   }}
-                  className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#0F172A] dark:bg-[#F1F5F9] text-white dark:text-[#0F172A] hover:opacity-90 disabled:opacity-40 text-xs font-medium cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#0F172A] dark:bg-[#F1F5F9] text-white dark:text-[#0F172A] hover:opacity-90 disabled:opacity-45 text-xs font-medium cursor-pointer"
                 >
                   <ShoppingBag className="w-4 h-4" />
-                  <span>{inStock ? t.addToCart : t.outOfStock}</span>
+                  <span>{inStock ? t.addToCart : selectedVariant ? 'Not Available' : t.outOfStock}</span>
                 </button>
 
                 <button
@@ -382,13 +487,17 @@ export function ProductDetailModal({
                 type="button"
                 disabled={!inStock}
                 onClick={() => {
-                  onBuyNow(product, qty);
+                  onBuyNow(product, qty, selectedVariant);
                   onClose();
                 }}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] disabled:bg-[#E2E8F0] text-white dark:text-white text-sm font-medium transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:bg-[#E2E8F0] disabled:text-[#64748B] text-white text-sm font-medium transition-colors cursor-pointer"
               >
                 <Zap className="w-4 h-4" />
-                Buy Now · {formatINR(product.price * qty)}
+                {inStock
+                  ? `Buy Now · ${formatINR(product.price * qty)}`
+                  : selectedVariant
+                  ? `${selectedVariant.name} · Not Available`
+                  : t.outOfStock}
               </button>
 
               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] flex items-center gap-1.5">

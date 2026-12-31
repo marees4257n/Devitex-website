@@ -157,20 +157,14 @@ export function computeSalesSummaryReport(
       },
       {
         key: 'stripe_card',
-        label: 'Card',
+        label: 'Online / Card',
         count: methodTotals.stripe_card.count,
         amount: Math.round(methodTotals.stripe_card.amount),
-      },
-      {
-        key: 'cod',
-        label: 'Cash on Delivery',
-        count: methodTotals.cod.count,
-        amount: Math.round(methodTotals.cod.amount),
       },
     ],
     statusBreakdown: [
       { key: 'paid', label: 'Paid', count: paidCount, amount: Math.round(paidTotal) },
-      { key: 'pending_or_cod', label: 'Pending / COD Due', count: dueCount, amount: Math.round(dueTotal) },
+      { key: 'pending_payment', label: 'Pending Payment', count: dueCount, amount: Math.round(dueTotal) },
       { key: 'refunded', label: 'Refunded', count: refundedCount, amount: Math.round(refundedTotal) },
       { key: 'failed', label: 'Failed', count: failedCount, amount: Math.round(failedTotal) },
     ],

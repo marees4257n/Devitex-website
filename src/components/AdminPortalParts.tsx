@@ -784,6 +784,8 @@ export function AdminCustomersPanel({
   customers,
   orders,
   reviews,
+  currentAdminUid,
+  actorIsOwner = false,
   onCustomerUpdated,
   onOpenInvoice,
   onNotify,
@@ -791,6 +793,8 @@ export function AdminCustomersPanel({
   customers: UserProfile[];
   orders: OrderRecord[];
   reviews: ReviewRecord[];
+  currentAdminUid?: string;
+  actorIsOwner?: boolean;
   onCustomerUpdated: (updated: UserProfile) => void;
   onOpenInvoice?: (order: OrderRecord) => void;
   onNotify: (msg: string, tone?: 'info' | 'success' | 'error') => void;
@@ -945,7 +949,18 @@ export function AdminCustomersPanel({
     onNotify(`Exported ${filtered.length} customer record(s) to CSV.`, 'success');
   };
 
+  const isProtectedOwnerAccount = (c: UserProfile) =>
+    !actorIsOwner && (c.email || '').trim().toLowerCase() === 'maris4257n@gmail.com';
+
   const handleToggleBlock = async (c: UserProfile) => {
+    if (currentAdminUid && c.userId === currentAdminUid) {
+      onNotify('You cannot ban your own admin account.', 'error');
+      return;
+    }
+    if (isProtectedOwnerAccount(c)) {
+      onNotify('Co-Admins cannot ban or remove the Original Admin ID.', 'error');
+      return;
+    }
     const nextStatus = c.status === 'blocked' ? 'active' : 'blocked';
     setBusyId(c.userId);
     try {
@@ -953,12 +968,12 @@ export function AdminCustomersPanel({
       onCustomerUpdated({ ...c, status: nextStatus });
       onNotify(
         nextStatus === 'blocked'
-          ? `Blocked ${c.displayName || 'customer'}.`
-          : `Unblocked ${c.displayName || 'customer'}.`,
-        'info'
+          ? `Banned ${c.displayName || 'customer'} — they will be signed out immediately.`
+          : `Unbanned ${c.displayName || 'customer'} — account restored.`,
+        nextStatus === 'blocked' ? 'error' : 'success'
       );
     } catch {
-      onNotify('Could not update customer status.', 'error');
+      onNotify('Could not update customer ban status.', 'error');
     } finally {
       setBusyId(null);
     }
@@ -1038,7 +1053,7 @@ export function AdminCustomersPanel({
               { value: 'all', label: `All Customers (${customers.length})` },
               { value: 'active', label: 'Active' },
               { value: 'verified', label: 'Admin Verified' },
-              { value: 'blocked', label: 'Blocked' },
+              { value: 'blocked', label: 'Banned / Blocked' },
               { value: 'delete_requested', label: 'Deletion Requests' },
             ]}
           />
@@ -1107,15 +1122,15 @@ export function AdminCustomersPanel({
                       </td>
                       <td className="py-2.5 px-4 space-y-0.5">
                         <span
-                          className={`inline-block font-medium capitalize ${
+                          className={`inline-block font-semibold ${
                             c.status === 'blocked'
-                              ? 'text-rose-600 dark:text-rose-400'
+                              ? 'px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900'
                               : c.status === 'deactivated'
-                              ? 'text-[#64748B]'
-                              : 'text-emerald-700 dark:text-emerald-400'
+                              ? 'text-[#64748B] capitalize'
+                              : 'text-emerald-700 dark:text-emerald-400 capitalize'
                           }`}
                         >
-                          {c.status || 'active'}
+                          {c.status === 'blocked' ? 'Banned' : c.status || 'active'}
                         </span>
                         {c.deleteRequested && (
                           <p className="text-[10px] font-medium text-amber-700 dark:text-amber-400">
@@ -1134,13 +1149,30 @@ export function AdminCustomersPanel({
                         <p>Last: {c.lastLoginAt ? new Date(c.lastLoginAt).toLocaleDateString('en-IN') : '—'}</p>
                       </td>
                       <td className="py-2.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleSelectCustomer(c)}
-                          className="text-[#1D4ED8] dark:text-[#60A5FA] font-medium hover:underline cursor-pointer whitespace-nowrap"
-                        >
-                          Inspect
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          {(!currentAdminUid || c.userId !== currentAdminUid) && !isProtectedOwnerAccount(c) && (
+                            <button
+                              type="button"
+                              disabled={busyId === c.userId}
+                              onClick={() => handleToggleBlock(c)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer whitespace-nowrap transition-colors ${
+                                c.status === 'blocked'
+                                  ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
+                                  : 'border-rose-300 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 hover:bg-rose-100'
+                              }`}
+                            >
+                              <Ban className="w-3 h-3" />
+                              {c.status === 'blocked' ? 'Unban' : 'Ban'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleSelectCustomer(c)}
+                            className="text-[#1D4ED8] dark:text-[#60A5FA] font-medium hover:underline cursor-pointer whitespace-nowrap"
+                          >
+                            Inspect
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1343,7 +1375,7 @@ export function AdminCustomersPanel({
                   <p className="font-mono-num font-semibold text-emerald-700 dark:text-emerald-400">{formatINR(paidSum)}</p>
                 </div>
                 <div className="p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-900">
-                  <p className="text-[10px] text-amber-800 dark:text-amber-300">Due/COD</p>
+                  <p className="text-[10px] text-amber-800 dark:text-amber-300">Pending</p>
                   <p className="font-mono-num font-semibold text-amber-700 dark:text-amber-400">{formatINR(dueSum)}</p>
                 </div>
                 <div className="p-2 rounded-xl bg-[#F1F5F9] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155]">
@@ -1364,16 +1396,20 @@ export function AdminCustomersPanel({
                 </button>
                 <button
                   type="button"
-                  disabled={busyId === selectedCustomer.userId}
+                  disabled={
+                    busyId === selectedCustomer.userId ||
+                    (Boolean(currentAdminUid) && selectedCustomer.userId === currentAdminUid) ||
+                    isProtectedOwnerAccount(selectedCustomer)
+                  }
                   onClick={() => handleToggleBlock(selectedCustomer)}
-                  className={`inline-flex items-center justify-center gap-1 py-2 px-2 rounded-full border font-medium cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1 py-2 px-2 rounded-full border font-semibold cursor-pointer disabled:opacity-40 ${
                     selectedCustomer.status === 'blocked'
-                      ? 'border-emerald-300 text-emerald-700 dark:text-emerald-400'
-                      : 'border-rose-300 text-rose-700 dark:text-rose-400'
+                      ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400'
+                      : 'border-rose-300 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400'
                   }`}
                 >
                   <Ban className="w-3.5 h-3.5" />
-                  {selectedCustomer.status === 'blocked' ? 'Unblock' : 'Block'}
+                  {selectedCustomer.status === 'blocked' ? 'Unban ID' : 'Ban ID'}
                 </button>
               </div>
 

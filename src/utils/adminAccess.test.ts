@@ -164,4 +164,40 @@ test('validateAdminActionInput enforces owner-only transfer and prevents self/cu
     targetEmail: '  NewOwner@Gmail.COM ',
   });
   assert.deepEqual(okTransfer, { ok: true, normalizedTarget: 'newowner@gmail.com' });
+
+  // Co-admin cannot revoke OR overwrite the original owner even without explicit owner role passed
+  assert.equal(
+    validateAdminActionInput({
+      action: 'revoke_admin',
+      actorEmail: 'co@gmail.com',
+      actorIsAdmin: true,
+      actorIsOwner: false,
+      targetEmail: 'MARIS4257N@gmail.com',
+      targetExistingRole: 'admin',
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAdminActionInput({
+      action: 'grant_admin',
+      actorEmail: 'co@gmail.com',
+      actorIsAdmin: true,
+      actorIsOwner: false,
+      targetEmail: 'maris4257n@gmail.com',
+      targetExistingRole: null,
+    }).ok,
+    false
+  );
+  // Co-admin CAN still grant or revoke another regular co-admin
+  assert.equal(
+    validateAdminActionInput({
+      action: 'grant_admin',
+      actorEmail: 'co@gmail.com',
+      actorIsAdmin: true,
+      actorIsOwner: false,
+      targetEmail: 'staff@gmail.com',
+      targetExistingRole: null,
+    }).ok,
+    true
+  );
 });

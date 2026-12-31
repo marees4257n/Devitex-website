@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Pencil, Printer, Save, X } from 'lucide-react';
-import type { OrderItem, OrderRecord, PaymentMethod, PaymentStatus, PosBillRecord, StoreSettings } from '../types';
+import { Download, Pencil, Printer, Save, ShieldCheck, X } from 'lucide-react';
+import type { OrderItem, OrderRecord, PaymentMethod, PaymentStatus, PosBillRecord, StoreSettings, UserProfile } from '../types';
 import {
   buildBulkInvoicesHtml,
   computeItemPaymentBreakdown,
@@ -11,7 +11,7 @@ import {
   isReturnOrder,
   ORDER_STATUS_LABELS,
 } from '../utils/commerce';
-import { updateOrderInvoiceInFirestore } from '../lib/storeService';
+import { fetchUserProfile, updateOrderInvoiceInFirestore } from '../lib/storeService';
 import { PremiumSelect } from './PremiumSelect';
 
 interface InvoiceModalProps {
@@ -36,6 +36,7 @@ export function InvoiceModal({
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [currentOrder, setCurrentOrder] = useState<OrderRecord | null>(order || null);
+  const [customerProfile, setCustomerProfile] = useState<UserProfile | null>(null);
 
   // Editable draft fields
   const [customerName, setCustomerName] = useState('');
@@ -77,6 +78,25 @@ export function InvoiceModal({
       setItemsDraft(order.items.map((it) => ({ ...it })));
     }
   }, [order]);
+
+  useEffect(() => {
+    let active = true;
+    const uid = currentOrder?.userId || '';
+    if (!isAdmin || !uid || uid.startsWith('guest')) {
+      setCustomerProfile(null);
+      return;
+    }
+    fetchUserProfile(uid)
+      .then((prof) => {
+        if (active) setCustomerProfile(prof);
+      })
+      .catch(() => {
+        if (active) setCustomerProfile(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, currentOrder?.userId]);
 
   const draftSubtotal = useMemo(
     () => itemsDraft.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0),
@@ -349,8 +369,7 @@ export function InvoiceModal({
                         fullWidth
                         options={[
                           { value: 'gpay_upi', label: 'GPay / UPI' },
-                          { value: 'stripe_card', label: 'Card' },
-                          { value: 'cod', label: 'Cash on Delivery' },
+                          { value: 'stripe_card', label: 'Online / Card' },
                         ]}
                       />
                     </div>
@@ -363,11 +382,10 @@ export function InvoiceModal({
                         size="sm"
                         fullWidth
                         options={[
-                          { value: 'paid', label: 'Paid' },
-                          { value: 'pending', label: 'Pending' },
-                          { value: 'cod_due', label: 'COD Due' },
+                          { value: 'paid', label: 'Completed' },
+                          { value: 'pending', label: 'Processing' },
+                          { value: 'failed', label: 'Payment Not Received' },
                           { value: 'refunded', label: 'Refunded' },
-                          { value: 'failed', label: 'Failed' },
                         ]}
                       />
                     </div>
@@ -388,49 +406,141 @@ export function InvoiceModal({
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="space-y-1">
-                  <p className="font-semibold uppercase text-slate-500">Billed / Shipped To</p>
-                  <p className="font-semibold text-sm">{currentOrder.customerName}</p>
-                  <p className="text-slate-600">{currentOrder.shippingAddress}</p>
-                  <p className="text-slate-600">
-                    {currentOrder.city}
-                    {currentOrder.district && currentOrder.district !== currentOrder.city ? `, ${currentOrder.district}` : ''},{' '}
-                    {currentOrder.state} - <span className="font-mono-num">{currentOrder.pincode}</span>
-                  </p>
-                  <p className="font-mono-num text-slate-600">Ph: {currentOrder.customerPhone}</p>
-                  {currentOrder.customerEmail && (
-                    <p className="text-slate-600">{currentOrder.customerEmail}</p>
-                  )}
+                <div className="p-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/80 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      Customer Profile &amp; Delivery
+                    </p>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#CBD5E1] text-[#334155]">
+                      {currentOrder.userId && !currentOrder.userId.startsWith('guest')
+                        ? 'Customer Profile'
+                        : 'Guest Order'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {customerProfile?.photoUrl ? (
+                      <img
+                        src={customerProfile.photoUrl}
+                        alt={customerProfile.displayName || currentOrder.customerName}
+                        className="w-10 h-10 rounded-full object-cover border border-[#BFDBFE] shrink-0"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-[#DBEAFE] text-[#1D4ED8] font-semibold text-xs flex items-center justify-center shrink-0">
+                        {((customerProfile?.displayName || currentOrder.customerName || 'G')
+                          .trim()
+                          .split(/\s+/)
+                          .slice(0, 2)
+                          .map((p) => p[0]?.toUpperCase() || '')
+                          .join('')) || 'G'}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="font-semibold text-sm text-[#0F172A] truncate">
+                          {customerProfile?.displayName || currentOrder.customerName || 'Guest Customer'}
+                        </p>
+                        {customerProfile?.verifiedByAdmin && (
+                          <span title="Verified Customer" className="text-[#1D4ED8]">
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-mono-num text-[11px] text-[#475569]">
+                        Ph: {currentOrder.customerPhone || customerProfile?.phone || '—'}
+                      </p>
+                      {(customerProfile?.email || currentOrder.customerEmail) && (
+                        <p className="text-[11px] text-[#64748B] truncate">
+                          {customerProfile?.email || currentOrder.customerEmail}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-[#475569] leading-relaxed pt-1 border-t border-[#E2E8F0] space-y-0.5">
+                    {customerProfile?.displayName &&
+                      currentOrder.customerName &&
+                      customerProfile.displayName.trim().toLowerCase() !==
+                        currentOrder.customerName.trim().toLowerCase() && (
+                        <p className="text-[11px] text-[#64748B]">
+                          Recipient: <strong className="text-[#0F172A]">{currentOrder.customerName}</strong>
+                        </p>
+                      )}
+                    <p>{currentOrder.shippingAddress}</p>
+                    <p>
+                      {currentOrder.city}
+                      {currentOrder.district && currentOrder.district !== currentOrder.city
+                        ? `, ${currentOrder.district}`
+                        : ''}
+                      , {currentOrder.state} -{' '}
+                      <span className="font-mono-num font-medium">{currentOrder.pincode}</span>
+                    </p>
+                    {customerProfile && (
+                      <p className="text-[11px] text-[#1D4ED8] font-medium pt-0.5">
+                        Member Loyalty Points: <span className="font-mono-num">{customerProfile.loyaltyPoints || 0} pts</span>
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div className="space-y-1 sm:text-right">
-                  <p className="font-semibold uppercase text-slate-500">Payment Details</p>
-                  <p className="font-medium">{formatPaymentMethodLabel(currentOrder.paymentMethod)}</p>
-                  <p className="text-slate-700">
-                    Payment Status:{' '}
+
+                <div className="p-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/80 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      Payment &amp; Order Details
+                    </p>
                     <span
-                      className={`font-semibold ${
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                         currentOrder.paymentStatus === 'paid'
-                          ? 'text-emerald-700'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                           : currentOrder.paymentStatus === 'refunded'
-                          ? 'text-amber-700'
-                          : 'text-slate-800'
+                          ? 'bg-amber-50 border-amber-200 text-amber-700'
+                          : currentOrder.paymentStatus === 'failed'
+                          ? 'bg-rose-50 border-rose-200 text-rose-700'
+                          : 'bg-slate-100 border-slate-200 text-slate-700'
                       }`}
                     >
                       {formatPaymentStatusLabel(currentOrder.paymentStatus)}
                     </span>
-                  </p>
-                  {currentOrder.paymentRef && (
-                    <p className="font-mono-num text-slate-600">Txn Ref: {currentOrder.paymentRef}</p>
-                  )}
-                  {currentOrder.courierPartner && (
-                    <p className="text-slate-600">
-                      Courier: {currentOrder.courierPartner}
-                      {currentOrder.trackingNumber ? ` (${currentOrder.trackingNumber})` : ''}
-                    </p>
-                  )}
-                  {currentOrder.trackingNote && (
-                    <p className="text-slate-500 italic">{currentOrder.trackingNote}</p>
-                  )}
+                  </div>
+                  <div className="space-y-1.5 text-[#334155]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#64748B]">Method</span>
+                      <span className="font-semibold text-[#0F172A]">
+                        {formatPaymentMethodLabel(currentOrder.paymentMethod)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#64748B]">Order Date</span>
+                      <span className="font-mono-num text-[#0F172A]">
+                        {new Date(currentOrder.createdAt).toLocaleDateString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </span>
+                    </div>
+                    {currentOrder.paymentRef && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#64748B]">Txn Ref</span>
+                        <span className="font-mono-num font-medium text-[#0F172A]">
+                          {currentOrder.paymentRef}
+                        </span>
+                      </div>
+                    )}
+                    {currentOrder.courierPartner && (
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0]">
+                        <span className="text-[#64748B]">Courier</span>
+                        <span className="text-[#0F172A] text-right">
+                          {currentOrder.courierPartner}
+                          {currentOrder.trackingNumber ? ` (${currentOrder.trackingNumber})` : ''}
+                        </span>
+                      </div>
+                    )}
+                    {currentOrder.trackingNote && (
+                      <p className="text-[#64748B] italic pt-1 border-t border-[#E2E8F0]">
+                        {currentOrder.trackingNote}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -505,7 +615,18 @@ export function InvoiceModal({
                     {itemRows.map((row, idx) => (
                       <tr key={`${row.barcode}_${idx}`}>
                         <td className="py-2.5 px-3 font-mono-num text-slate-500">{row.barcode}</td>
-                        <td className="py-2.5 px-3 font-medium">{row.name}</td>
+                        <td className="py-2.5 px-3 font-medium">
+                          <span>{row.name}</span>
+                          {row.selectedColor && (
+                            <span className="inline-flex items-center gap-1 ml-2 text-[10px] font-medium text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded-full">
+                              <span
+                                className="w-2 h-2 rounded-full border border-black/20"
+                                style={{ backgroundColor: row.selectedColorHex || '#1D4ED8' }}
+                              />
+                              {row.selectedColor}
+                            </span>
+                          )}
+                        </td>
                         <td className="py-2.5 px-3 font-mono-num text-right">{row.qty}</td>
                         <td className="py-2.5 px-3 font-mono-num text-right">{formatINR(row.unitPrice)}</td>
                         {currentOrder.discount > 0 && (

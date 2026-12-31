@@ -81,6 +81,18 @@ export async function resolveAdminAccess(user: User | null): Promise<AdminAccess
   });
 }
 
+export async function fetchBootstrapOwnerStatus(): Promise<{ transferred: boolean; ownerEmail: string }> {
+  try {
+    const metaSnap = await getDoc(doc(db, 'adminMeta', 'bootstrap'));
+    return {
+      transferred: metaSnap.exists() ? Boolean(metaSnap.data().initialOwnerTransferred) : false,
+      ownerEmail: normalizeAdminEmail(ADMIN_EMAIL),
+    };
+  } catch {
+    return { transferred: false, ownerEmail: normalizeAdminEmail(ADMIN_EMAIL) };
+  }
+}
+
 export async function fetchAdminMembers(): Promise<AdminMemberRecord[]> {
   const snap = await getDocs(query(collection(db, 'adminMembers'), limit(50)));
   return snap.docs
@@ -205,9 +217,21 @@ export async function revokeAdminRole(params: {
   const actorEmail = normalizeAdminEmail(params.actor.email || '');
   const targetEmail = normalizeAdminEmail(params.targetEmail);
   const memberId = emailToAdminDocId(targetEmail);
+  const memberRef = doc(db, 'adminMembers', memberId);
+  const [targetSnap, bootstrap] = await Promise.all([
+    getDoc(memberRef),
+    fetchBootstrapOwnerStatus(),
+  ]);
+  const targetRole = targetSnap.exists() && targetSnap.data().role === 'owner' ? 'owner' : 'admin';
+  if (
+    (targetRole === 'owner' || (targetEmail === bootstrap.ownerEmail && !bootstrap.transferred)) &&
+    actorEmail !== bootstrap.ownerEmail
+  ) {
+    throw new Error('Co-Admins cannot remove or revoke the Original / Owner Admin.');
+  }
 
   const batch = writeBatch(db);
-  batch.delete(doc(db, 'adminMembers', memberId));
+  batch.delete(memberRef);
   batch.set(doc(db, 'adminAuditLogs', makeAuditLogId()), {
     action: 'revoke_admin',
     actorUid: params.actor.uid,

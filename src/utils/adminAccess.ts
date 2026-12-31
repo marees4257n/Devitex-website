@@ -67,6 +67,18 @@ export function evaluateAdminAccessState(input: EvaluateAdminInput): AdminAccess
 
 export type AdminActionType = 'grant_admin' | 'revoke_admin' | 'transfer_owner';
 
+export const PRIMARY_ADMIN_EMAIL = 'maris4257n@gmail.com';
+
+export function isProtectedOwnerTarget(input: {
+  targetEmail: string;
+  targetExistingRole?: 'owner' | 'admin' | null;
+  initialOwnerEmail?: string;
+}): boolean {
+  const target = normalizeAdminEmail(input.targetEmail);
+  const initial = normalizeAdminEmail(input.initialOwnerEmail || PRIMARY_ADMIN_EMAIL);
+  return input.targetExistingRole === 'owner' || target === initial;
+}
+
 export interface ValidateAdminActionInput {
   action: AdminActionType;
   actorEmail: string;
@@ -74,6 +86,7 @@ export interface ValidateAdminActionInput {
   actorIsOwner: boolean;
   targetEmail: string;
   targetExistingRole?: 'owner' | 'admin' | null;
+  initialOwnerEmail?: string;
 }
 
 export function validateAdminActionInput(
@@ -85,6 +98,11 @@ export function validateAdminActionInput(
 
   const actor = normalizeAdminEmail(input.actorEmail);
   const target = normalizeAdminEmail(input.targetEmail);
+  const isProtected = isProtectedOwnerTarget({
+    targetEmail: target,
+    targetExistingRole: input.targetExistingRole,
+    initialOwnerEmail: input.initialOwnerEmail,
+  });
 
   if (!isValidAdminEmail(target)) {
     return {
@@ -96,6 +114,12 @@ export function validateAdminActionInput(
   if (input.action === 'grant_admin') {
     if (target === actor) {
       return { ok: false, error: 'Your account already has admin access.' };
+    }
+    if (isProtected && !input.actorIsOwner) {
+      return {
+        ok: false,
+        error: 'Co-Admins cannot modify the Original / Owner Admin account.',
+      };
     }
     if (input.targetExistingRole === 'owner') {
       return { ok: false, error: 'This account is already the store owner.' };
@@ -110,8 +134,11 @@ export function validateAdminActionInput(
         error: 'Use Transfer Admin Ownership if you want to step down as a normal user.',
       };
     }
-    if (input.targetExistingRole === 'owner' && !input.actorIsOwner) {
-      return { ok: false, error: 'Only the store owner can revoke another owner.' };
+    if (isProtected && !input.actorIsOwner) {
+      return {
+        ok: false,
+        error: 'Co-Admins cannot remove or revoke the Original / Owner Admin.',
+      };
     }
     return { ok: true, normalizedTarget: target };
   }

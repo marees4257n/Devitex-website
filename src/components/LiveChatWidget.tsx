@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MessageSquare, Send, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -20,45 +20,112 @@ const QUICK_FAQS = [
   'Store pickup timing?',
 ];
 
+function resolveSenderName(user: User): string {
+  return (
+    user.displayName?.trim() ||
+    user.email?.split('@')[0]?.trim() ||
+    user.phoneNumber?.trim() ||
+    'Customer'
+  );
+}
+
 export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
   const [open, setOpen] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [chatError, setChatError] = useState('');
+  const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!open || !user || !user.emailVerified) return;
+    if (!user) {
+      setThreadId(null);
+      setMessages([]);
+      setChatError('');
+      setConnecting(false);
+      return;
+    }
+    if (!open) return;
+
+    let active = true;
     let unsub: (() => void) | undefined;
+    setConnecting(true);
+    setChatError('');
+
     ensureCustomerChatThread({
       uid: user.uid,
-      displayName: user.displayName || user.email?.split('@')[0] || 'Customer',
-      email: user.email || '',
+      displayName: resolveSenderName(user),
+      email: user.email || user.phoneNumber || '',
     })
       .then((tid) => {
+        if (!active) return;
         setThreadId(tid);
         unsub = subscribeChatMessages(tid, setMessages);
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!active) return;
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.toLowerCase().includes('permission')) {
+          setChatError('Unable to start chat right now. Please check if your account is active.');
+        } else {
+          setChatError('Could not connect to DEVITEX Support. Please try again.');
+        }
+      })
+      .finally(() => {
+        if (active) setConnecting(false);
+      });
+
     return () => {
+      active = false;
       if (unsub) unsub();
     };
   }, [open, user]);
 
+  useEffect(() => {
+    if (open && messages.length > 0) {
+      endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [open, messages.length]);
+
+  const handleLauncherClick = () => {
+    if (!user) {
+      onSignIn();
+      return;
+    }
+    setOpen(true);
+  };
+
   const handleSend = async (textToSend?: string) => {
     const clean = (textToSend ?? draft).trim();
-    if (!clean || !user) return;
-    if (!threadId) return;
+    if (!clean) return;
+    if (!user) {
+      onSignIn();
+      return;
+    }
     setSending(true);
+    setChatError('');
     try {
+      let tid = threadId;
+      if (!tid) {
+        tid = await ensureCustomerChatThread({
+          uid: user.uid,
+          displayName: resolveSenderName(user),
+          email: user.email || user.phoneNumber || '',
+        });
+        setThreadId(tid);
+      }
       await sendChatMessage({
-        threadId,
+        threadId: tid,
         senderId: user.uid,
-        senderName: user.displayName || 'Customer',
+        senderName: resolveSenderName(user),
         senderRole: 'customer',
         text: clean,
       });
       if (!textToSend) setDraft('');
+    } catch {
+      setChatError('Message could not be sent. Please try again.');
     } finally {
       setSending(false);
     }
@@ -89,20 +156,30 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
                 <MessageSquare className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA]" />
               </div>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
-                Sign in with Google to start a live conversation with the DEVITEX store team.
+                Please sign in with Google, Email, or Mobile OTP to chat with the DEVITEX support team.
               </p>
               <button
                 type="button"
                 onClick={onSignIn}
                 className="px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.28)] cursor-pointer"
               >
-                Sign in with Google
+                Sign In / Create Account
               </button>
             </div>
           ) : (
             <>
               <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#F8FAFC] dark:bg-[#020617]">
-                {messages.length === 0 ? (
+                {chatError && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-[11px]">
+                    {chatError}
+                  </div>
+                )}
+
+                {connecting && messages.length === 0 ? (
+                  <p className="text-xs text-[#64748B] dark:text-[#94A3B8] text-center py-6">
+                    Connecting to DEVITEX Support…
+                  </p>
+                ) : messages.length === 0 ? (
                   <div className="space-y-3">
                     <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
                       Ask about saree availability, bulk pricing, delivery slots, or payment confirmation.
@@ -112,8 +189,9 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
                         <button
                           key={q}
                           type="button"
+                          disabled={sending}
                           onClick={() => handleSend(q)}
-                          className="text-left text-xs px-3.5 py-2 rounded-full border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#0F172A] hover:border-[#1D4ED8]/60 hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] transition-all cursor-pointer"
+                          className="text-left text-xs px-3.5 py-2 rounded-full border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#0F172A] hover:border-[#1D4ED8]/60 hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] transition-all cursor-pointer disabled:opacity-50"
                         >
                           {q}
                         </button>
@@ -135,6 +213,7 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
                     </div>
                   ))
                 )}
+                <div ref={endRef} />
               </div>
 
               <form
@@ -166,7 +245,7 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
       ) : (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={handleLauncherClick}
           aria-label={`Open ${label}`}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-semibold shadow-[0_12px_26px_-10px_rgba(15,23,42,0.28)] hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-200 cursor-pointer"
         >

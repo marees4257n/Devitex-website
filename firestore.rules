@@ -27,6 +27,13 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isNotBannedUser() {
+      return isSignedIn() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status != 'blocked'
+      );
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -74,6 +81,23 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/adminMembers/$(emailDocId(request.auth.token.email))).data.role == 'owner'
         && get(/databases/$(database)/documents/adminMembers/$(emailDocId(request.auth.token.email))).data.email == request.auth.token.email.lower()
       );
+    }
+
+    function isProtectedInitialOwnerDoc(memberId) {
+      return memberId == emailDocId('maris4257n@gmail.com') && (
+        !exists(/databases/$(database)/documents/adminMeta/bootstrap) ||
+        get(/databases/$(database)/documents/adminMeta/bootstrap).data.initialOwnerTransferred != true
+      );
+    }
+
+    function isProtectedOwnerProfile(data) {
+      return ('email' in data)
+        && data.email is string
+        && data.email.lower() == 'maris4257n@gmail.com'
+        && (
+          !exists(/databases/$(database)/documents/adminMeta/bootstrap) ||
+          get(/databases/$(database)/documents/adminMeta/bootstrap).data.initialOwnerTransferred != true
+        );
     }
 
     function isAdmin() {
@@ -146,11 +170,28 @@ service cloud.firestore {
     }
 
     // ---- Validation Blueprints ----
+    function isValidColorVariants(variants) {
+      return variants is list
+        && variants.size() <= 20
+        && (
+          variants.size() == 0 || (
+            variants[0] is map
+            && variants[0].keys().hasAll(['name', 'hex', 'stockQty'])
+            && variants[0].keys().hasOnly(['name', 'hex', 'stockQty', 'available', 'imageUrl'])
+            && variants[0].name is string && variants[0].name.size() >= 1 && variants[0].name.size() <= 40
+            && variants[0].hex is string && variants[0].hex.matches('^#[0-9a-fA-F]{6}$')
+            && variants[0].stockQty is number && variants[0].stockQty >= 0 && variants[0].stockQty <= 100000
+            && (!('available' in variants[0]) || variants[0].available is bool)
+            && (!('imageUrl' in variants[0]) || isSafeAdminImageUrl(variants[0].imageUrl))
+          )
+        );
+    }
+
     function isValidProduct(data) {
       return data.keys().hasAll(['barcode', 'name', 'category', 'price', 'stockQty', 'active', 'updatedAt'])
         && data.keys().hasOnly([
           'barcode', 'name', 'category', 'price', 'mrp', 'stockQty',
-          'unit', 'description', 'imageUrl', 'featured', 'isNewArrival', 'isBestSeller',
+          'unit', 'description', 'imageUrl', 'colorVariants', 'featured', 'isNewArrival', 'isBestSeller',
           'active', 'createdAt', 'updatedAt'
         ])
         && data.barcode is string && data.barcode.size() >= 1 && data.barcode.size() <= 40 && data.barcode.matches('^[a-zA-Z0-9_\\-]+$')
@@ -162,6 +203,7 @@ service cloud.firestore {
         && (!('unit' in data) || (data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24))
         && (!('description' in data) || (data.description is string && data.description.size() <= 800))
         && (!('imageUrl' in data) || isSafeAdminImageUrl(data.imageUrl))
+        && (!('colorVariants' in data) || isValidColorVariants(data.colorVariants))
         && (!('featured' in data) || data.featured is bool)
         && (!('isNewArrival' in data) || data.isNewArrival is bool)
         && (!('isBestSeller' in data) || data.isBestSeller is bool)
@@ -245,7 +287,7 @@ service cloud.firestore {
       return data.keys().hasAll(['title', 'imageUrl', 'sortOrder', 'active', 'updatedAt'])
         && data.keys().hasOnly([
           'title', 'subtitle', 'badge', 'imageUrl', 'productBarcode',
-          'sortOrder', 'active', 'createdAt', 'updatedAt'
+          'sortOrder', 'active', 'startAt', 'endAt', 'createdAt', 'updatedAt'
         ])
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
         && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 180))
@@ -254,6 +296,8 @@ service cloud.firestore {
         && (!('productBarcode' in data) || (data.productBarcode is string && data.productBarcode.size() <= 40))
         && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
         && data.active is bool
+        && (!('startAt' in data) || (data.startAt is string && data.startAt.size() <= 40))
+        && (!('endAt' in data) || (data.endAt is string && data.endAt.size() <= 40))
         && (!('createdAt' in data) || data.createdAt is timestamp)
         && data.updatedAt is timestamp;
     }
@@ -526,6 +570,7 @@ service cloud.firestore {
         && incoming().grantedBy == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
+        && (!isProtectedInitialOwnerDoc(memberId) || isOwnerAdmin())
         && (incoming().role != 'owner' || isOwnerAdmin());
       allow update: if isAdmin()
         && isValidId(memberId)
@@ -533,10 +578,12 @@ service cloud.firestore {
         && incoming().email == existing().email
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
+        && (!isProtectedInitialOwnerDoc(memberId) || isOwnerAdmin())
         && ((incoming().role != 'owner' && existing().role != 'owner') || isOwnerAdmin())
         && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'active', 'grantedBy', 'grantedByEmail', 'note', 'updatedAt']);
       allow delete: if isAdmin()
         && isValidId(memberId)
+        && (!isProtectedInitialOwnerDoc(memberId) || isOwnerAdmin())
         && (existing().role != 'owner' || isOwnerAdmin());
     }
 
@@ -578,7 +625,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'name', 'category', 'price', 'mrp', 'stockQty', 'unit',
-          'description', 'imageUrl', 'featured', 'isNewArrival', 'isBestSeller', 'active', 'updatedAt'
+          'description', 'imageUrl', 'colorVariants', 'featured', 'isNewArrival', 'isBestSeller', 'active', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(productId);
     }
@@ -605,7 +652,8 @@ service cloud.firestore {
     match /posBills/{billId} {
       allow get, list: if isAdmin();
       allow create: if isAdmin() && isValidId(billId) && isValidPosBill(incoming()) && incoming().createdAt == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(billId);
     }
 
     // ---- Operating Expenses (Admin Only) ----
@@ -650,7 +698,7 @@ service cloud.firestore {
     match /supportTickets/{ticketId} {
       allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isSignedIn() && isValidId(ticketId) && isValidSupportTicket(incoming())
+      allow create: if isSignedIn() && isNotBannedUser() && isValidId(ticketId) && isValidSupportTicket(incoming())
         && incoming().userId == request.auth.uid
         && incoming().status == 'open'
         && incoming().createdAt == request.time
@@ -681,7 +729,7 @@ service cloud.firestore {
     match /reviews/{reviewId} {
       allow get: if isValidId(reviewId);
       allow list: if resource.data.rating >= 1;
-      allow create: if isVerifiedUser() && isValidId(reviewId) && isValidReview(incoming())
+      allow create: if isVerifiedUser() && isNotBannedUser() && isValidId(reviewId) && isValidReview(incoming())
         && incoming().userId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -720,9 +768,10 @@ service cloud.firestore {
             ])
             && (!('status' in incoming()) || incoming().status == existing().status || (existing().status != 'blocked' && incoming().status == 'deactivated'))
           ) ||
-          isAdmin()
+          isOwnerAdmin() ||
+          (isAdmin() && !isProtectedOwnerProfile(existing()))
         );
-      allow delete: if isValidId(userId) && isAdmin();
+      allow delete: if isValidId(userId) && (isOwnerAdmin() || (isAdmin() && !isProtectedOwnerProfile(existing())));
 
       match /addresses/{addressId} {
         allow get: if isValidId(userId) && isValidId(addressId) && (isOwner(userId) || isAdmin());
@@ -786,9 +835,11 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser() && isValidId(orderId) && isValidOrder(incoming())
+      allow create: if isVerifiedUser() && isNotBannedUser() && isValidId(orderId) && isValidOrder(incoming())
         && incoming().userId == request.auth.uid
         && incoming().status == 'placed'
+        && incoming().paymentMethod in ['gpay_upi', 'stripe_card']
+        && incoming().paymentStatus in ['pending', 'paid']
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(orderId) && isValidOrder(incoming())
@@ -800,6 +851,7 @@ service cloud.firestore {
           isAdmin() ||
           (
             isVerifiedUser()
+            && isNotBannedUser()
             && isOwner(existing().userId)
             && existing().status == 'placed'
             && incoming().status == 'cancelled'
@@ -807,6 +859,7 @@ service cloud.firestore {
           ) ||
           (
             isVerifiedUser()
+            && isNotBannedUser()
             && isOwner(existing().userId)
             && existing().status == 'placed'
             && existing().paymentMethod == 'gpay_upi'
@@ -816,6 +869,7 @@ service cloud.firestore {
           ) ||
           (
             isVerifiedUser()
+            && isNotBannedUser()
             && isOwner(existing().userId)
             && existing().status == 'delivered'
             && incoming().status == 'return_requested'
@@ -829,7 +883,7 @@ service cloud.firestore {
     match /chats/{chatId} {
       allow get: if isValidId(chatId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser() && isValidId(chatId) && isValidChatThread(incoming())
+      allow create: if isSignedIn() && isNotBannedUser() && isValidId(chatId) && isValidChatThread(incoming())
         && incoming().userId == request.auth.uid
         && incoming().status == 'open'
         && incoming().createdAt == request.time
@@ -841,7 +895,9 @@ service cloud.firestore {
         && (
           isAdmin() ||
           (
-            isOwner(existing().userId)
+            isSignedIn()
+            && isNotBannedUser()
+            && isOwner(existing().userId)
             && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'unreadByAdmin', 'updatedAt'])
           )
         );
@@ -858,7 +914,7 @@ service cloud.firestore {
             isAdmin() ||
             get(/databases/$(database)/documents/chats/$(chatId)).data.userId == request.auth.uid
           );
-        allow create: if isVerifiedUser() && isValidId(messageId) && isValidId(chatId) && isValidChatMessage(incoming())
+        allow create: if isSignedIn() && isNotBannedUser() && isValidId(messageId) && isValidId(chatId) && isValidChatMessage(incoming())
           && incoming().senderId == request.auth.uid
           && incoming().createdAt == request.time
           && exists(/databases/$(database)/documents/chats/$(chatId))

@@ -18,6 +18,7 @@ import {
 import {
   fetchAdminAuditLogs,
   fetchAdminMembers,
+  fetchBootstrapOwnerStatus,
   grantAdminRole,
   linkPasswordToGoogleAdmin,
   reauthenticateAdminWithGoogle,
@@ -33,6 +34,7 @@ import type {
 } from '../types';
 import {
   normalizeAdminEmail,
+  PRIMARY_ADMIN_EMAIL,
   validateAdminActionInput,
   type AdminActionType,
 } from '../utils/adminAccess';
@@ -74,6 +76,10 @@ export function AdminAccessPanel({
 }: AdminAccessPanelProps) {
   const [members, setMembers] = useState<AdminMemberRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogRecord[]>([]);
+  const [bootstrapOwner, setBootstrapOwner] = useState<{ transferred: boolean; ownerEmail: string }>({
+    transferred: false,
+    ownerEmail: PRIMARY_ADMIN_EMAIL,
+  });
   const [loading, setLoading] = useState(true);
 
   // Grant Co-Admin form
@@ -109,12 +115,14 @@ export function AdminAccessPanel({
   const refreshData = useCallback(async () => {
     setLoading(true);
     try {
-      const [mList, aList] = await Promise.all([
+      const [mList, aList, boot] = await Promise.all([
         fetchAdminMembers().catch(() => []),
         fetchAdminAuditLogs().catch(() => []),
+        fetchBootstrapOwnerStatus().catch(() => ({ transferred: false, ownerEmail: PRIMARY_ADMIN_EMAIL })),
       ]);
       setMembers(mList);
       setAuditLogs(aList);
+      setBootstrapOwner(boot);
     } finally {
       setLoading(false);
     }
@@ -164,6 +172,7 @@ export function AdminAccessPanel({
       actorIsOwner: adminAccess.isOwner,
       targetEmail: grantEmail,
       targetExistingRole: existingMember?.active ? existingMember.role : null,
+      initialOwnerEmail: bootstrapOwner.transferred ? '' : bootstrapOwner.ownerEmail,
     });
     if (!check.ok) {
       onNotify(check.error, 'error');
@@ -187,6 +196,7 @@ export function AdminAccessPanel({
       actorIsOwner: adminAccess.isOwner,
       targetEmail: member.email,
       targetExistingRole: member.role,
+      initialOwnerEmail: bootstrapOwner.transferred ? '' : bootstrapOwner.ownerEmail,
     });
     if (!check.ok) {
       onNotify(check.error, 'error');
@@ -407,7 +417,7 @@ export function AdminAccessPanel({
             <h3 className="text-sm font-semibold">Give Admin Access to Another ID</h3>
           </div>
           <p className="text-xs text-[#64748B] leading-relaxed">
-            The selected email will get Co-Admin access to products, inventory, orders, invoices, and returns once they sign in with a verified account. You remain Owner Admin.
+            The selected email will get full Co-Admin access to the Admin Dashboard (products, inventory, orders, invoices, coupons, customers &amp; chats) once they sign in with a verified account. Co-Admins cannot remove or modify the Original / Owner Admin.
           </p>
           <label className="block space-y-1 text-xs">
             <span className="font-medium text-[#475569] dark:text-[#94A3B8]">New Admin Email ID *</span>
@@ -512,28 +522,53 @@ export function AdminAccessPanel({
             Active Admins
           </h3>
           <span className="text-[11px] text-[#64748B]">
-            {loading ? 'Loading…' : `${activeMembers.length + (adminAccess.isBootstrapOwner && !activeMembers.some((m) => normalizeAdminEmail(m.email) === actorEmail) ? 1 : 0)} total`}
+            {loading
+              ? 'Loading…'
+              : `${
+                  activeMembers.length +
+                  (!bootstrapOwner.transferred &&
+                  !activeMembers.some(
+                    (m) => normalizeAdminEmail(m.email) === normalizeAdminEmail(bootstrapOwner.ownerEmail)
+                  )
+                    ? 1
+                    : 0)
+                } total`}
           </span>
         </div>
         <div className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B] text-xs">
-          {adminAccess.isBootstrapOwner &&
-            !activeMembers.some((m) => normalizeAdminEmail(m.email) === actorEmail) && (
+          {!bootstrapOwner.transferred &&
+            !activeMembers.some(
+              (m) => normalizeAdminEmail(m.email) === normalizeAdminEmail(bootstrapOwner.ownerEmail)
+            ) && (
               <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-mono-num font-medium text-[#0F172A] dark:text-[#F8FAFC]">
-                    {actorEmail} <span className="text-[#94A3B8] font-sans">(You)</span>
+                    {bootstrapOwner.ownerEmail}{' '}
+                    {normalizeAdminEmail(bootstrapOwner.ownerEmail) === actorEmail && (
+                      <span className="text-[#94A3B8] font-sans">(You)</span>
+                    )}
                   </p>
-                  <p className="text-[11px] text-[#64748B]">Primary store owner</p>
+                  <p className="text-[11px] text-[#64748B]">Original store owner · Cannot be removed by Co-Admins</p>
                 </div>
-                <span className="px-2.5 py-1 rounded bg-[#F1F5F9] dark:bg-[#1E293B]/60 text-[#1D4ED8] dark:text-[#60A5FA] font-semibold uppercase tracking-wide text-[10px]">
-                  Owner
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 rounded bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1D4ED8] dark:text-[#93C5FD] font-semibold uppercase tracking-wide text-[10px]">
+                    Original Owner
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#E2E8F0] dark:border-[#334155] text-[#64748B] text-[10px] font-medium">
+                    <Lock className="w-3 h-3" />
+                    Protected
+                  </span>
+                </div>
               </div>
             )}
 
           {activeMembers.map((m) => {
             const isSelf = normalizeAdminEmail(m.email) === actorEmail;
-            const canRevoke = !isSelf && (m.role !== 'owner' || adminAccess.isOwner);
+            const isProtectedInitial =
+              !bootstrapOwner.transferred &&
+              normalizeAdminEmail(m.email) === normalizeAdminEmail(bootstrapOwner.ownerEmail);
+            const isProtectedOwner = m.role === 'owner' || isProtectedInitial;
+            const canRevoke = !isSelf && (!isProtectedOwner || adminAccess.isOwner);
             return (
               <div key={m.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -541,20 +576,22 @@ export function AdminAccessPanel({
                     {m.email} {isSelf && <span className="text-[#94A3B8] font-sans">(You)</span>}
                   </p>
                   <p className="text-[11px] text-[#64748B]">
-                    {m.note ? `${m.note} · ` : ''}Added {formatDateTime(m.updatedAt)}
+                    {isProtectedOwner
+                      ? 'Original store owner · Protected from Co-Admin removal'
+                      : `${m.note ? `${m.note} · ` : ''}Added ${formatDateTime(m.updatedAt)}`}
                   </p>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <span
                     className={`px-2.5 py-1 rounded font-semibold uppercase tracking-wide text-[10px] ${
-                      m.role === 'owner'
-                        ? 'bg-[#F1F5F9] dark:bg-[#1E293B]/60 text-[#1D4ED8] dark:text-[#60A5FA]'
+                      isProtectedOwner
+                        ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1D4ED8] dark:text-[#93C5FD]'
                         : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1]'
                     }`}
                   >
-                    {m.role === 'owner' ? 'Owner' : 'Co-Admin'}
+                    {isProtectedOwner ? 'Owner' : 'Co-Admin'}
                   </span>
-                  {canRevoke && (
+                  {canRevoke ? (
                     <button
                       type="button"
                       onClick={() => handleRevokeClick(m)}
@@ -563,13 +600,18 @@ export function AdminAccessPanel({
                       <Trash2 className="w-3 h-3" />
                       Revoke
                     </button>
-                  )}
+                  ) : isProtectedOwner && !isSelf ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#E2E8F0] dark:border-[#334155] text-[#64748B] text-[10px] font-medium">
+                      <Lock className="w-3 h-3" />
+                      Protected
+                    </span>
+                  ) : null}
                 </div>
               </div>
             );
           })}
 
-          {!loading && activeMembers.length === 0 && !adminAccess.isBootstrapOwner && (
+          {!loading && activeMembers.length === 0 && bootstrapOwner.transferred && (
             <p className="px-5 py-6 text-center text-[#64748B]">No delegated admin accounts yet.</p>
           )}
         </div>

@@ -14,6 +14,20 @@
         "unit": { "type": "string", "minLength": 1, "maxLength": 24 },
         "description": { "type": "string", "maxLength": 800 },
         "imageUrl": { "type": "string", "maxLength": 500 },
+        "colorVariants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+              "hex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+              "stockQty": { "type": "number" },
+              "available": { "type": "boolean" },
+              "imageUrl": { "type": "string", "maxLength": 250000 }
+            },
+            "required": ["name", "hex", "stockQty"]
+          }
+        },
         "featured": { "type": "boolean" },
         "isNewArrival": { "type": "boolean" },
         "isBestSeller": { "type": "boolean" },
@@ -117,6 +131,8 @@
         "productBarcode": { "type": "string", "maxLength": 40 },
         "sortOrder": { "type": "number" },
         "active": { "type": "boolean" },
+        "startAt": { "type": "string", "maxLength": 40 },
+        "endAt": { "type": "string", "maxLength": 40 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

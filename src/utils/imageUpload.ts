@@ -33,7 +33,7 @@ export function estimateDataUrlBytes(dataUrl: string): number {
  */
 export async function compressImageFileForUpload(
   file: File,
-  options: { maxWidth: number; maxHeight: number; initialQuality?: number }
+  options: { maxWidth: number; maxHeight: number; initialQuality?: number; maxChars?: number }
 ): Promise<{ dataUrl: string; width: number; height: number; sizeBytes: number }> {
   if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
     throw new Error('Please upload a JPG, PNG, or WebP image file.');
@@ -41,6 +41,11 @@ export async function compressImageFileForUpload(
   if (file.size > MAX_RAW_UPLOAD_BYTES) {
     throw new Error('Image is too large (max 10 MB before compression).');
   }
+
+  const maxChars = Math.min(
+    MAX_ADMIN_IMAGE_DATA_URL_CHARS,
+    Math.max(15000, options.maxChars ?? MAX_ADMIN_IMAGE_DATA_URL_CHARS)
+  );
 
   const objectUrl = URL.createObjectURL(file);
   try {
@@ -62,14 +67,14 @@ export async function compressImageFileForUpload(
     let quality = options.initialQuality ?? 0.8;
     let dataUrl = '';
 
-    for (let attempt = 0; attempt < 7; attempt += 1) {
+    for (let attempt = 0; attempt < 9; attempt += 1) {
       canvas.width = width;
       canvas.height = height;
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, width, height);
       ctx.drawImage(img, 0, 0, width, height);
       dataUrl = canvas.toDataURL('image/jpeg', quality);
-      if (dataUrl.length <= MAX_ADMIN_IMAGE_DATA_URL_CHARS) {
+      if (dataUrl.length <= maxChars) {
         return {
           dataUrl,
           width,
@@ -77,11 +82,11 @@ export async function compressImageFileForUpload(
           sizeBytes: estimateDataUrlBytes(dataUrl),
         };
       }
-      if (quality > 0.45) {
-        quality -= 0.12;
+      if (quality > 0.42) {
+        quality -= 0.1;
       } else {
-        width = Math.max(320, Math.round(width * 0.8));
-        height = Math.max(240, Math.round(height * 0.8));
+        width = Math.max(240, Math.round(width * 0.78));
+        height = Math.max(180, Math.round(height * 0.78));
       }
     }
 

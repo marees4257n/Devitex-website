@@ -36,7 +36,12 @@ import type {
   StoreSettings,
   UserProfile,
 } from '../types';
-import { DEFAULT_STORE_SETTINGS } from '../utils/commerce';
+import {
+  DEFAULT_STORE_SETTINGS,
+  getEffectiveProductStock,
+  normalizeColorVariants,
+  normalizeUpiId,
+} from '../utils/commerce';
 import { isValidAdminImageUrl } from '../utils/imageUpload';
 import { mapUserProfile } from './accountService';
 import { db, handleFirestoreError, OperationType } from './firebase';
@@ -47,35 +52,51 @@ function toIso(val: unknown): string {
   return new Date().toISOString();
 }
 
+function mapProductDoc(id: string, data: Record<string, unknown>): Product {
+  const colorVariants = normalizeColorVariants(data.colorVariants);
+  return {
+    id,
+    barcode: String(data.barcode || id.replace(/^prod_/, '')),
+    name: String(data.name || ''),
+    category: data.category as CategoryId,
+    price: Number(data.price || 0),
+    mrp: typeof data.mrp === 'number' ? data.mrp : undefined,
+    stockQty: Number(data.stockQty || 0),
+    unit: typeof data.unit === 'string' ? data.unit : 'unit',
+    description: typeof data.description === 'string' ? data.description : '',
+    imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : '',
+    colorVariants: colorVariants.length > 0 ? colorVariants : undefined,
+    featured: Boolean(data.featured),
+    isNewArrival: Boolean(data.isNewArrival),
+    isBestSeller: Boolean(data.isBestSeller),
+    active: data.active !== false,
+    isOverride: true,
+  };
+}
+
 export async function fetchProductOverrides(): Promise<Product[]> {
   const path = 'products';
   try {
     const q = query(collection(db, path), where('active', '==', true), limit(250));
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        barcode: String(data.barcode || d.id.replace(/^prod_/, '')),
-        name: String(data.name || ''),
-        category: data.category as CategoryId,
-        price: Number(data.price || 0),
-        mrp: typeof data.mrp === 'number' ? data.mrp : undefined,
-        stockQty: Number(data.stockQty || 0),
-        unit: typeof data.unit === 'string' ? data.unit : 'unit',
-        description: typeof data.description === 'string' ? data.description : '',
-        imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : '',
-        featured: Boolean(data.featured),
-        isNewArrival: Boolean(data.isNewArrival),
-        isBestSeller: Boolean(data.isBestSeller),
-        active: data.active !== false,
-        isOverride: true,
-      };
-    });
+    return snap.docs.map((d) => mapProductDoc(d.id, d.data() as Record<string, unknown>));
   } catch (error) {
     console.warn('Could not fetch Firestore product overrides:', error);
     return [];
   }
+}
+
+export function subscribeToProductOverrides(cb: (items: Product[]) => void): Unsubscribe {
+  const q = query(collection(db, 'products'), where('active', '==', true), limit(250));
+  return onSnapshot(
+    q,
+    (snap) => {
+      cb(snap.docs.map((d) => mapProductDoc(d.id, d.data() as Record<string, unknown>)));
+    },
+    (error) => {
+      console.warn('Products realtime listener error:', error);
+    }
+  );
 }
 
 export async function saveProductToFirestore(product: Product): Promise<void> {
@@ -84,22 +105,37 @@ export async function saveProductToFirestore(product: Product): Promise<void> {
   const ref = doc(db, 'products', docId);
   const existing = await getDoc(ref);
   try {
+    const cleanColors = normalizeColorVariants(product.colorVariants);
+    const effectiveStock =
+      cleanColors.length > 0
+        ? getEffectiveProductStock({ stockQty: product.stockQty, colorVariants: cleanColors })
+        : Math.max(0, Math.min(100000, Math.floor(Number(product.stockQty) || 0)));
+
     const payload = {
       barcode: safeBarcode,
       name: product.name.trim().slice(0, 140),
       category: product.category,
       price: Math.max(0, Math.min(500000, Number(product.price) || 0)),
       mrp: Math.max(0, Math.min(500000, Number(product.mrp ?? Math.round(product.price * 1.18)))),
-      stockQty: Math.max(0, Math.min(100000, Math.floor(Number(product.stockQty) || 0))),
+      stockQty: effectiveStock,
       unit: (product.unit || 'unit').slice(0, 24),
       description: (product.description || '').slice(0, 800),
       imageUrl: isValidAdminImageUrl(product.imageUrl || '') ? (product.imageUrl || '').trim() : '',
+      colorVariants: cleanColors,
       featured: Boolean(product.featured),
       isNewArrival: Boolean(product.isNewArrival),
       isBestSeller: Boolean(product.isBestSeller),
       active: product.active !== false,
       updatedAt: serverTimestamp(),
     };
+    const approxImageChars =
+      payload.imageUrl.length +
+      payload.colorVariants.reduce((sum, v) => sum + (v.imageUrl ? v.imageUrl.length : 0), 0);
+    if (approxImageChars > 900000) {
+      throw new Error(
+        'Too many large color photos on this product. Please remove a few or upload smaller photos.'
+      );
+    }
     if (existing.exists()) {
       await updateDoc(ref, {
         name: payload.name,
@@ -110,6 +146,7 @@ export async function saveProductToFirestore(product: Product): Promise<void> {
         unit: payload.unit,
         description: payload.description,
         imageUrl: payload.imageUrl,
+        colorVariants: payload.colorVariants,
         featured: payload.featured,
         isNewArrival: payload.isNewArrival,
         isBestSeller: payload.isBestSeller,
@@ -124,27 +161,41 @@ export async function saveProductToFirestore(product: Product): Promise<void> {
   }
 }
 
+function mapCouponDoc(id: string, data: Record<string, unknown>): Coupon {
+  return {
+    id,
+    code: String(data.code),
+    type: data.type === 'flat' ? 'flat' : 'percent',
+    value: Number(data.value || 0),
+    minOrder: Number(data.minOrder || 0),
+    description: typeof data.description === 'string' ? data.description : '',
+    active: Boolean(data.active),
+  };
+}
+
 export async function fetchCoupons(): Promise<Coupon[]> {
   const path = 'coupons';
   try {
     const q = query(collection(db, path), where('active', '==', true), limit(40));
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        code: String(data.code),
-        type: data.type === 'flat' ? 'flat' : 'percent',
-        value: Number(data.value || 0),
-        minOrder: Number(data.minOrder || 0),
-        description: typeof data.description === 'string' ? data.description : '',
-        active: Boolean(data.active),
-      };
-    });
+    return snap.docs.map((d) => mapCouponDoc(d.id, d.data() as Record<string, unknown>));
   } catch (error) {
     console.warn('Could not fetch Firestore coupons:', error);
     return [];
   }
+}
+
+export function subscribeToCoupons(cb: (items: Coupon[]) => void): Unsubscribe {
+  const q = query(collection(db, 'coupons'), where('active', '==', true), limit(40));
+  return onSnapshot(
+    q,
+    (snap) => {
+      cb(snap.docs.map((d) => mapCouponDoc(d.id, d.data() as Record<string, unknown>)));
+    },
+    (error) => {
+      console.warn('Coupons realtime listener error:', error);
+    }
+  );
 }
 
 export async function saveCouponToFirestore(coupon: Coupon): Promise<void> {
@@ -320,6 +371,8 @@ export async function createOrderInFirestore(
         category: it.category,
         price: it.price,
         qty: it.qty,
+        ...(it.selectedColor ? { selectedColor: it.selectedColor.slice(0, 40) } : {}),
+        ...(it.selectedColorHex ? { selectedColorHex: it.selectedColorHex.slice(0, 12) } : {}),
       })),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -397,6 +450,46 @@ export async function fetchAllOrdersForAdmin(): Promise<OrderRecord[]> {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'orders');
+  }
+}
+
+export async function deleteOrderFromFirestore(orderId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'orders', orderId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `orders/${orderId}`);
+  }
+}
+
+export async function eraseAllOrdersAndInvoicesFromFirestore(): Promise<{
+  deletedOrders: number;
+  deletedBills: number;
+}> {
+  let deletedOrders = 0;
+  let deletedBills = 0;
+
+  try {
+    // Delete all orders in batches until collection is empty
+    while (true) {
+      const snap = await getDocs(query(collection(db, 'orders'), limit(100)));
+      if (snap.empty) break;
+      await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+      deletedOrders += snap.size;
+      if (snap.size < 100) break;
+    }
+
+    // Delete all showroom POS bills/invoices in batches until collection is empty
+    while (true) {
+      const snap = await getDocs(query(collection(db, 'posBills'), limit(100)));
+      if (snap.empty) break;
+      await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+      deletedBills += snap.size;
+      if (snap.size < 100) break;
+    }
+
+    return { deletedOrders, deletedBills };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'orders');
   }
 }
 
@@ -515,6 +608,8 @@ export async function updateOrderInvoiceInFirestore(
       category: it.category,
       price: Math.max(0, Number(it.price) || 0),
       qty: Math.max(1, Math.round(Number(it.qty) || 1)),
+      ...(it.selectedColor ? { selectedColor: it.selectedColor.slice(0, 40) } : {}),
+      ...(it.selectedColorHex ? { selectedColorHex: it.selectedColorHex.slice(0, 12) } : {}),
     })),
     updatedAt: serverTimestamp(),
   };
@@ -1065,51 +1160,67 @@ export async function deleteExpense(expenseId: string): Promise<void> {
 }
 
 // ---- Store Settings (Public Read, Admin Write) ----
+function mapStoreSettingsDoc(d: Record<string, unknown>): StoreSettings {
+  const rawWa = String(d.whatsappNumber || '').trim();
+  const waDigits = rawWa.replace(/\D/g, '');
+  return {
+    storeName: String(d.storeName || DEFAULT_STORE_SETTINGS.storeName),
+    whatsappNumber:
+      !waDigits ||
+      waDigits === '919876543210' ||
+      waDigits === '9876543210' ||
+      waDigits === '919345416652' ||
+      waDigits === '9345416652'
+        ? DEFAULT_STORE_SETTINGS.whatsappNumber
+        : rawWa,
+    upiId: normalizeUpiId(String(d.upiId || '')),
+    gstPercent: typeof d.gstPercent === 'number' ? d.gstPercent : DEFAULT_STORE_SETTINGS.gstPercent,
+    freeShippingThreshold:
+      typeof d.freeShippingThreshold === 'number'
+        ? d.freeShippingThreshold
+        : DEFAULT_STORE_SETTINGS.freeShippingThreshold,
+    gstin: typeof d.gstin === 'string' ? d.gstin : '',
+    address: typeof d.address === 'string' ? d.address : DEFAULT_STORE_SETTINGS.address,
+    hiddenBarcodes: Array.isArray(d.hiddenBarcodes)
+      ? d.hiddenBarcodes.map((b) => String(b)).filter(Boolean).slice(0, 500)
+      : [],
+    heroHoverTitle:
+      typeof d.heroHoverTitle === 'string' && d.heroHoverTitle.trim()
+        ? d.heroHoverTitle.trim()
+        : DEFAULT_STORE_SETTINGS.heroHoverTitle,
+    instagramId:
+      typeof d.instagramId === 'string' && d.instagramId.trim()
+        ? d.instagramId.trim()
+        : DEFAULT_STORE_SETTINGS.instagramId,
+    facebookId: typeof d.facebookId === 'string' ? d.facebookId.trim() : '',
+    mapUrl: typeof d.mapUrl === 'string' ? d.mapUrl.trim() : '',
+  };
+}
+
 export async function fetchStoreSettings(): Promise<StoreSettings> {
   try {
     const snap = await getDoc(doc(db, 'settings', 'store'));
     if (!snap.exists()) return DEFAULT_STORE_SETTINGS;
-    const d = snap.data();
-    const rawWa = String(d.whatsappNumber || '').trim();
-    const waDigits = rawWa.replace(/\D/g, '');
-    return {
-      storeName: String(d.storeName || DEFAULT_STORE_SETTINGS.storeName),
-      whatsappNumber:
-        !waDigits ||
-        waDigits === '919876543210' ||
-        waDigits === '9876543210' ||
-        waDigits === '919345416652' ||
-        waDigits === '9345416652'
-          ? DEFAULT_STORE_SETTINGS.whatsappNumber
-          : rawWa,
-      upiId:
-        !String(d.upiId || '').trim() || String(d.upiId || '').trim().toLowerCase() === 'devitex@okaxis'
-          ? DEFAULT_STORE_SETTINGS.upiId
-          : String(d.upiId).trim(),
-      gstPercent: typeof d.gstPercent === 'number' ? d.gstPercent : DEFAULT_STORE_SETTINGS.gstPercent,
-      freeShippingThreshold:
-        typeof d.freeShippingThreshold === 'number'
-          ? d.freeShippingThreshold
-          : DEFAULT_STORE_SETTINGS.freeShippingThreshold,
-      gstin: typeof d.gstin === 'string' ? d.gstin : '',
-      address: typeof d.address === 'string' ? d.address : DEFAULT_STORE_SETTINGS.address,
-      hiddenBarcodes: Array.isArray(d.hiddenBarcodes)
-        ? d.hiddenBarcodes.map((b) => String(b)).filter(Boolean).slice(0, 500)
-        : [],
-      heroHoverTitle:
-        typeof d.heroHoverTitle === 'string' && d.heroHoverTitle.trim()
-          ? d.heroHoverTitle.trim()
-          : DEFAULT_STORE_SETTINGS.heroHoverTitle,
-      instagramId:
-        typeof d.instagramId === 'string' && d.instagramId.trim()
-          ? d.instagramId.trim()
-          : DEFAULT_STORE_SETTINGS.instagramId,
-      facebookId: typeof d.facebookId === 'string' ? d.facebookId.trim() : '',
-      mapUrl: typeof d.mapUrl === 'string' ? d.mapUrl.trim() : '',
-    };
+    return mapStoreSettingsDoc(snap.data() as Record<string, unknown>);
   } catch {
     return DEFAULT_STORE_SETTINGS;
   }
+}
+
+export function subscribeToStoreSettings(cb: (settings: StoreSettings) => void): Unsubscribe {
+  return onSnapshot(
+    doc(db, 'settings', 'store'),
+    (snap) => {
+      if (!snap.exists()) {
+        cb(DEFAULT_STORE_SETTINGS);
+        return;
+      }
+      cb(mapStoreSettingsDoc(snap.data() as Record<string, unknown>));
+    },
+    (error) => {
+      console.warn('Store settings realtime listener error:', error);
+    }
+  );
 }
 
 export async function saveStoreSettings(settings: StoreSettings): Promise<void> {
@@ -1117,7 +1228,7 @@ export async function saveStoreSettings(settings: StoreSettings): Promise<void> 
     await setDoc(doc(db, 'settings', 'store'), {
       storeName: settings.storeName.trim().slice(0, 80) || 'DEVITEX',
       whatsappNumber: settings.whatsappNumber.replace(/[^\d+]/g, '').slice(0, 24),
-      upiId: settings.upiId.trim().slice(0, 80),
+      upiId: normalizeUpiId(settings.upiId).slice(0, 80),
       gstPercent: Math.max(0, Math.min(28, Number(settings.gstPercent) || 0)),
       freeShippingThreshold: Math.max(0, Math.min(100000, Number(settings.freeShippingThreshold) || 0)),
       gstin: (settings.gstin || '').trim().slice(0, 24),
@@ -1147,6 +1258,8 @@ function mapPromoSlide(id: string, data: Record<string, unknown>): PromoSlide {
     productBarcode: typeof data.productBarcode === 'string' ? data.productBarcode : '',
     sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : 0,
     active: data.active !== false,
+    startAt: typeof data.startAt === 'string' ? data.startAt : '',
+    endAt: typeof data.endAt === 'string' ? data.endAt : '',
     createdAt: data.createdAt ? toIso(data.createdAt) : undefined,
     updatedAt: data.updatedAt ? toIso(data.updatedAt) : undefined,
   };
@@ -1163,6 +1276,23 @@ export async function fetchActivePromoSlides(): Promise<PromoSlide[]> {
     console.warn('Could not load promo slides:', error);
     return [];
   }
+}
+
+export function subscribeToActivePromoSlides(cb: (slides: PromoSlide[]) => void): Unsubscribe {
+  const q = query(collection(db, 'promoSlides'), where('active', '==', true), limit(20));
+  return onSnapshot(
+    q,
+    (snap) => {
+      cb(
+        snap.docs
+          .map((d) => mapPromoSlide(d.id, d.data() as Record<string, unknown>))
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+      );
+    },
+    (error) => {
+      console.warn('Promo slides realtime listener error:', error);
+    }
+  );
 }
 
 export async function fetchAllPromoSlidesForAdmin(): Promise<PromoSlide[]> {
@@ -1190,6 +1320,8 @@ export async function savePromoSlide(slide: Omit<PromoSlide, 'id'> & { id?: stri
     productBarcode: (slide.productBarcode || '').trim().slice(0, 40),
     sortOrder: Math.max(0, Math.min(1000, Math.floor(Number(slide.sortOrder) || 0))),
     active: Boolean(slide.active),
+    startAt: (slide.startAt || '').trim().slice(0, 40),
+    endAt: (slide.endAt || '').trim().slice(0, 40),
     updatedAt: serverTimestamp(),
   };
   try {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CATEGORY_IMAGES, CATEGORY_MAP } from '../data/pdfCatalog';
 import type { Product } from '../types';
 
@@ -6,6 +6,9 @@ interface ProductVisualProps {
   product: Product;
   className?: string;
   forcePhoto?: boolean;
+  imageUrlOverride?: string;
+  transitionKey?: string;
+  colorTintHex?: string;
 }
 
 const SWATCH_PALETTES = [
@@ -27,25 +30,49 @@ function hashBarcode(barcode: string): number {
   return hash;
 }
 
-export function ProductVisual({ product, className = 'aspect-[4/3]', forcePhoto = false }: ProductVisualProps) {
+export function ProductVisual({
+  product,
+  className = 'aspect-[4/3]',
+  forcePhoto = false,
+  imageUrlOverride,
+  transitionKey,
+  colorTintHex,
+}: ProductVisualProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [shouldAnimate, setShouldAnimate] = useState(false);
+  const prevKeyRef = useRef<string | undefined>(transitionKey);
   const cat = CATEGORY_MAP.get(product.category);
-  const src = product.imageUrl || CATEGORY_IMAGES[product.category];
+  const overrideSrc = (imageUrlOverride || '').trim();
+  const src = overrideSrc || product.imageUrl || CATEGORY_IMAGES[product.category];
   const allowPhoto = Boolean(forcePhoto || product.featured || product.isOverride);
-  const hasCustomPhoto = Boolean(product.imageUrl && product.imageUrl.trim());
+  const hasCustomPhoto = Boolean(overrideSrc || (product.imageUrl && product.imageUrl.trim()));
   const showPhoto = Boolean(
     src && !imgFailed && (hasCustomPhoto || (allowPhoto && cat?.hasPhoto))
   );
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [src]);
+
+  useEffect(() => {
+    if (prevKeyRef.current !== transitionKey) {
+      prevKeyRef.current = transitionKey;
+      setShouldAnimate(true);
+    }
+  }, [transitionKey]);
+
+  const animClass = shouldAnimate ? 'animate-color-swap' : '';
 
   if (showPhoto) {
     return (
       <div className={`relative overflow-hidden bg-[#F3EDE4] dark:bg-[#201918] ${className}`}>
         <img
+          key={transitionKey || src}
           src={src}
           alt={product.name}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          className={`w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] ${animClass}`}
           loading="lazy"
         />
       </div>
@@ -58,7 +85,17 @@ export function ProductVisual({ product, className = 'aspect-[4/3]', forcePhoto 
 
   return (
     <div
-      className={`relative overflow-hidden bg-gradient-to-br ${gradient} flex flex-col justify-between p-5 text-[#FAF7F2] ${className}`}
+      key={transitionKey || undefined}
+      style={
+        colorTintHex
+          ? {
+              background: `linear-gradient(135deg, ${colorTintHex} 0%, ${colorTintHex}CC 52%, #0F172A 100%)`,
+            }
+          : undefined
+      }
+      className={`relative overflow-hidden bg-gradient-to-br ${gradient} flex flex-col justify-between p-5 text-[#FAF7F2] ${
+        transitionKey ? 'animate-color-swap' : ''
+      } ${className}`}
     >
       <svg
         aria-hidden="true"
