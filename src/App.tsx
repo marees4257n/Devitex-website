@@ -1,4 +1,5 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { browserLocalPersistence, onAuthStateChanged, setPersistence, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { Heart, ShoppingBag, Tag } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard';
@@ -1558,6 +1559,7 @@ export default function App() {
           {toast.message}
         </div>
       )}
+      <Analytics />
     </div>
   );
 }
