@@ -10,6 +10,8 @@ import type {
   PosBillRecord,
   Product,
   ProductColorVariant,
+  ShippingZoneId,
+  ShippingZoneRates,
   StoreSettings,
 } from '../types';
 import { isValidAdminImageUrl } from './imageUpload';
@@ -65,6 +67,71 @@ export const PRESET_SAREE_COLORS: { name: string; hex: string }[] = [
   { name: 'Peach', hex: '#FDBA74' },
 ];
 
+export const SAREE_CATEGORY_IDS = new Set<CategoryId>([
+  'silk-pattu',
+  'cotton-poonam',
+  'designer-sarees',
+]);
+
+export function supportsProductSizes(category: CategoryId): boolean {
+  return !SAREE_CATEGORY_IDS.has(category);
+}
+
+export const APPAREL_SIZE_PRESETS = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'Free Size'] as const;
+export const INNERWEAR_SIZE_PRESETS = [
+  '28',
+  '30',
+  '32',
+  '34',
+  '36',
+  '38',
+  '40',
+  '42',
+  '44',
+  'S',
+  'M',
+  'L',
+  'XL',
+  'XXL',
+  'Free Size',
+] as const;
+
+export function getPresetSizesForCategory(category: CategoryId): readonly string[] {
+  if (!supportsProductSizes(category)) return [];
+  if (category === 'essentials' || category === 'blouses-linings') {
+    return INNERWEAR_SIZE_PRESETS;
+  }
+  return APPAREL_SIZE_PRESETS;
+}
+
+export function normalizeSizes(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const clean = item.trim().slice(0, 16);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= 16) break;
+  }
+  return out;
+}
+
+export function getSelectableSizesForSelection(
+  product: Pick<Product, 'category' | 'sizes'>,
+  selectedVariant?: Pick<ProductColorVariant, 'sizes'>
+): string[] {
+  if (!supportsProductSizes(product.category)) return [];
+  if (selectedVariant?.sizes && selectedVariant.sizes.length > 0) {
+    return selectedVariant.sizes;
+  }
+  return product.sizes || [];
+}
+
 export function isValidHexColor(hex: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test((hex || '').trim());
 }
@@ -87,11 +154,11 @@ export function normalizeColorVariants(raw: unknown): ProductColorVariant[] {
     const available = obj.available !== false;
     const rawImg = typeof obj.imageUrl === 'string' ? obj.imageUrl.trim() : '';
     const imageUrl = rawImg && isValidAdminImageUrl(rawImg) ? rawImg : '';
-    out.push(
-      imageUrl
-        ? { name, hex, stockQty, available, imageUrl }
-        : { name, hex, stockQty, available }
-    );
+    const sizes = normalizeSizes(obj.sizes);
+    const entry: ProductColorVariant = { name, hex, stockQty, available };
+    if (imageUrl) entry.imageUrl = imageUrl;
+    if (sizes.length > 0) entry.sizes = sizes;
+    out.push(entry);
     if (out.length >= 20) break;
   }
   return out;
@@ -113,9 +180,15 @@ export function getEffectiveProductStock(product: Pick<Product, 'stockQty' | 'co
   return Math.max(0, Math.floor(Number(product.stockQty) || 0));
 }
 
-export function getCartItemKey(item: Pick<CartItem, 'productId' | 'selectedColor'>): string {
+export function getCartItemKey(
+  item: Pick<CartItem, 'productId' | 'selectedColor' | 'selectedSize'>
+): string {
   const colorKey = (item.selectedColor || '').trim().toLowerCase();
-  return colorKey ? `${item.productId}__${colorKey}` : item.productId;
+  const sizeKey = (item.selectedSize || '').trim().toLowerCase();
+  const parts = [item.productId];
+  if (colorKey) parts.push(colorKey);
+  if (sizeKey) parts.push(`sz_${sizeKey}`);
+  return parts.join('__');
 }
 
 /**
@@ -176,6 +249,64 @@ export function syncCartWithCatalog(cart: CartItem[], products: Product[]): Cart
   return changed ? next : cart;
 }
 
+export const DEFAULT_SHIPPING_ZONE_RATES: ShippingZoneRates = {
+  erodeLocal: 40,
+  westTn: 60,
+  centralNorthTn: 80,
+  southTn: 100,
+};
+
+export const SHIPPING_ZONE_META: ReadonlyArray<{
+  id: ShippingZoneId;
+  label: string;
+  districtsHint: string;
+  eta: string;
+}> = [
+  {
+    id: 'erodeLocal',
+    label: 'Erode Local Hub',
+    districtsHint: 'Erode district (638xxx)',
+    eta: '1–2 days',
+  },
+  {
+    id: 'westTn',
+    label: 'West Tamil Nadu',
+    districtsHint: 'Coimbatore, Tiruppur, Salem, Namakkal, Karur, Nilgiris',
+    eta: '2–3 days',
+  },
+  {
+    id: 'centralNorthTn',
+    label: 'Central & North Tamil Nadu',
+    districtsHint: 'Chennai, Trichy, Thanjavur, Vellore, Cuddalore, Villupuram',
+    eta: '3–4 days',
+  },
+  {
+    id: 'southTn',
+    label: 'South Tamil Nadu',
+    districtsHint: 'Madurai, Tirunelveli, Thoothukudi, Theni, Kanniyakumari',
+    eta: '4–5 days',
+  },
+];
+
+function sanitizeZoneRate(raw: unknown, fallback: number): number {
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(0, Math.min(2000, Math.round(num)));
+}
+
+export function normalizeShippingRates(raw: unknown): ShippingZoneRates {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_SHIPPING_ZONE_RATES };
+  }
+  const obj = raw as Partial<Record<ShippingZoneId, unknown>>;
+  return {
+    erodeLocal: sanitizeZoneRate(obj.erodeLocal, DEFAULT_SHIPPING_ZONE_RATES.erodeLocal),
+    westTn: sanitizeZoneRate(obj.westTn, DEFAULT_SHIPPING_ZONE_RATES.westTn),
+    centralNorthTn: sanitizeZoneRate(obj.centralNorthTn, DEFAULT_SHIPPING_ZONE_RATES.centralNorthTn),
+    southTn: sanitizeZoneRate(obj.southTn, DEFAULT_SHIPPING_ZONE_RATES.southTn),
+  };
+}
+
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: 'DEVITEX',
   whatsappNumber: SUPPORT_WHATSAPP_NUMBER,
@@ -184,6 +315,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   ),
   gstPercent: 5,
   freeShippingThreshold: FREE_DELIVERY_THRESHOLD,
+  shippingRates: { ...DEFAULT_SHIPPING_ZONE_RATES },
   gstin: '',
   address: 'DEVITEX Showroom, Main Textile Road, Erode, Tamil Nadu',
   hiddenBarcodes: [],
@@ -431,17 +563,92 @@ export function applyCouponDiscount(
   return { discount, valid: true };
 }
 
+export function getShippingChargeForLocation(
+  subtotal: number,
+  method: DeliveryMethod,
+  freeAboveThreshold: number = FREE_DELIVERY_THRESHOLD,
+  location?: {
+    pincode?: string;
+    district?: string;
+    shippingRates?: ShippingZoneRates;
+  }
+): {
+  fee: number;
+  zoneId: ShippingZoneId | null;
+  zoneLabel: string;
+  isLocationBased: boolean;
+  isFree: boolean;
+} {
+  const opt = DELIVERY_OPTIONS[method];
+  if (!opt || subtotal <= 0) {
+    return { fee: 0, zoneId: null, zoneLabel: '', isLocationBased: false, isFree: false };
+  }
+  if (method === 'pickup') {
+    return { fee: 0, zoneId: null, zoneLabel: 'Store Pickup', isLocationBased: false, isFree: true };
+  }
+  if (method === 'standard' && freeAboveThreshold > 0 && subtotal >= freeAboveThreshold) {
+    const pin = (location?.pincode || '').replace(/\D/g, '');
+    const dist = (location?.district || '').trim();
+    const hasLoc = pin.length === 6 || dist.length >= 2;
+    const est = hasLoc ? calculateTamilNaduDeliveryDays(pin, dist) : null;
+    return {
+      fee: 0,
+      zoneId: est ? est.zoneId : null,
+      zoneLabel: est ? est.zone : '',
+      isLocationBased: Boolean(est),
+      isFree: true,
+    };
+  }
+  if (method !== 'standard') {
+    const fee =
+      typeof opt.freeAbove === 'number' && subtotal >= opt.freeAbove ? 0 : opt.fee;
+    return { fee, zoneId: null, zoneLabel: opt.label, isLocationBased: false, isFree: fee === 0 };
+  }
+
+  const rates = normalizeShippingRates(location?.shippingRates);
+  const pin = (location?.pincode || '').replace(/\D/g, '');
+  const dist = (location?.district || '').trim();
+  const isTnPin = pin.length === 6 && Number(pin.slice(0, 3)) >= 600 && Number(pin.slice(0, 3)) <= 643 && !isPuducherryPincode(pin);
+
+  if (isTnPin || dist.length >= 2) {
+    const est = calculateTamilNaduDeliveryDays(isTnPin ? pin : '', dist);
+    return {
+      fee: rates[est.zoneId],
+      zoneId: est.zoneId,
+      zoneLabel: est.zone,
+      isLocationBased: true,
+      isFree: false,
+    };
+  }
+
+  return {
+    fee: rates.westTn,
+    zoneId: null,
+    zoneLabel: '',
+    isLocationBased: false,
+    isFree: false,
+  };
+}
+
 export function calculateOrderTotals(
   items: CartItem[],
   deliveryMethod: DeliveryMethod,
   coupon?: Coupon | null,
   gstPercent: number = 0,
-  freeAboveThreshold: number = FREE_DELIVERY_THRESHOLD
+  freeAboveThreshold: number = FREE_DELIVERY_THRESHOLD,
+  location?: {
+    pincode?: string;
+    district?: string;
+    shippingRates?: ShippingZoneRates;
+  }
 ): {
   subtotal: number;
   discount: number;
   gstAmount: number;
   deliveryFee: number;
+  shippingZoneId: ShippingZoneId | null;
+  shippingZoneLabel: string;
+  isLocationShipping: boolean;
   total: number;
   couponValid: boolean;
   couponReason?: string;
@@ -450,13 +657,25 @@ export function calculateOrderTotals(
   const couponResult = applyCouponDiscount(subtotal, coupon);
   const afterDiscount = Math.max(0, subtotal - couponResult.discount);
   const gstAmount = calculateGst(afterDiscount, gstPercent);
-  const deliveryFee = calculateDeliveryFee(afterDiscount, deliveryMethod, freeAboveThreshold);
+  const shipInfo = location
+    ? getShippingChargeForLocation(afterDiscount, deliveryMethod, freeAboveThreshold, location)
+    : {
+        fee: calculateDeliveryFee(afterDiscount, deliveryMethod, freeAboveThreshold),
+        zoneId: null,
+        zoneLabel: '',
+        isLocationBased: false,
+        isFree: false,
+      };
+  const deliveryFee = shipInfo.fee;
   const total = Math.round((afterDiscount + gstAmount + deliveryFee) * 100) / 100;
   return {
     subtotal,
     discount: couponResult.discount,
     gstAmount,
     deliveryFee,
+    shippingZoneId: shipInfo.zoneId,
+    shippingZoneLabel: shipInfo.zoneLabel,
+    isLocationShipping: shipInfo.isLocationBased,
     total,
     couponValid: couponResult.valid,
     couponReason: couponResult.reason,
@@ -593,7 +812,9 @@ export function buildUpiAppLinks(params: {
 export interface PincodeCheckResult {
   valid: boolean;
   serviceable: boolean;
+  zoneId?: ShippingZoneId;
   zone: string;
+  shippingFee?: number;
   state: string;
   district: string;
   city: string;
@@ -642,39 +863,73 @@ export function calculateTamilNaduDeliveryDays(
   pin: string,
   districtHint?: string,
   baseDate?: Date
-): { minDays: number; maxDays: number; zone: string; etaLabel: string; expectedDateRange: string } {
+): {
+  zoneId: ShippingZoneId;
+  minDays: number;
+  maxDays: number;
+  zone: string;
+  etaLabel: string;
+  expectedDateRange: string;
+} {
   const prefix3 = Number(pin.slice(0, 3));
   const distLower = (districtHint || '').toLowerCase();
 
+  let zoneId: ShippingZoneId = 'centralNorthTn';
   let minDays = 3;
   let maxDays = 4;
-  let zone = 'Tamil Nadu';
+  let zone = 'Central & North Tamil Nadu';
 
-  if (prefix3 === 638 || distLower.includes('erode')) {
+  const hasValidPin = pin.length === 6 && Number(pin.slice(0, 3)) >= 600 && Number(pin.slice(0, 3)) <= 643;
+  if (hasValidPin) {
+    if (prefix3 === 638) {
+      zoneId = 'erodeLocal';
+      minDays = 1;
+      maxDays = 2;
+      zone = 'Erode Local Hub';
+    } else if ([635, 636, 637, 639, 641, 642, 643].includes(prefix3)) {
+      zoneId = 'westTn';
+      minDays = 2;
+      maxDays = 3;
+      zone = 'West Tamil Nadu';
+    } else if ([623, 625, 626, 627, 628, 629, 630].includes(prefix3)) {
+      zoneId = 'southTn';
+      minDays = 4;
+      maxDays = 5;
+      zone = 'South Tamil Nadu';
+    } else {
+      zoneId = 'centralNorthTn';
+      minDays = 3;
+      maxDays = 4;
+      zone = 'Central & North Tamil Nadu';
+    }
+  } else if (distLower.includes('erode')) {
+    zoneId = 'erodeLocal';
     minDays = 1;
     maxDays = 2;
     zone = 'Erode Local Hub';
   } else if (
-    [635, 636, 637, 639, 641, 642, 643].includes(prefix3) ||
     /coimbatore|tiruppur|tirupur|salem|namakkal|karur|nilgiris|dharmapuri|krishnagiri/.test(distLower)
   ) {
+    zoneId = 'westTn';
     minDays = 2;
     maxDays = 3;
     zone = 'West Tamil Nadu';
   } else if (
-    [623, 625, 626, 627, 628, 629, 630].includes(prefix3) ||
     /madurai|theni|virudhunagar|sivagangai|ramanathapuram|tirunelveli|tenkasi|thoothukudi|tuticorin|kanniyakumari|kanyakumari/.test(distLower)
   ) {
+    zoneId = 'southTn';
     minDays = 4;
     maxDays = 5;
     zone = 'South Tamil Nadu';
   } else {
+    zoneId = 'centralNorthTn';
     minDays = 3;
     maxDays = 4;
     zone = 'Central & North Tamil Nadu';
   }
 
   return {
+    zoneId,
     minDays,
     maxDays,
     zone,
@@ -683,7 +938,11 @@ export function calculateTamilNaduDeliveryDays(
   };
 }
 
-export function checkPincodeDelivery(rawPincode: string, baseDate?: Date): PincodeCheckResult {
+export function checkPincodeDelivery(
+  rawPincode: string,
+  baseDate?: Date,
+  shippingRates?: ShippingZoneRates
+): PincodeCheckResult {
   const pin = rawPincode.replace(/\D/g, '');
   if (pin.length !== 6 || pin.startsWith('0')) {
     return {
@@ -725,11 +984,15 @@ export function checkPincodeDelivery(rawPincode: string, baseDate?: Date): Pinco
     };
   }
 
+  const rates = normalizeShippingRates(shippingRates);
   const est = calculateTamilNaduDeliveryDays(pin, '', baseDate);
+  const fee = rates[est.zoneId];
   return {
     valid: true,
     serviceable: true,
+    zoneId: est.zoneId,
     zone: est.zone,
+    shippingFee: fee,
     state: 'Tamil Nadu',
     district: '',
     city: '',
@@ -740,13 +1003,16 @@ export function checkPincodeDelivery(rawPincode: string, baseDate?: Date): Pinco
     codAvailable: false,
     expressAvailable: false,
     verifiedLive: false,
-    message: `Standard Delivery available to ${pin} (${est.zone}) in ${est.etaLabel} · Est. ${est.expectedDateRange}.`,
+    message: `Delivery available to ${pin} (${est.zone}) · Shipping ${formatINR(fee)} · ${est.etaLabel} (Est. ${est.expectedDateRange}).`,
   };
 }
 
-export async function verifyPincodeRealTime(rawPincode: string): Promise<PincodeCheckResult> {
+export async function verifyPincodeRealTime(
+  rawPincode: string,
+  shippingRates?: ShippingZoneRates
+): Promise<PincodeCheckResult> {
   const pin = rawPincode.replace(/\D/g, '');
-  const localFallback = checkPincodeDelivery(pin);
+  const localFallback = checkPincodeDelivery(pin, undefined, shippingRates);
   if (!localFallback.valid) return localFallback;
 
   const controller = new AbortController();
@@ -800,11 +1066,15 @@ export async function verifyPincodeRealTime(rawPincode: string): Promise<Pincode
       };
     }
 
+    const rates = normalizeShippingRates(shippingRates);
     const est = calculateTamilNaduDeliveryDays(pin, district);
+    const fee = rates[est.zoneId];
     return {
       valid: true,
       serviceable: true,
+      zoneId: est.zoneId,
       zone: est.zone,
+      shippingFee: fee,
       state: 'Tamil Nadu',
       district,
       city,
@@ -815,7 +1085,7 @@ export async function verifyPincodeRealTime(rawPincode: string): Promise<Pincode
       codAvailable: false,
       expressAvailable: false,
       verifiedLive: true,
-      message: `Delivery available to ${district || city}, Tamil Nadu (${pin}) in ${est.etaLabel} · Est. ${est.expectedDateRange}.`,
+      message: `Delivery available to ${district || city}, Tamil Nadu (${pin}) · Shipping ${formatINR(fee)} · ${est.etaLabel} (Est. ${est.expectedDateRange}).`,
     };
   } catch {
     return localFallback;
@@ -1194,6 +1464,7 @@ export interface ItemPaymentRow {
   name: string;
   selectedColor?: string;
   selectedColorHex?: string;
+  selectedSize?: string;
   qty: number;
   unitPrice: number;
   grossAmount: number;
@@ -1236,6 +1507,7 @@ export function computeItemPaymentBreakdown(order: OrderRecord): ItemPaymentRow[
       name: it.name,
       selectedColor: it.selectedColor,
       selectedColorHex: it.selectedColorHex,
+      selectedSize: it.selectedSize,
       qty: it.qty,
       unitPrice: it.price,
       grossAmount,
@@ -1328,7 +1600,13 @@ export function generateInvoicesCsv(orders: OrderRecord[], settings: StoreSettin
           order.pincode,
           ORDER_STATUS_LABELS[order.status] || order.status,
           row.barcode,
-          row.selectedColor ? `${row.name} (Color: ${row.selectedColor})` : row.name,
+          [
+            row.name,
+            row.selectedColor ? `Color: ${row.selectedColor}` : '',
+            row.selectedSize ? `Size: ${row.selectedSize}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · '),
           row.qty,
           row.unitPrice.toFixed(2),
           row.grossAmount.toFixed(2),
@@ -1383,7 +1661,13 @@ export function buildSingleInvoiceHtmlBody(order: OrderRecord, settings: StoreSe
     .map(
       (r) => `<tr>
         <td>${escapeHtml(r.barcode)}</td>
-        <td><strong>${escapeHtml(r.name)}</strong>${r.selectedColor ? ` <span style="color:#475569;font-size:11px;">(${escapeHtml(r.selectedColor)})</span>` : ''}</td>
+        <td><strong>${escapeHtml(r.name)}</strong>${
+          r.selectedColor || r.selectedSize
+            ? ` <span style="color:#475569;font-size:11px;">(${escapeHtml(
+                [r.selectedColor, r.selectedSize ? `Size ${r.selectedSize}` : ''].filter(Boolean).join(' · ')
+              )})</span>`
+            : ''
+        }</td>
         <td class="r">${r.qty}</td>
         <td class="r">${escapeHtml(formatINR(r.unitPrice))}</td>
         <td class="r">${r.discountShare > 0 ? `-${escapeHtml(formatINR(r.discountShare))}` : '—'}</td>

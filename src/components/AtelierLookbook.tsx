@@ -100,22 +100,94 @@ export function SignatureCollectionsGrid({
   categoryCounts,
   onSelectCategory,
 }: SignatureCollectionsGridProps) {
+  const curatedTotal = LOOKBOOK_TILES.reduce(
+    (sum, tile) => sum + (categoryCounts[tile.id] ?? 0),
+    0
+  );
+
+  const jumpToCatalog = () => {
+    window.setTimeout(() => {
+      document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
   return (
-    <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 pt-16 space-y-7">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E2E8F0] dark:border-[#1E293B] pb-5">
-        <div className="space-y-1">
-          <p className="text-[11px] font-medium tracking-[0.16em] text-[#1D4ED8] dark:text-[#60A5FA]">
-            {language === 'ta' ? 'தேர்ந்தெடுக்கப்பட்ட தொகுப்புகள்' : 'Curated Textile Lookbook'}
-          </p>
-          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-            {language === 'ta' ? 'சிறப்பு சேலை & ஆடை வகைகள்' : 'Signature Collections'}
-          </h2>
+    <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 pt-16 space-y-6">
+      <div className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#EFF6FF]/85 dark:from-[#0F172A] dark:via-[#0F172A] dark:to-[#1E293B]/75 shadow-[0_14px_34px_-22px_rgba(15,23,42,0.22)]">
+        <div className="px-6 py-6 sm:px-8 sm:py-7 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="flex items-center gap-3 text-[11px] font-semibold tracking-[0.18em] text-[#1D4ED8] dark:text-[#60A5FA]">
+              <span aria-hidden="true" className="w-7 h-px bg-[#1D4ED8] dark:bg-[#60A5FA]" />
+              <span>{language === 'ta' ? 'தேர்ந்தெடுக்கப்பட்ட தொகுப்புகள்' : 'Curated Textile Lookbook'}</span>
+            </div>
+            <h2
+              className="font-display text-3xl sm:text-[2.6rem] font-semibold leading-[1.08] tracking-tight text-[#0F172A] dark:text-[#F8FAFC]"
+              style={{ textWrap: 'balance' }}
+            >
+              {language === 'ta' ? 'சிறப்பு சேலை & ஆடை வகைகள்' : 'Signature Collections'}
+            </h2>
+            <p className="text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed max-w-xl">
+              {language === 'ta'
+                ? 'ஒவ்வொரு தொகுப்பையும் தேர்வு செய்து நேரடி கடை விலைப்பட்டியலை உடனே பார்க்கவும்.'
+                : 'Explore heritage weaves, festive drapes, and modern silhouettes directly from our showroom floor archive.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-6 lg:gap-8 shrink-0">
+            <div className="flex items-center gap-6 text-left">
+              <div>
+                <p className="font-display text-2xl sm:text-3xl font-semibold leading-none tabular-nums text-[#0F172A] dark:text-[#F8FAFC]">
+                  {LOOKBOOK_TILES.length}
+                </p>
+                <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-1 whitespace-nowrap">
+                  {language === 'ta' ? 'சிறப்பு வகைகள்' : 'Curated Edits'}
+                </p>
+              </div>
+              <span aria-hidden="true" className="h-9 w-px bg-[#CBD5E1] dark:bg-[#334155]" />
+              <div>
+                <p className="font-display text-2xl sm:text-3xl font-semibold leading-none tabular-nums text-[#1D4ED8] dark:text-[#60A5FA]">
+                  {curatedTotal}
+                </p>
+                <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-1 whitespace-nowrap">
+                  {language === 'ta' ? 'நேரடி இருப்பு' : 'Archive Designs'}
+                </p>
+              </div>
+            </div>
+
+            <a
+              href="#catalog"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold tracking-[0.06em] whitespace-nowrap shrink-0 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
+            >
+              <span>{language === 'ta' ? 'அனைத்தும் பார்க்க' : 'Explore All'}</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
-        <p className="text-xs text-[#64748B] dark:text-[#94A3B8] max-w-xs leading-relaxed">
-          {language === 'ta'
-            ? 'ஒவ்வொரு தொகுப்பையும் தேர்வு செய்து நேரடி கடை விலைப்பட்டியலை பார்க்கவும்.'
-            : 'Explore heritage weaves and modern silhouettes directly from our floor archive.'}
-        </p>
+
+        <nav
+          aria-label="Signature collection shortcuts"
+          className="px-6 sm:px-8 py-3 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC]/80 dark:bg-[#020617]/50 flex items-center gap-x-6 gap-y-2 overflow-x-auto no-scrollbar"
+        >
+          {LOOKBOOK_TILES.map((tile) => {
+            const count = categoryCounts[tile.id] ?? 0;
+            const displayTitle = language === 'ta' ? tile.titleTa : tile.title;
+            return (
+              <button
+                key={`jump-${tile.id}`}
+                type="button"
+                onClick={() => {
+                  onSelectCategory(tile.id);
+                  jumpToCatalog();
+                }}
+                className="group inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-[#CBD5E1] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              >
+                <span className="font-mono-num text-[11px] text-[#1D4ED8] dark:text-[#60A5FA]">{tile.index}.</span>
+                <span className="group-hover:underline underline-offset-4">{displayTitle}</span>
+                <span className="font-mono-num text-[11px] text-[#94A3B8] dark:text-[#64748B]">({count})</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">

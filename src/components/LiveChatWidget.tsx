@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { MessageSquare, Send, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { MessageSquare, RefreshCw, Send, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
   ensureCustomerChatThread,
@@ -7,11 +7,13 @@ import {
   subscribeChatMessages,
 } from '../lib/storeService';
 import type { ChatMessage } from '../types';
+import { resolveChatErrorMessage, resolveChatSenderName } from '../utils/chat';
 
 interface LiveChatWidgetProps {
   user: User | null;
   onSignIn: () => void;
   label: string;
+  openRequestKey?: number;
 }
 
 const QUICK_FAQS = [
@@ -20,16 +22,7 @@ const QUICK_FAQS = [
   'Store pickup timing?',
 ];
 
-function resolveSenderName(user: User): string {
-  return (
-    user.displayName?.trim() ||
-    user.email?.split('@')[0]?.trim() ||
-    user.phoneNumber?.trim() ||
-    'Customer'
-  );
-}
-
-export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
+export function LiveChatWidget({ user, onSignIn, label, openRequestKey = 0 }: LiveChatWidgetProps) {
   const [open, setOpen] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -37,7 +30,14 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
   const [sending, setSending] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [chatError, setChatError] = useState('');
+  const [retryCount, setRetryCount] = useState(0);
   const endRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (openRequestKey > 0 && user) {
+      setOpen(true);
+    }
+  }, [openRequestKey, user]);
 
   useEffect(() => {
     if (!user) {
@@ -54,24 +54,37 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
     setConnecting(true);
     setChatError('');
 
+    const senderName = resolveChatSenderName({
+      displayName: user.displayName,
+      email: user.email,
+      phoneNumber: user.phoneNumber,
+    });
+
     ensureCustomerChatThread({
       uid: user.uid,
-      displayName: resolveSenderName(user),
+      displayName: senderName,
       email: user.email || user.phoneNumber || '',
     })
       .then((tid) => {
         if (!active) return;
         setThreadId(tid);
-        unsub = subscribeChatMessages(tid, setMessages);
+        unsub = subscribeChatMessages(
+          tid,
+          (nextMsgs) => {
+            if (!active) return;
+            setMessages(nextMsgs);
+            setChatError('');
+          },
+          (listenErr) => {
+            if (!active) return;
+            setChatError(resolveChatErrorMessage(listenErr, 'listen'));
+          }
+        );
       })
       .catch((err) => {
         if (!active) return;
-        const msg = err instanceof Error ? err.message : '';
-        if (msg.toLowerCase().includes('permission')) {
-          setChatError('Unable to start chat right now. Please check if your account is active.');
-        } else {
-          setChatError('Could not connect to DEVITEX Support. Please try again.');
-        }
+        setThreadId(null);
+        setChatError(resolveChatErrorMessage(err, 'connect'));
       })
       .finally(() => {
         if (active) setConnecting(false);
@@ -81,7 +94,7 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
       active = false;
       if (unsub) unsub();
     };
-  }, [open, user]);
+  }, [open, user, retryCount]);
 
   useEffect(() => {
     if (open && messages.length > 0) {
@@ -97,21 +110,30 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
     setOpen(true);
   };
 
+  const handleRetry = useCallback(() => {
+    setRetryCount((prev) => prev + 1);
+  }, []);
+
   const handleSend = async (textToSend?: string) => {
     const clean = (textToSend ?? draft).trim();
-    if (!clean) return;
+    if (!clean || sending) return;
     if (!user) {
       onSignIn();
       return;
     }
     setSending(true);
     setChatError('');
+    const senderName = resolveChatSenderName({
+      displayName: user.displayName,
+      email: user.email,
+      phoneNumber: user.phoneNumber,
+    });
     try {
       let tid = threadId;
       if (!tid) {
         tid = await ensureCustomerChatThread({
           uid: user.uid,
-          displayName: resolveSenderName(user),
+          displayName: senderName,
           email: user.email || user.phoneNumber || '',
         });
         setThreadId(tid);
@@ -119,13 +141,13 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
       await sendChatMessage({
         threadId: tid,
         senderId: user.uid,
-        senderName: resolveSenderName(user),
+        senderName,
         senderRole: 'customer',
         text: clean,
       });
       if (!textToSend) setDraft('');
-    } catch {
-      setChatError('Message could not be sent. Please try again.');
+    } catch (err) {
+      setChatError(resolveChatErrorMessage(err, 'send'));
     } finally {
       setSending(false);
     }
@@ -134,17 +156,21 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
   return (
     <div className="fixed bottom-5 right-5 z-40">
       {open ? (
-        <div className="w-[340px] max-w-[calc(100vw-2.5rem)] h-[430px] rounded-2xl bg-[#FFFFFF] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] shadow-[0_20px_48px_-16px_rgba(15,23,42,0.17)] flex flex-col overflow-hidden">
-          <div className="px-4 py-3.5 bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold">DEVITEX {label}</p>
-              <p className="text-[11px] opacity-85">Direct store desk assistance</p>
+        <div
+          role="dialog"
+          aria-label={`DEVITEX ${label}`}
+          className="w-[348px] max-w-[calc(100vw-2.5rem)] h-[450px] rounded-2xl bg-[#FFFFFF] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] shadow-[0_20px_48px_-16px_rgba(15,23,42,0.22)] flex flex-col overflow-hidden"
+        >
+          <div className="px-4 py-3.5 bg-[#1D4ED8] dark:bg-[#2563EB] text-white flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold truncate">DEVITEX {label}</p>
+              <p className="text-[11px] opacity-85 truncate">Direct store desk assistance</p>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close support chat"
-              className="p-1.5 rounded-full hover:bg-white/20 transition-colors cursor-pointer"
+              className="p-1.5 rounded-full hover:bg-white/20 transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -161,7 +187,7 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
               <button
                 type="button"
                 onClick={onSignIn}
-                className="px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.28)] cursor-pointer"
+                className="px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
               >
                 Sign In / Create Account
               </button>
@@ -170,8 +196,19 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
             <>
               <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#F8FAFC] dark:bg-[#020617]">
                 {chatError && (
-                  <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-[11px]">
-                    {chatError}
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-[11px] flex items-start justify-between gap-2"
+                  >
+                    <span className="leading-relaxed">{chatError}</span>
+                    <button
+                      type="button"
+                      onClick={handleRetry}
+                      className="inline-flex items-center gap-1 font-semibold underline shrink-0 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      Retry
+                    </button>
                   </div>
                 )}
 
@@ -181,7 +218,7 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
                   </p>
                 ) : messages.length === 0 ? (
                   <div className="space-y-3">
-                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
                       Ask about saree availability, bulk pricing, delivery slots, or payment confirmation.
                     </p>
                     <div className="flex flex-col gap-1.5">
@@ -189,9 +226,9 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
                         <button
                           key={q}
                           type="button"
-                          disabled={sending}
+                          disabled={sending || connecting}
                           onClick={() => handleSend(q)}
-                          className="text-left text-xs px-3.5 py-2 rounded-full border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#0F172A] hover:border-[#1D4ED8]/60 hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] transition-all cursor-pointer disabled:opacity-50"
+                          className="text-left text-xs px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#0F172A] hover:border-[#1D4ED8]/60 hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {q}
                         </button>
@@ -199,19 +236,22 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
                     </div>
                   </div>
                 ) : (
-                  messages.map((m) => (
-                    <div
-                      key={m.id}
-                      className={`max-w-[82%] p-3 rounded-2xl text-xs leading-relaxed ${
-                        m.senderRole === 'customer'
-                          ? 'ml-auto bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white'
-                          : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC]'
-                      }`}
-                    >
-                      <p className="font-medium text-[10px] opacity-75 mb-0.5">{m.senderName}</p>
-                      <p>{m.text}</p>
-                    </div>
-                  ))
+                  messages.map((m) => {
+                    const isCustomer = m.senderRole === 'customer';
+                    return (
+                      <div
+                        key={m.id}
+                        className={`max-w-[82%] p-3 rounded-2xl text-xs leading-relaxed break-words ${
+                          isCustomer
+                            ? 'ml-auto bg-[#1D4ED8] dark:bg-[#2563EB] text-white'
+                            : 'bg-[#FFFFFF] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-[#F8FAFC]'
+                        }`}
+                      >
+                        <p className="font-medium text-[10px] opacity-75 mb-0.5">{m.senderName}</p>
+                        <p>{m.text}</p>
+                      </div>
+                    );
+                  })
                 )}
                 <div ref={endRef} />
               </div>
@@ -228,13 +268,14 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="Write a message…"
+                  aria-label="Support chat message"
                   className="flex-1 px-4 py-2 text-xs rounded-full bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25 focus:border-[#1D4ED8]"
                 />
                 <button
                   type="submit"
                   disabled={sending || !draft.trim()}
                   aria-label="Send message"
-                  className="p-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:opacity-40 transition-all cursor-pointer"
+                  className="p-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:opacity-40 transition-all cursor-pointer shrink-0"
                 >
                   <Send className="w-4 h-4" />
                 </button>
@@ -247,7 +288,7 @@ export function LiveChatWidget({ user, onSignIn, label }: LiveChatWidgetProps) {
           type="button"
           onClick={handleLauncherClick}
           aria-label={`Open ${label}`}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-semibold shadow-[0_12px_26px_-10px_rgba(15,23,42,0.28)] hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-200 cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold shadow-[0_12px_26px_-10px_rgba(15,23,42,0.28)] hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-200 cursor-pointer"
         >
           <MessageSquare className="w-4 h-4" />
           <span>{label}</span>

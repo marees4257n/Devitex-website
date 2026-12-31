@@ -432,3 +432,195 @@ test('formatPaymentVerificationLabel maps payment statuses to admin verification
   assert.equal(formatPaymentVerificationLabel('refunded'), 'Refunded');
 });
 
+test('non-saree size helpers work for presets, normalization, variant overrides, cart keys, and breakdowns', async () => {
+  const {
+    supportsProductSizes,
+    getPresetSizesForCategory,
+    normalizeSizes,
+    getSelectableSizesForSelection,
+  } = await import('./commerce');
+
+  // Sarees never expose sizes; tops, leggings, innerwear, etc. do
+  assert.equal(supportsProductSizes('silk-pattu'), false);
+  assert.equal(supportsProductSizes('cotton-poonam'), false);
+  assert.equal(supportsProductSizes('designer-sarees'), false);
+  assert.equal(supportsProductSizes('bottoms-dupattas'), true);
+  assert.equal(supportsProductSizes('essentials'), true);
+  assert.equal(supportsProductSizes('nightwear-lounge'), true);
+  assert.equal(supportsProductSizes('blouses-linings'), true);
+  assert.equal(supportsProductSizes('western-wear'), true);
+  assert.equal(supportsProductSizes('lehengas-ethnic'), true);
+
+  assert.ok(getPresetSizesForCategory('essentials').includes('32'));
+  assert.ok(getPresetSizesForCategory('essentials').includes('Free Size'));
+  assert.ok(getPresetSizesForCategory('blouses-linings').includes('34'));
+  assert.ok(getPresetSizesForCategory('bottoms-dupattas').includes('M'));
+  assert.ok(getPresetSizesForCategory('bottoms-dupattas').includes('XL'));
+  assert.deepEqual(getPresetSizesForCategory('silk-pattu'), []);
+
+  // Deduplicates case-insensitively and trims/filters empties
+  assert.deepEqual(normalizeSizes([' m ', 'L', 'l', '', 'Free Size', 'XL']), [
+    'm',
+    'L',
+    'Free Size',
+    'XL',
+  ]);
+
+  // normalizeColorVariants preserves sizes when valid
+  const variants = normalizeColorVariants([
+    { name: 'Black', hex: '#111827', stockQty: 5, available: true, sizes: ['M', 'L', 'l'] },
+    { name: 'Navy', hex: '#1E3A8A', stockQty: 3, available: true },
+  ]);
+  assert.deepEqual(variants[0].sizes, ['M', 'L']);
+  assert.equal(variants[1].sizes, undefined);
+
+  // Variant sizes take precedence over product-level sizes; sarees return []
+  const topProduct: Product = {
+    id: 'top1',
+    barcode: '9001',
+    name: 'Cotton Kurti Top',
+    category: 'western-wear',
+    price: 499,
+    stockQty: 10,
+    active: true,
+    sizes: ['S', 'M', 'L', 'XL'],
+    colorVariants: variants,
+  };
+  assert.deepEqual(getSelectableSizesForSelection(topProduct, variants[0]), ['M', 'L']);
+  assert.deepEqual(getSelectableSizesForSelection(topProduct, variants[1]), ['S', 'M', 'L', 'XL']);
+  assert.deepEqual(getSelectableSizesForSelection(topProduct, undefined), ['S', 'M', 'L', 'XL']);
+
+  const sareeProduct: Product = {
+    ...topProduct,
+    id: 'saree1',
+    category: 'silk-pattu',
+  };
+  assert.deepEqual(getSelectableSizesForSelection(sareeProduct, variants[0]), []);
+
+  // Cart item key includes selectedSize cleanly
+  assert.equal(getCartItemKey({ productId: 'top1', selectedColor: 'Black', selectedSize: 'M' }), 'top1__black__sz_m');
+  assert.equal(getCartItemKey({ productId: 'top1', selectedSize: 'XL' }), 'top1__sz_xl');
+  assert.equal(getCartItemKey({ productId: 'top1', selectedColor: 'Black' }), 'top1__black');
+
+  // Order breakdown & CSV/HTML invoice keep selectedSize
+  const sizedOrder: OrderRecord = {
+    id: 'os1',
+    orderNumber: 'DVX-SZ1',
+    userId: 'u1',
+    customerName: 'Anitha',
+    customerPhone: '9876543210',
+    shippingAddress: '10 Anna Nagar',
+    city: 'Erode',
+    state: 'Tamil Nadu',
+    pincode: '638001',
+    deliveryMethod: 'standard',
+    deliveryFee: 0,
+    paymentMethod: 'gpay_upi',
+    paymentStatus: 'paid',
+    discount: 0,
+    gstAmount: 0,
+    subtotal: 499,
+    total: 499,
+    status: 'placed',
+    items: [
+      {
+        productId: 'top1',
+        barcode: '9001',
+        name: 'Cotton Kurti Top',
+        category: 'western-wear',
+        price: 499,
+        qty: 1,
+        selectedColor: 'Black',
+        selectedColorHex: '#111827',
+        selectedSize: 'M',
+      },
+    ],
+    createdAt: '2026-12-30T10:00:00.000Z',
+    updatedAt: '2026-12-30T10:00:00.000Z',
+  };
+  const breakdown = computeItemPaymentBreakdown(sizedOrder);
+  assert.equal(breakdown[0].selectedSize, 'M');
+  assert.ok(generateInvoicesCsv([sizedOrder], DEFAULT_STORE_SETTINGS).includes('Size: M'));
+  assert.ok(buildBulkInvoicesHtml([sizedOrder], DEFAULT_STORE_SETTINGS, '30 Dec').includes('Size M'));
+});
+
+test('location-based shipping charges vary by Tamil Nadu zone and respect custom rates & free threshold', async () => {
+  const { getShippingChargeForLocation, normalizeShippingRates } = await import('./commerce');
+
+  const customRates = normalizeShippingRates({
+    erodeLocal: 35,
+    westTn: 55,
+    centralNorthTn: 75,
+    southTn: 110,
+  });
+
+  // Erode local hub
+  const erode = getShippingChargeForLocation(500, 'standard', 999, {
+    pincode: '638001',
+    shippingRates: customRates,
+  });
+  assert.equal(erode.fee, 35);
+  assert.equal(erode.zoneId, 'erodeLocal');
+  assert.equal(erode.isLocationBased, true);
+
+  // Coimbatore / West TN
+  const cbe = getShippingChargeForLocation(500, 'standard', 999, {
+    pincode: '641001',
+    shippingRates: customRates,
+  });
+  assert.equal(cbe.fee, 55);
+  assert.equal(cbe.zoneId, 'westTn');
+
+  // Chennai / Central & North TN
+  const chennai = getShippingChargeForLocation(500, 'standard', 999, {
+    pincode: '600001',
+    shippingRates: customRates,
+  });
+  assert.equal(chennai.fee, 75);
+  assert.equal(chennai.zoneId, 'centralNorthTn');
+
+  // Madurai / South TN
+  const madurai = getShippingChargeForLocation(500, 'standard', 999, {
+    pincode: '625001',
+    shippingRates: customRates,
+  });
+  assert.equal(madurai.fee, 110);
+  assert.equal(madurai.zoneId, 'southTn');
+
+  // Free shipping threshold overrides location charge
+  const free = getShippingChargeForLocation(1200, 'standard', 999, {
+    pincode: '625001',
+    shippingRates: customRates,
+  });
+  assert.equal(free.fee, 0);
+  assert.equal(free.isFree, true);
+
+  // calculateOrderTotals integrates location shipping accurately
+  const totals = calculateOrderTotals(
+    [{ productId: 'p1', barcode: '1', name: 'Top', category: 'western-wear', price: 500, qty: 1, maxStock: 5 }],
+    'standard',
+    null,
+    0,
+    999,
+    { pincode: '625001', shippingRates: customRates }
+  );
+  assert.equal(totals.deliveryFee, 110);
+  assert.equal(totals.total, 610);
+
+  // Regression: valid 6-digit pincode wins over a stale district from a previous entry
+  const maduraiWithStaleErode = getShippingChargeForLocation(500, 'standard', 999, {
+    pincode: '625001',
+    district: 'Erode',
+    shippingRates: customRates,
+  });
+  assert.equal(maduraiWithStaleErode.zoneId, 'southTn');
+  assert.equal(maduraiWithStaleErode.fee, 110);
+
+  // Pincode check includes exact shippingFee
+  const pinRes = checkPincodeDelivery('625001', new Date('2026-12-30T10:00:00Z'), customRates);
+  assert.equal(pinRes.shippingFee, 110);
+  assert.ok(pinRes.message.includes('₹110'));
+});
+
+
+

@@ -40,8 +40,16 @@ import {
   DEFAULT_STORE_SETTINGS,
   getEffectiveProductStock,
   normalizeColorVariants,
+  normalizeShippingRates,
+  normalizeSizes,
   normalizeUpiId,
+  supportsProductSizes,
 } from '../utils/commerce';
+import {
+  buildChatThreadId,
+  sortChatMessages,
+  sortChatThreads,
+} from '../utils/chat';
 import { isValidAdminImageUrl } from '../utils/imageUpload';
 import { mapUserProfile } from './accountService';
 import { db, handleFirestoreError, OperationType } from './firebase';
@@ -54,11 +62,13 @@ function toIso(val: unknown): string {
 
 function mapProductDoc(id: string, data: Record<string, unknown>): Product {
   const colorVariants = normalizeColorVariants(data.colorVariants);
+  const category = data.category as CategoryId;
+  const sizes = supportsProductSizes(category) ? normalizeSizes(data.sizes) : [];
   return {
     id,
     barcode: String(data.barcode || id.replace(/^prod_/, '')),
     name: String(data.name || ''),
-    category: data.category as CategoryId,
+    category,
     price: Number(data.price || 0),
     mrp: typeof data.mrp === 'number' ? data.mrp : undefined,
     stockQty: Number(data.stockQty || 0),
@@ -66,6 +76,7 @@ function mapProductDoc(id: string, data: Record<string, unknown>): Product {
     description: typeof data.description === 'string' ? data.description : '',
     imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : '',
     colorVariants: colorVariants.length > 0 ? colorVariants : undefined,
+    sizes: sizes.length > 0 ? sizes : undefined,
     featured: Boolean(data.featured),
     isNewArrival: Boolean(data.isNewArrival),
     isBestSeller: Boolean(data.isBestSeller),
@@ -105,7 +116,16 @@ export async function saveProductToFirestore(product: Product): Promise<void> {
   const ref = doc(db, 'products', docId);
   const existing = await getDoc(ref);
   try {
-    const cleanColors = normalizeColorVariants(product.colorVariants);
+    const canHaveSizes = supportsProductSizes(product.category);
+    const cleanSizes = canHaveSizes ? normalizeSizes(product.sizes) : [];
+    const cleanColors = normalizeColorVariants(product.colorVariants).map((cv) => {
+      if (!canHaveSizes) {
+        const { sizes: _omit, ...rest } = cv;
+        void _omit;
+        return rest;
+      }
+      return cv;
+    });
     const effectiveStock =
       cleanColors.length > 0
         ? getEffectiveProductStock({ stockQty: product.stockQty, colorVariants: cleanColors })
@@ -122,6 +142,7 @@ export async function saveProductToFirestore(product: Product): Promise<void> {
       description: (product.description || '').slice(0, 800),
       imageUrl: isValidAdminImageUrl(product.imageUrl || '') ? (product.imageUrl || '').trim() : '',
       colorVariants: cleanColors,
+      sizes: cleanSizes,
       featured: Boolean(product.featured),
       isNewArrival: Boolean(product.isNewArrival),
       isBestSeller: Boolean(product.isBestSeller),
@@ -147,6 +168,7 @@ export async function saveProductToFirestore(product: Product): Promise<void> {
         description: payload.description,
         imageUrl: payload.imageUrl,
         colorVariants: payload.colorVariants,
+        sizes: payload.sizes,
         featured: payload.featured,
         isNewArrival: payload.isNewArrival,
         isBestSeller: payload.isBestSeller,
@@ -373,6 +395,7 @@ export async function createOrderInFirestore(
         qty: it.qty,
         ...(it.selectedColor ? { selectedColor: it.selectedColor.slice(0, 40) } : {}),
         ...(it.selectedColorHex ? { selectedColorHex: it.selectedColorHex.slice(0, 12) } : {}),
+        ...(it.selectedSize ? { selectedSize: it.selectedSize.slice(0, 16) } : {}),
       })),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -610,6 +633,7 @@ export async function updateOrderInvoiceInFirestore(
       qty: Math.max(1, Math.round(Number(it.qty) || 1)),
       ...(it.selectedColor ? { selectedColor: it.selectedColor.slice(0, 40) } : {}),
       ...(it.selectedColorHex ? { selectedColorHex: it.selectedColorHex.slice(0, 12) } : {}),
+      ...(it.selectedSize ? { selectedSize: it.selectedSize.slice(0, 16) } : {}),
     })),
     updatedAt: serverTimestamp(),
   };
@@ -819,12 +843,26 @@ export async function submitReviewInFirestore(review: {
   }
 }
 
+function mapChatThreadDoc(id: string, data: Record<string, unknown>): ChatThread {
+  return {
+    id,
+    userId: String(data.userId || ''),
+    userName: String(data.userName || 'Customer'),
+    userEmail: typeof data.userEmail === 'string' ? data.userEmail : '',
+    status: data.status === 'resolved' ? 'resolved' : 'open',
+    lastMessage: String(data.lastMessage || ''),
+    unreadByAdmin: Boolean(data.unreadByAdmin),
+    createdAt: toIso(data.createdAt),
+    updatedAt: toIso(data.updatedAt),
+  };
+}
+
 export async function ensureCustomerChatThread(user: {
   uid: string;
   displayName: string;
   email: string;
 }): Promise<string> {
-  const threadId = `chat_${user.uid.replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 60)}`;
+  const threadId = buildChatThreadId(user.uid);
   const ref = doc(db, 'chats', threadId);
   try {
     const snap = await getDoc(ref);
@@ -848,7 +886,8 @@ export async function ensureCustomerChatThread(user: {
 
 export function subscribeChatMessages(
   threadId: string,
-  cb: (msgs: ChatMessage[]) => void
+  cb: (msgs: ChatMessage[]) => void,
+  onError?: (error: unknown) => void
 ): Unsubscribe {
   const q = query(
     collection(db, `chats/${threadId}/messages`),
@@ -858,21 +897,23 @@ export function subscribeChatMessages(
   return onSnapshot(
     q,
     (snap) => {
-      cb(
-        snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            senderId: String(data.senderId || ''),
-            senderName: String(data.senderName || 'User'),
-            senderRole: data.senderRole === 'admin' ? 'admin' : 'customer',
-            text: String(data.text || ''),
-            createdAt: toIso(data.createdAt),
-          };
-        })
-      );
+      const mapped: ChatMessage[] = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          senderId: String(data.senderId || ''),
+          senderName: String(data.senderName || 'User'),
+          senderRole: data.senderRole === 'admin' ? 'admin' : 'customer',
+          text: String(data.text || ''),
+          createdAt: data.createdAt ? toIso(data.createdAt) : '',
+        };
+      });
+      cb(sortChatMessages(mapped));
     },
-    (error) => console.warn('Chat messages listener error:', error)
+    (error) => {
+      console.warn('Chat messages listener error:', error);
+      onError?.(error);
+    }
   );
 }
 
@@ -888,7 +929,7 @@ export async function sendChatMessage(params: {
   try {
     await addDoc(collection(db, `chats/${params.threadId}/messages`), {
       senderId: params.senderId,
-      senderName: params.senderName.slice(0, 100),
+      senderName: (params.senderName || 'Customer').slice(0, 100),
       senderRole: params.senderRole,
       text: cleanText,
       createdAt: serverTimestamp(),
@@ -903,26 +944,57 @@ export async function sendChatMessage(params: {
   }
 }
 
+export function subscribeAllChatThreads(
+  cb: (threads: ChatThread[]) => void,
+  onError?: (error: unknown) => void
+): Unsubscribe {
+  const q = query(collection(db, 'chats'), limit(50));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const mapped = snap.docs.map((d) => mapChatThreadDoc(d.id, d.data() as Record<string, unknown>));
+      cb(sortChatThreads(mapped));
+    },
+    (error) => {
+      console.warn('Chat threads listener error:', error);
+      onError?.(error);
+    }
+  );
+}
+
+export async function markChatThreadRead(threadId: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'chats', threadId), {
+      unreadByAdmin: false,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    console.warn('Could not mark chat thread read:', error);
+  }
+}
+
+export async function updateChatThreadStatus(
+  threadId: string,
+  status: 'open' | 'resolved'
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'chats', threadId), {
+      status,
+      unreadByAdmin: false,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `chats/${threadId}`);
+  }
+}
+
 export async function fetchAllChatThreads(): Promise<ChatThread[]> {
   try {
     const q = query(collection(db, 'chats'), limit(50));
     const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          userId: String(data.userId || ''),
-          userName: String(data.userName || 'Customer'),
-          userEmail: typeof data.userEmail === 'string' ? data.userEmail : '',
-          status: data.status === 'resolved' ? 'resolved' : 'open',
-          lastMessage: String(data.lastMessage || ''),
-          unreadByAdmin: Boolean(data.unreadByAdmin),
-          createdAt: toIso(data.createdAt),
-          updatedAt: toIso(data.updatedAt),
-        } as ChatThread;
-      })
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return sortChatThreads(
+      snap.docs.map((d) => mapChatThreadDoc(d.id, d.data() as Record<string, unknown>))
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'chats');
   }
@@ -1179,6 +1251,7 @@ function mapStoreSettingsDoc(d: Record<string, unknown>): StoreSettings {
       typeof d.freeShippingThreshold === 'number'
         ? d.freeShippingThreshold
         : DEFAULT_STORE_SETTINGS.freeShippingThreshold,
+    shippingRates: normalizeShippingRates(d.shippingRates),
     gstin: typeof d.gstin === 'string' ? d.gstin : '',
     address: typeof d.address === 'string' ? d.address : DEFAULT_STORE_SETTINGS.address,
     hiddenBarcodes: Array.isArray(d.hiddenBarcodes)
@@ -1231,6 +1304,7 @@ export async function saveStoreSettings(settings: StoreSettings): Promise<void> 
       upiId: normalizeUpiId(settings.upiId).slice(0, 80),
       gstPercent: Math.max(0, Math.min(28, Number(settings.gstPercent) || 0)),
       freeShippingThreshold: Math.max(0, Math.min(100000, Number(settings.freeShippingThreshold) || 0)),
+      shippingRates: normalizeShippingRates(settings.shippingRates),
       gstin: (settings.gstin || '').trim().slice(0, 24),
       address: (settings.address || '').trim().slice(0, 240),
       hiddenBarcodes: Array.from(

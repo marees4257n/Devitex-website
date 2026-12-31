@@ -60,6 +60,7 @@ export interface ProductColorVariant {
   stockQty: number;
   available?: boolean;
   imageUrl?: string;
+  sizes?: string[];
 }
 
 export interface Product {
@@ -74,6 +75,7 @@ export interface Product {
   description?: string;
   imageUrl?: string;
   colorVariants?: ProductColorVariant[];
+  sizes?: string[];
   featured?: boolean;
   isNewArrival?: boolean;
   isBestSeller?: boolean;
@@ -147,12 +149,22 @@ export interface PromoSlide {
   updatedAt?: string;
 }
 
+export type ShippingZoneId = 'erodeLocal' | 'westTn' | 'centralNorthTn' | 'southTn';
+
+export interface ShippingZoneRates {
+  erodeLocal: number;
+  westTn: number;
+  centralNorthTn: number;
+  southTn: number;
+}
+
 export interface StoreSettings {
   storeName: string;
   whatsappNumber: string;
   upiId: string;
   gstPercent: number;
   freeShippingThreshold: number;
+  shippingRates?: ShippingZoneRates;
   gstin?: string;
   address?: string;
   hiddenBarcodes?: string[];
@@ -182,6 +194,7 @@ export interface CartItem {
   maxStock: number;
   selectedColor?: string;
   selectedColorHex?: string;
+  selectedSize?: string;
 }
 
 export interface Coupon {
@@ -203,6 +216,7 @@ export interface OrderItem {
   qty: number;
   selectedColor?: string;
   selectedColorHex?: string;
+  selectedSize?: string;
 }
 
 export interface OrderRecord {

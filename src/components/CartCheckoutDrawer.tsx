@@ -43,8 +43,10 @@ import {
   DELIVERY_OPTIONS,
   formatINR,
   getCartItemKey,
+  normalizeShippingRates,
   normalizeUpiId,
   type PincodeCheckResult,
+  SHIPPING_ZONE_META,
   verifyPincodeRealTime,
 } from '../utils/commerce';
 
@@ -175,10 +177,11 @@ export function CartCheckoutDrawer({
 
     let cancelled = false;
     setPincodeChecking(true);
-    setPincodeResult(checkPincodeDelivery(digits));
+    setDistrict('');
+    setPincodeResult(checkPincodeDelivery(digits, undefined, settings.shippingRates));
 
     const timer = window.setTimeout(() => {
-      verifyPincodeRealTime(digits).then((res) => {
+      verifyPincodeRealTime(digits, settings.shippingRates).then((res) => {
         if (cancelled) return;
         setPincodeResult(res);
         setPincodeChecking(false);
@@ -196,9 +199,17 @@ export function CartCheckoutDrawer({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [pincode]);
+  }, [pincode, settings.shippingRates]);
 
   const merchantUpi = normalizeUpiId(settings.upiId);
+  const shippingLocation = useMemo(
+    () => ({
+      pincode,
+      district: pincode.replace(/\D/g, '').length === 6 ? pincodeResult?.district || '' : district,
+      shippingRates: settings.shippingRates,
+    }),
+    [pincode, pincodeResult?.district, district, settings.shippingRates]
+  );
 
   const totals = useMemo(
     () =>
@@ -207,9 +218,10 @@ export function CartCheckoutDrawer({
         deliveryMethod,
         appliedCoupon,
         settings.gstPercent,
-        settings.freeShippingThreshold
+        settings.freeShippingThreshold,
+        shippingLocation
       ),
-    [items, deliveryMethod, appliedCoupon, settings.gstPercent, settings.freeShippingThreshold]
+    [items, deliveryMethod, appliedCoupon, settings.gstPercent, settings.freeShippingThreshold, shippingLocation]
   );
 
   const upiUri = useMemo(
@@ -291,7 +303,14 @@ export function CartCheckoutDrawer({
       setCouponMsg('Coupon code not found or inactive.');
       return;
     }
-    const test = calculateOrderTotals(items, deliveryMethod, found, settings.gstPercent, settings.freeShippingThreshold);
+    const test = calculateOrderTotals(
+      items,
+      deliveryMethod,
+      found,
+      settings.gstPercent,
+      settings.freeShippingThreshold,
+      shippingLocation
+    );
     if (!test.couponValid) {
       setAppliedCoupon(null);
       setCouponMsg(test.couponReason || 'Coupon requirements not met.');
@@ -421,6 +440,7 @@ export function CartCheckoutDrawer({
           qty: it.qty,
           ...(it.selectedColor ? { selectedColor: it.selectedColor } : {}),
           ...(it.selectedColorHex ? { selectedColorHex: it.selectedColorHex } : {}),
+          ...(it.selectedSize ? { selectedSize: it.selectedSize } : {}),
         })),
       };
 
@@ -760,14 +780,23 @@ export function CartCheckoutDrawer({
                         <p className="text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] truncate">
                           {item.name}
                         </p>
-                        {item.selectedColor && (
-                          <p className="inline-flex items-center gap-1.5 mt-1 px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[11px] font-medium text-[#334155] dark:text-[#E2E8F0]">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                              style={{ backgroundColor: item.selectedColorHex || '#1D4ED8' }}
-                            />
-                            {item.selectedColor}
-                          </p>
+                        {(item.selectedColor || item.selectedSize) && (
+                          <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                            {item.selectedColor && (
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[11px] font-medium text-[#334155] dark:text-[#E2E8F0]">
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                                  style={{ backgroundColor: item.selectedColorHex || '#1D4ED8' }}
+                                />
+                                {item.selectedColor}
+                              </span>
+                            )}
+                            {item.selectedSize && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 border border-[#BFDBFE] dark:border-[#1E40AF] text-[11px] font-mono-num font-semibold text-[#1D4ED8] dark:text-[#93C5FD]">
+                                Size: {item.selectedSize}
+                              </span>
+                            )}
+                          </div>
                         )}
                         <p className="text-sm font-mono-num text-[#334155] dark:text-[#CBD5E1] mt-0.5">
                           {formatINR(item.price)}
@@ -1047,17 +1076,41 @@ export function CartCheckoutDrawer({
                     <div>
                       <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
                         {DELIVERY_OPTIONS.standard.label}
+                        {totals.shippingZoneLabel ? (
+                          <span className="ml-1.5 text-[11px] font-medium text-[#1D4ED8] dark:text-[#93C5FD]">
+                            · {totals.shippingZoneLabel}
+                          </span>
+                        ) : null}
                       </p>
                       <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
                         {pincodeResult?.serviceable
                           ? `${pincodeResult.etaLabel} · Est. ${pincodeResult.expectedDateRange}`
-                          : 'Enter your Tamil Nadu pincode to calculate delivery days'}
+                          : 'Enter your 6-digit TN pincode above for exact location shipping charge'}
                       </p>
                     </div>
                   </div>
-                  <span className="text-xs font-mono-num font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
+                  <span className="text-xs font-mono-num font-semibold text-[#1D4ED8] dark:text-[#60A5FA] whitespace-nowrap">
                     {totals.deliveryFee === 0 ? t.free : formatINR(totals.deliveryFee)}
                   </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                  {SHIPPING_ZONE_META.map((z) => {
+                    const rate = normalizeShippingRates(settings.shippingRates)[z.id];
+                    const active = totals.shippingZoneId === z.id;
+                    return (
+                      <div
+                        key={z.id}
+                        className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${
+                          active
+                            ? 'border-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 text-[#1D4ED8] dark:text-[#93C5FD] font-semibold'
+                            : 'border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617]'
+                        }`}
+                      >
+                        <span className="truncate pr-1">{z.label.replace(' Tamil Nadu', ' TN')}</span>
+                        <span className="font-mono-num shrink-0">{formatINR(rate)}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1098,7 +1151,14 @@ export function CartCheckoutDrawer({
                 </div>
               )}
               <div className="flex justify-between text-[#475569] dark:text-[#94A3B8]">
-                <span>{t.delivery} (Standard)</span>
+                <span>
+                  {t.delivery}
+                  {totals.shippingZoneLabel
+                    ? ` (${totals.shippingZoneLabel})`
+                    : totals.isLocationShipping
+                    ? ''
+                    : ' (est. by location)'}
+                </span>
                 <span className="font-mono-num">
                   {totals.deliveryFee === 0 ? t.free : formatINR(totals.deliveryFee)}
                 </span>

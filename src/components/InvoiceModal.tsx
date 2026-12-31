@@ -626,6 +626,11 @@ export function InvoiceModal({
                               {row.selectedColor}
                             </span>
                           )}
+                          {row.selectedSize && (
+                            <span className="inline-flex items-center ml-1.5 text-[10px] font-mono-num font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded-full">
+                              Size: {row.selectedSize}
+                            </span>
+                          )}
                         </td>
                         <td className="py-2.5 px-3 font-mono-num text-right">{row.qty}</td>
                         <td className="py-2.5 px-3 font-mono-num text-right">{formatINR(row.unitPrice)}</td>

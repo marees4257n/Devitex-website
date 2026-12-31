@@ -18,12 +18,14 @@ import type { Translations } from '../data/i18n';
 import { fetchReviewsForProduct, submitReviewInFirestore } from '../lib/storeService';
 import type { Product, ProductColorVariant, ReviewRecord, StoreSettings } from '../types';
 import {
-  ACTIVE_CHECKOUT_DELIVERY_OPTIONS,
   checkPincodeDelivery,
   formatINR,
   getColorVariantStock,
+  getSelectableSizesForSelection,
   isColorVariantAvailable,
+  normalizeShippingRates,
   type PincodeCheckResult,
+  SHIPPING_ZONE_META,
   verifyPincodeRealTime,
 } from '../utils/commerce';
 import { ProductVisual } from './ProductVisual';
@@ -34,8 +36,18 @@ interface ProductDetailModalProps {
   settings: StoreSettings;
   onClose: () => void;
   onSelectProduct: (p: Product) => void;
-  onAddToCart: (product: Product, qty: number, selectedVariant?: ProductColorVariant) => void;
-  onBuyNow: (product: Product, qty: number, selectedVariant?: ProductColorVariant) => void;
+  onAddToCart: (
+    product: Product,
+    qty: number,
+    selectedVariant?: ProductColorVariant,
+    selectedSize?: string
+  ) => void;
+  onBuyNow: (
+    product: Product,
+    qty: number,
+    selectedVariant?: ProductColorVariant,
+    selectedSize?: string
+  ) => void;
   wishlisted: boolean;
   onToggleWishlist: (product: Product) => void;
   user: User | null;
@@ -63,6 +75,7 @@ export function ProductDetailModal({
 }: ProductDetailModalProps) {
   const [qty, setQty] = useState(1);
   const [selectedColorName, setSelectedColorName] = useState<string>('');
+  const [selectedSize, setSelectedSize] = useState<string>('');
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
   const [rating, setRating] = useState(5);
@@ -79,17 +92,36 @@ export function ProductDetailModal({
     setQty(1);
     setPincodeResult(null);
     const variants = product.colorVariants || [];
-    if (variants.length > 0) {
-      const firstAvail = variants.find(isColorVariantAvailable) || variants[0];
-      setSelectedColorName(firstAvail.name);
-    } else {
-      setSelectedColorName('');
-    }
+    const firstVariant =
+      variants.length > 0 ? variants.find(isColorVariantAvailable) || variants[0] : undefined;
+    setSelectedColorName(firstVariant ? firstVariant.name : '');
+    const initialSizes = getSelectableSizesForSelection(product, firstVariant);
+    setSelectedSize(initialSizes[0] || '');
     setLoadingReviews(true);
     fetchReviewsForProduct(product.id)
       .then((res) => setReviews(res))
       .finally(() => setLoadingReviews(false));
   }, [product]);
+
+  const activeVariantForSizes = useMemo(() => {
+    if (!product?.colorVariants?.length) return undefined;
+    return product.colorVariants.find((v) => v.name === selectedColorName) || product.colorVariants[0];
+  }, [product, selectedColorName]);
+
+  const selectableSizes = useMemo(() => {
+    if (!product) return [];
+    return getSelectableSizesForSelection(product, activeVariantForSizes);
+  }, [product, activeVariantForSizes]);
+
+  useEffect(() => {
+    if (selectableSizes.length === 0) {
+      if (selectedSize) setSelectedSize('');
+      return;
+    }
+    if (!selectableSizes.includes(selectedSize)) {
+      setSelectedSize(selectableSizes[0]);
+    }
+  }, [selectableSizes, selectedSize]);
 
   const relatedProducts = useMemo(() => {
     if (!product) return [];
@@ -120,12 +152,12 @@ export function ProductDetailModal({
 
   const handlePincodeCheck = async (e: React.FormEvent) => {
     e.preventDefault();
-    const local = checkPincodeDelivery(pincodeInput);
+    const local = checkPincodeDelivery(pincodeInput, undefined, settings.shippingRates);
     setPincodeResult(local);
     if (!local.valid) return;
     setPincodeChecking(true);
     try {
-      const live = await verifyPincodeRealTime(pincodeInput);
+      const live = await verifyPincodeRealTime(pincodeInput, settings.shippingRates);
       setPincodeResult(live);
     } finally {
       setPincodeChecking(false);
@@ -380,6 +412,43 @@ export function ProductDetailModal({
                 </div>
               )}
 
+              {/* Size Picker (only for non-saree categories that define sizes) */}
+              {selectableSizes.length > 0 && (
+                <div className="pt-3 border-t border-[#F1F5F9] dark:border-[#1E293B] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                      Select Size:{' '}
+                      <span className="text-[#1D4ED8] dark:text-[#60A5FA] font-mono-num">
+                        {selectedSize || selectableSizes[0]}
+                      </span>
+                    </p>
+                    <span className="text-[11px] text-[#64748B] font-mono-num">
+                      {selectableSizes.length} {selectableSizes.length === 1 ? 'size' : 'sizes'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {selectableSizes.map((size) => {
+                      const active = (selectedSize || selectableSizes[0]) === size;
+                      return (
+                        <button
+                          key={size}
+                          type="button"
+                          onClick={() => setSelectedSize(size)}
+                          aria-pressed={active}
+                          className={`min-w-[44px] h-10 px-3 rounded-lg border text-xs font-mono-num font-semibold transition-all cursor-pointer ${
+                            active
+                              ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-[#3B82F6] dark:bg-[#2563EB] dark:text-white shadow-sm'
+                              : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#1D4ED8] dark:hover:border-[#60A5FA]'
+                          }`}
+                        >
+                          {size}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Delivery Pincode Check */}
               <div className="pt-3 border-t border-[#F1F5F9] dark:border-[#1E293B] space-y-2">
                 <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] flex items-center gap-1.5">
@@ -418,16 +487,20 @@ export function ProductDetailModal({
                   {t.deliveryOptions} (Tamil Nadu Only)
                 </p>
                 <ul className="space-y-1 text-xs text-[#475569] dark:text-[#94A3B8]">
-                  {ACTIVE_CHECKOUT_DELIVERY_OPTIONS.map((opt) => (
-                    <li key={opt.id} className="flex items-center justify-between gap-2">
-                      <span>{opt.label} · {opt.etaDays}</span>
-                      <span className="font-mono-num text-[#1E293B] dark:text-[#E2E8F0]">
-                        {opt.freeAbove
-                          ? `${formatINR(opt.fee)} (${t.free} ≥ ${formatINR(settings.freeShippingThreshold)})`
-                          : formatINR(opt.fee)}
-                      </span>
-                    </li>
-                  ))}
+                  {SHIPPING_ZONE_META.map((zone) => {
+                    const rate = normalizeShippingRates(settings.shippingRates)[zone.id];
+                    return (
+                      <li key={zone.id} className="flex items-center justify-between gap-2">
+                        <span>{zone.label} · {zone.eta}</span>
+                        <span className="font-mono-num text-[#1E293B] dark:text-[#E2E8F0]">
+                          {formatINR(rate)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                  <li className="text-[11px] text-emerald-700 dark:text-emerald-400 pt-0.5">
+                    {t.free} shipping on orders ≥ {formatINR(settings.freeShippingThreshold)}
+                  </li>
                 </ul>
               </div>
             </div>
@@ -460,7 +533,12 @@ export function ProductDetailModal({
                   type="button"
                   disabled={!inStock}
                   onClick={() => {
-                    onAddToCart(product, qty, selectedVariant);
+                    onAddToCart(
+                      product,
+                      qty,
+                      selectedVariant,
+                      selectableSizes.length > 0 ? selectedSize || selectableSizes[0] : undefined
+                    );
                     onClose();
                   }}
                   className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#0F172A] dark:bg-[#F1F5F9] text-white dark:text-[#0F172A] hover:opacity-90 disabled:opacity-45 text-xs font-medium cursor-pointer"
@@ -487,7 +565,12 @@ export function ProductDetailModal({
                 type="button"
                 disabled={!inStock}
                 onClick={() => {
-                  onBuyNow(product, qty, selectedVariant);
+                  onBuyNow(
+                    product,
+                    qty,
+                    selectedVariant,
+                    selectableSizes.length > 0 ? selectedSize || selectableSizes[0] : undefined
+                  );
                   onClose();
                 }}
                 className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:bg-[#E2E8F0] disabled:text-[#64748B] text-white text-sm font-medium transition-colors cursor-pointer"

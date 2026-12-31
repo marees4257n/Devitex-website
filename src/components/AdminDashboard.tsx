@@ -24,6 +24,7 @@ import {
   Sun,
   Tag,
   Trash2,
+  TrendingUp,
   Users,
   X,
 } from 'lucide-react';
@@ -56,11 +57,14 @@ import {
   fetchNewsletterSubscribers,
   fetchPosBills,
   fetchStockLogs,
+  markChatThreadRead,
   saveCouponToFirestore,
   saveProductToFirestore,
   saveStoreSettings,
   sendChatMessage,
+  subscribeAllChatThreads,
   subscribeChatMessages,
+  updateChatThreadStatus,
   updateOrderStatusInFirestore,
 } from '../lib/storeService';
 import { fetchAllSupportTicketsForAdmin } from '../lib/accountService';
@@ -92,9 +96,12 @@ import {
   formatINR,
   getEffectiveProductStock,
   isColorVariantAvailable,
+  normalizeColorVariants,
+  normalizeSizes,
   ORDER_STATUS_LABELS,
   ORDER_STATUS_NOTES,
   formatPaymentVerificationLabel,
+  supportsProductSizes,
 } from '../utils/commerce';
 import {
   AdminCsvImportPanel,
@@ -110,10 +117,12 @@ import { AdminColorVariantsEditor } from './AdminColorVariantsEditor';
 import { AdminImageUploadField } from './AdminImageUploadField';
 import { AdminOrdersReturnsPanel } from './AdminOrdersReturnsPanel';
 import { AdminPromoPanel } from './AdminPromoPanel';
+import { AdminSalesReportPanel } from './AdminSalesReportPanel';
 import { ProductVisual } from './ProductVisual';
 
 type AdminTab =
   | 'analytics'
+  | 'salesReport'
   | 'pos'
   | 'inventory'
   | 'promo'
@@ -266,8 +275,37 @@ export function AdminDashboard({
   }, [isAdmin]);
 
   useEffect(() => {
-    if (!isAdmin || !activeThreadId) return;
-    return subscribeChatMessages(activeThreadId, setThreadMessages);
+    if (!isAdmin) return;
+    return subscribeAllChatThreads(
+      (nextThreads) => {
+        setThreads(nextThreads);
+        setActiveThreadId((prev) => {
+          if (prev && nextThreads.some((t) => t.id === prev)) return prev;
+          return nextThreads.length > 0 ? nextThreads[0].id : null;
+        });
+      },
+      () => {
+        onNotify('Could not sync live support chats.', 'error');
+      }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin || !activeThreadId) {
+      setThreadMessages([]);
+      return;
+    }
+    const current = threads.find((t) => t.id === activeThreadId);
+    if (current?.unreadByAdmin) {
+      void markChatThreadRead(activeThreadId);
+    }
+    return subscribeChatMessages(
+      activeThreadId,
+      setThreadMessages,
+      () => onNotify('Could not load messages for this chat.', 'error')
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin, activeThreadId]);
 
   useEffect(() => {
@@ -436,12 +474,23 @@ export function AdminDashboard({
       variants.length > 0
         ? getEffectiveProductStock({ stockQty: editingProduct.stockQty, colorVariants: variants })
         : Math.max(0, Math.floor(Number(editingProduct.stockQty) || 0));
+    const canHaveSizes = supportsProductSizes(editingProduct.category);
+    const cleanedSizes = canHaveSizes ? normalizeSizes(editingProduct.sizes) : [];
+    const cleanedVariants = normalizeColorVariants(variants).map((cv) => {
+      if (!canHaveSizes) {
+        const { sizes: _omit, ...rest } = cv;
+        void _omit;
+        return rest;
+      }
+      return cv;
+    });
     const saved: Product = {
       ...editingProduct,
       barcode: cleanBarcode,
       id: `prod_${cleanBarcode}`,
       stockQty: effectiveStockQty,
-      colorVariants: variants.length > 0 ? variants : undefined,
+      colorVariants: cleanedVariants.length > 0 ? cleanedVariants : undefined,
+      sizes: cleanedSizes.length > 0 ? cleanedSizes : undefined,
       isOverride: true,
     };
     const prevSettings = settings;
@@ -685,12 +734,28 @@ export function AdminDashboard({
       });
       setReplyText('');
     } catch {
-      onNotify('Could not send reply.', 'error');
+      onNotify('Could not send reply. Please try again.', 'error');
+    }
+  };
+
+  const handleToggleThreadStatus = async (thread: ChatThread) => {
+    const nextStatus = thread.status === 'resolved' ? 'open' : 'resolved';
+    try {
+      await updateChatThreadStatus(thread.id, nextStatus);
+      onNotify(
+        nextStatus === 'resolved'
+          ? `Marked chat with ${thread.userName} as resolved.`
+          : `Reopened chat with ${thread.userName}.`,
+        'success'
+      );
+    } catch {
+      onNotify('Could not update chat status.', 'error');
     }
   };
 
   const navItems: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
     { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="w-4 h-4" /> },
+    { id: 'salesReport', label: 'Sales Details', icon: <TrendingUp className="w-4 h-4" /> },
     { id: 'pos', label: 'POS Billing', icon: <ReceiptText className="w-4 h-4" /> },
     { id: 'inventory', label: 'Inventory', icon: <Package className="w-4 h-4" /> },
     { id: 'promo', label: 'Promo Showcase', icon: <Sparkles className="w-4 h-4" /> },
@@ -702,7 +767,7 @@ export function AdminDashboard({
       label: `Return Orders (${orders.filter((o) => ['return_requested', 'return_approved', 'refund_initiated', 'refunded'].includes(o.status) || Boolean(o.returnReason)).length})`,
       icon: <RotateCcw className="w-4 h-4" />,
     },
-    { id: 'finance', label: 'Profit & Costs', icon: <IndianRupee className="w-4 h-4" /> },
+    { id: 'finance', label: 'Profit Details', icon: <IndianRupee className="w-4 h-4" /> },
     { id: 'coupons', label: 'Coupons', icon: <Tag className="w-4 h-4" /> },
     { id: 'customers', label: 'Customers', icon: <Users className="w-4 h-4" /> },
     { id: 'enquiries', label: 'Reviews & Enquiries', icon: <MessageSquare className="w-4 h-4" /> },
@@ -896,6 +961,18 @@ export function AdminDashboard({
                 </div>
               </div>
             </div>
+          )}
+
+          {/* DAILY & MONTHLY SALES DETAILS */}
+          {subTab === 'salesReport' && (
+            <AdminSalesReportPanel
+              orders={orders}
+              posBills={posBills}
+              adminCosts={adminCosts}
+              expenses={expenses}
+              settings={settings}
+              onNotify={onNotify}
+            />
           )}
 
           {/* POS BILLING */}
@@ -1205,16 +1282,13 @@ export function AdminDashboard({
             />
           )}
 
-          {/* PROFIT & EXPENSES */}
+          {/* PROFIT DETAILS (MRP vs PRICE) */}
           {subTab === 'finance' && user && (
             <AdminFinancePanel
               products={products}
-              orders={orders}
-              posBills={posBills}
-              adminCosts={adminCosts}
+              settings={settings}
               expenses={expenses}
               adminUid={user.uid}
-              onCostSaved={(rec) => setAdminCosts((prev) => ({ ...prev, [rec.barcode]: rec }))}
               onExpenseAdded={(exp) => setExpenses((prev) => [exp, ...prev])}
               onExpenseDeleted={(id) => setExpenses((prev) => prev.filter((e) => e.id !== id))}
               onNotify={onNotify}
@@ -1361,66 +1435,120 @@ export function AdminDashboard({
           )}
 
           {/* LIVE SUPPORT CHATS */}
-          {subTab === 'chats' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-h-[400px]">
-              <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] divide-y divide-[#F1F5F9] dark:divide-[#1E293B] overflow-y-auto">
-                {threads.length === 0 ? (
-                  <p className="p-6 text-xs text-[#64748B] text-center">No customer chat threads yet.</p>
-                ) : (
-                  threads.map((th) => (
-                    <button
-                      key={th.id}
-                      type="button"
-                      onClick={() => setActiveThreadId(th.id)}
-                      className={`w-full text-left p-4 transition-colors cursor-pointer ${
-                        activeThreadId === th.id ? 'bg-[#F1F5F9] dark:bg-[#1E293B]/40' : 'hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium truncate">{th.userName}</span>
-                        {th.unreadByAdmin && <span className="text-[10px] font-medium text-[#1D4ED8]">New</span>}
-                      </div>
-                      <p className="text-xs text-[#64748B] truncate mt-0.5">{th.lastMessage}</p>
-                    </button>
-                  ))
-                )}
-              </div>
-
-              <div className="md:col-span-2 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex flex-col">
-                <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-80">
-                  {threadMessages.map((m) => (
-                    <div
-                      key={m.id}
-                      className={`max-w-[80%] p-3 rounded-lg text-xs ${
-                        m.senderRole === 'admin'
-                          ? 'ml-auto bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white'
-                          : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1E293B] dark:text-[#F8FAFC]'
-                      }`}
-                    >
-                      <p className="font-medium text-[10px] opacity-75 mb-0.5">{m.senderName}</p>
-                      <p>{m.text}</p>
-                    </div>
-                  ))}
+          {subTab === 'chats' && (() => {
+            const activeThread = threads.find((t) => t.id === activeThreadId) || null;
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-h-[420px]">
+                <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] divide-y divide-[#F1F5F9] dark:divide-[#1E293B] overflow-y-auto max-h-[500px]">
+                  {threads.length === 0 ? (
+                    <p className="p-6 text-xs text-[#64748B] text-center">No customer chat threads yet.</p>
+                  ) : (
+                    threads.map((th) => (
+                      <button
+                        key={th.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveThreadId(th.id);
+                          if (th.unreadByAdmin) void markChatThreadRead(th.id);
+                        }}
+                        className={`w-full text-left p-4 transition-colors cursor-pointer ${
+                          activeThreadId === th.id
+                            ? 'bg-[#EFF6FF] dark:bg-[#1E293B]/70'
+                            : 'hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/40'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-medium truncate text-[#0F172A] dark:text-[#F8FAFC]">
+                            {th.userName}
+                          </span>
+                          {th.unreadByAdmin ? (
+                            <span className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] shrink-0">
+                              New
+                            </span>
+                          ) : th.status === 'resolved' ? (
+                            <span className="text-[11px] text-emerald-700 dark:text-emerald-400 shrink-0">
+                              Resolved
+                            </span>
+                          ) : null}
+                        </div>
+                        {th.userEmail && (
+                          <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">{th.userEmail}</p>
+                        )}
+                        <p className="text-xs text-[#475569] dark:text-[#CBD5E1] truncate mt-1">{th.lastMessage}</p>
+                      </button>
+                    ))
+                  )}
                 </div>
-                <form onSubmit={handleSendReply} className="p-3 border-t border-[#E2E8F0] dark:border-[#1E293B] flex gap-2">
-                  <input
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    placeholder="Type support reply…"
-                    className="flex-1 px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!activeThreadId}
-                    className="px-4 py-2 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    Send
-                  </button>
-                </form>
+
+                <div className="md:col-span-2 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex flex-col overflow-hidden">
+                  {activeThread && (
+                    <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617]/60 flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                          {activeThread.userName}
+                        </p>
+                        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                          {activeThread.userEmail || 'Customer account'} ·{' '}
+                          {activeThread.status === 'resolved' ? 'Resolved' : 'Open'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleThreadStatus(activeThread)}
+                        className="px-3.5 py-1.5 rounded-full border border-[#CBD5E1] dark:border-[#334155] text-xs font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#1D4ED8] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors cursor-pointer"
+                      >
+                        {activeThread.status === 'resolved' ? 'Reopen Chat' : 'Mark Resolved'}
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-80 min-h-[260px]">
+                    {!activeThread ? (
+                      <p className="text-xs text-[#64748B] text-center py-12">
+                        Select a customer conversation from the left to read and reply.
+                      </p>
+                    ) : threadMessages.length === 0 ? (
+                      <p className="text-xs text-[#64748B] text-center py-12">
+                        No messages in this conversation yet.
+                      </p>
+                    ) : (
+                      threadMessages.map((m) => (
+                        <div
+                          key={m.id}
+                          className={`max-w-[80%] p-3 rounded-xl text-xs break-words ${
+                            m.senderRole === 'admin'
+                              ? 'ml-auto bg-[#1D4ED8] dark:bg-[#2563EB] text-white'
+                              : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1E293B] dark:text-[#F8FAFC]'
+                          }`}
+                        >
+                          <p className="font-medium text-[10px] opacity-75 mb-0.5">{m.senderName}</p>
+                          <p>{m.text}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <form onSubmit={handleSendReply} className="p-3 border-t border-[#E2E8F0] dark:border-[#1E293B] flex gap-2">
+                    <input
+                      value={replyText}
+                      onChange={(e) => setReplyText(e.target.value)}
+                      placeholder="Type support reply…"
+                      aria-label="Admin support reply"
+                      className="flex-1 px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!activeThreadId || !replyText.trim()}
+                      className="px-4 py-2 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      Send
+                    </button>
+                  </form>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* ADMIN ACCESS & OWNERSHIP TRANSFER */}
           {subTab === 'access' && user && (
@@ -1606,7 +1734,15 @@ export function AdminDashboard({
               </div>
 
               <AdminColorVariantsEditor
+                category={editingProduct.category}
                 variants={editingProduct.colorVariants || []}
+                productSizes={editingProduct.sizes || []}
+                onProductSizesChange={(nextSizes) =>
+                  setEditingProduct({
+                    ...editingProduct,
+                    sizes: nextSizes.length > 0 ? nextSizes : undefined,
+                  })
+                }
                 onChange={(nextVariants) => {
                   const syncedStock =
                     nextVariants.length > 0

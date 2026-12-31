@@ -1,36 +1,70 @@
-import { useRef, useState } from 'react';
-import { ImagePlus, Loader2, Palette, Plus, Trash2, X } from 'lucide-react';
-import type { ProductColorVariant } from '../types';
+import { useEffect, useRef, useState } from 'react';
+import { ImagePlus, Loader2, Palette, Plus, Ruler, Trash2, X } from 'lucide-react';
+import type { CategoryId, ProductColorVariant } from '../types';
 import {
   getColorVariantStock,
+  getPresetSizesForCategory,
   isColorVariantAvailable,
+  normalizeSizes,
   PRESET_SAREE_COLORS,
+  supportsProductSizes,
 } from '../utils/commerce';
 import { compressImageFileForUpload, formatBytes } from '../utils/imageUpload';
 
 interface AdminColorVariantsEditorProps {
+  category: CategoryId;
   variants: ProductColorVariant[];
+  productSizes?: string[];
   onChange: (next: ProductColorVariant[]) => void;
+  onProductSizesChange?: (nextSizes: string[]) => void;
   onNotify?: (msg: string, tone?: 'info' | 'success' | 'error') => void;
 }
 
+function formatSizeBadgeLabel(sizes?: string[]): string {
+  if (!sizes || sizes.length === 0) return 'Size';
+  if (sizes.length === 1) return sizes[0];
+  if (sizes.length === 2) return `${sizes[0]}, ${sizes[1]}`;
+  return `${sizes[0]}–${sizes[sizes.length - 1]} (${sizes.length})`;
+}
+
 export function AdminColorVariantsEditor({
+  category,
   variants,
+  productSizes = [],
   onChange,
+  onProductSizesChange,
   onNotify,
 }: AdminColorVariantsEditorProps) {
   const [customName, setCustomName] = useState('');
   const [customHex, setCustomHex] = useState('#7F1D1D');
   const [customQty, setCustomQty] = useState<number>(5);
   const [customImageUrl, setCustomImageUrl] = useState<string>('');
+  const [customSizes, setCustomSizes] = useState<string[]>([]);
+  const [openSizeTarget, setOpenSizeTarget] = useState<number | 'custom' | null>(null);
   const [uploadingTarget, setUploadingTarget] = useState<number | 'custom' | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingTargetRef = useRef<number | 'custom' | null>(null);
+  const popoverRootRef = useRef<HTMLDivElement>(null);
+
+  const showSizeOptions = supportsProductSizes(category);
+  const presetSizes = getPresetSizesForCategory(category);
+  const cleanProductSizes = normalizeSizes(productSizes);
 
   const existingNames = new Set(variants.map((v) => v.name.trim().toLowerCase()));
   const availableCount = variants.filter(isColorVariantAvailable).length;
   const totalUnits = variants.reduce((sum, v) => sum + getColorVariantStock(v), 0);
   const uploadedPhotoCount = variants.filter((v) => Boolean(v.imageUrl && v.imageUrl.trim())).length;
+
+  useEffect(() => {
+    if (openSizeTarget === null) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (popoverRootRef.current && !popoverRootRef.current.contains(e.target as Node)) {
+        setOpenSizeTarget(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [openSizeTarget]);
 
   const triggerFilePicker = (target: number | 'custom') => {
     pendingTargetRef.current = target;
@@ -66,7 +100,26 @@ export function AdminColorVariantsEditor({
     }
   };
 
-  const handleAddVariant = (name: string, hex: string, qty: number, imageUrl?: string) => {
+  const toggleSizeInList = (current: string[], size: string): string[] => {
+    const exists = current.some((s) => s.toLowerCase() === size.toLowerCase());
+    const next = exists
+      ? current.filter((s) => s.toLowerCase() !== size.toLowerCase())
+      : [...current, size];
+    return normalizeSizes(next);
+  };
+
+  const handleToggleProductSize = (size: string) => {
+    if (!onProductSizesChange) return;
+    onProductSizesChange(toggleSizeInList(cleanProductSizes, size));
+  };
+
+  const handleAddVariant = (
+    name: string,
+    hex: string,
+    qty: number,
+    imageUrl?: string,
+    sizes?: string[]
+  ) => {
     const cleanName = name.trim().slice(0, 40);
     if (!cleanName) {
       onNotify?.('Please enter a color name.', 'error');
@@ -81,12 +134,16 @@ export function AdminColorVariantsEditor({
       return;
     }
     const safeQty = Math.max(0, Math.min(100000, Math.floor(Number(qty) || 0)));
+    const resolvedSizes = showSizeOptions
+      ? normalizeSizes(sizes && sizes.length > 0 ? sizes : cleanProductSizes)
+      : [];
     const newVariant: ProductColorVariant = {
       name: cleanName,
       hex: /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toUpperCase() : '#1D4ED8',
       stockQty: safeQty,
       available: safeQty > 0,
       ...(imageUrl ? { imageUrl } : {}),
+      ...(resolvedSizes.length > 0 ? { sizes: resolvedSizes } : {}),
     };
     onChange([...variants, newVariant]);
   };
@@ -96,10 +153,18 @@ export function AdminColorVariantsEditor({
       onNotify?.('Enter a color name (e.g. Peacock Green).', 'error');
       return;
     }
-    handleAddVariant(customName, customHex, customQty, customImageUrl || undefined);
+    handleAddVariant(
+      customName,
+      customHex,
+      customQty,
+      customImageUrl || undefined,
+      customSizes
+    );
     setCustomName('');
     setCustomQty(5);
     setCustomImageUrl('');
+    setCustomSizes([]);
+    setOpenSizeTarget(null);
   };
 
   const handleUpdate = (idx: number, patch: Partial<ProductColorVariant>) => {
@@ -122,11 +187,78 @@ export function AdminColorVariantsEditor({
   };
 
   const handleRemove = (idx: number) => {
+    if (openSizeTarget === idx) setOpenSizeTarget(null);
     onChange(variants.filter((_, i) => i !== idx));
   };
 
+  const renderSizePopover = (
+    selectedSizes: string[],
+    onToggle: (size: string) => void,
+    onClear: () => void,
+    title: string
+  ) => (
+    <div
+      role="dialog"
+      aria-label={title}
+      className="absolute left-0 top-full mt-1.5 z-40 w-60 p-3 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] shadow-xl space-y-2"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+          {title}
+        </span>
+        <button
+          type="button"
+          onClick={() => setOpenSizeTarget(null)}
+          aria-label="Close size picker"
+          className="text-[#64748B] hover:text-[#0F172A] dark:hover:text-white cursor-pointer"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {presetSizes.map((sz) => {
+          const active = selectedSizes.some((s) => s.toLowerCase() === sz.toLowerCase());
+          return (
+            <button
+              key={sz}
+              type="button"
+              onClick={() => onToggle(sz)}
+              aria-pressed={active}
+              className={`min-w-[36px] px-2 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                  : 'bg-[#F8FAFC] dark:bg-[#020617] border-[#CBD5E1] dark:border-[#334155] text-[#334155] dark:text-[#CBD5E1] hover:border-[#1D4ED8]'
+              }`}
+            >
+              {sz}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F1F5F9] dark:border-[#1E293B]">
+        <button
+          type="button"
+          onClick={onClear}
+          className="text-[10px] font-medium text-[#64748B] hover:text-rose-600 cursor-pointer"
+        >
+          Clear sizes
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpenSizeTarget(null)}
+          className="px-2.5 py-1 rounded-md bg-[#0F172A] dark:bg-[#2563EB] text-white text-[10px] font-semibold cursor-pointer"
+        >
+          Done
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC]/80 dark:bg-[#020617]/50 space-y-3.5 text-xs">
+    <div
+      ref={popoverRootRef}
+      className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC]/80 dark:bg-[#020617]/50 space-y-3.5 text-xs"
+    >
       <input
         ref={fileInputRef}
         type="file"
@@ -141,7 +273,7 @@ export function AdminColorVariantsEditor({
         <div className="flex items-center gap-1.5">
           <Palette className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
           <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-            Color Options &amp; Per-Color Stock
+            {showSizeOptions ? 'Colors, Sizes & Stock' : 'Color Options & Per-Color Stock'}
           </span>
           <span className="text-[11px] text-[#64748B]">(Optional)</span>
         </div>
@@ -152,10 +284,58 @@ export function AdminColorVariantsEditor({
         )}
       </div>
 
-      {/* Quick Preset Saree Color Chips */}
+      {/* Default Product Sizes Quick-Picker (shown for non-saree categories only) */}
+      {showSizeOptions && onProductSizesChange && (
+        <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+              <Ruler className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+              Available Sizes
+            </span>
+            {cleanProductSizes.length > 0 ? (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-mono-num text-[#1D4ED8] dark:text-[#60A5FA]">
+                  {cleanProductSizes.join(', ')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onProductSizesChange([])}
+                  className="text-[10px] text-[#64748B] hover:text-rose-600 cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            ) : (
+              <span className="text-[11px] text-[#64748B]">Tap sizes to enable on storefront</span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {presetSizes.map((sz) => {
+              const active = cleanProductSizes.some((s) => s.toLowerCase() === sz.toLowerCase());
+              return (
+                <button
+                  key={`prod-sz-${sz}`}
+                  type="button"
+                  onClick={() => handleToggleProductSize(sz)}
+                  aria-pressed={active}
+                  className={`min-w-[38px] px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#0F172A] dark:bg-[#2563EB] border-[#0F172A] dark:border-[#2563EB] text-white'
+                      : 'bg-[#F8FAFC] dark:bg-[#020617] border-[#CBD5E1] dark:border-[#334155] text-[#334155] dark:text-[#CBD5E1] hover:border-[#1D4ED8] hover:text-[#1D4ED8]'
+                  }`}
+                >
+                  {sz}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Quick Preset Color Chips */}
       <div className="space-y-1.5">
         <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-          Quick add saree colors:
+          {showSizeOptions ? 'Quick add colors:' : 'Quick add saree colors:'}
         </p>
         <div className="flex flex-wrap gap-1.5">
           {PRESET_SAREE_COLORS.map((preset) => {
@@ -184,14 +364,14 @@ export function AdminColorVariantsEditor({
         </div>
       </div>
 
-      {/* Custom Color Add Row */}
-      <div className="grid grid-cols-[auto_auto_1fr_72px_auto] gap-2 items-center pt-1">
+      {/* Custom Color Add Row (with Size Picker right beside the image upload icon!) */}
+      <div className="flex flex-wrap sm:flex-nowrap gap-2 items-center pt-1">
         <input
           type="color"
           aria-label="Pick custom color"
           value={customHex}
           onChange={(e) => setCustomHex(e.target.value)}
-          className="w-9 h-9 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white p-0.5 cursor-pointer"
+          className="w-9 h-9 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white p-0.5 cursor-pointer shrink-0"
         />
         {customImageUrl ? (
           <div className="relative w-9 h-9 shrink-0">
@@ -228,6 +408,37 @@ export function AdminColorVariantsEditor({
             )}
           </button>
         )}
+
+        {/* Size picker directly beside the image upload icon (non-saree categories only) */}
+        {showSizeOptions && (
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                setOpenSizeTarget((prev) => (prev === 'custom' ? null : 'custom'))
+              }
+              aria-expanded={openSizeTarget === 'custom'}
+              aria-label="Select sizes for new color"
+              title="Select sizes for this color"
+              className={`h-9 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                customSizes.length > 0
+                  ? 'border-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 text-[#1D4ED8] dark:text-[#93C5FD]'
+                  : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#475569] dark:text-[#CBD5E1] hover:border-[#1D4ED8]'
+              }`}
+            >
+              <Ruler className="w-3.5 h-3.5 shrink-0" />
+              <span>{formatSizeBadgeLabel(customSizes)}</span>
+            </button>
+            {openSizeTarget === 'custom' &&
+              renderSizePopover(
+                customSizes,
+                (sz) => setCustomSizes((prev) => toggleSizeInList(prev, sz)),
+                () => setCustomSizes([]),
+                'Sizes for new color'
+              )}
+          </div>
+        )}
+
         <input
           type="text"
           value={customName}
@@ -238,9 +449,9 @@ export function AdminColorVariantsEditor({
               handleCustomAdd();
             }
           }}
-          placeholder="Custom color name (e.g. Temple Gold)"
+          placeholder="Color name (e.g. Navy Blue)"
           maxLength={40}
-          className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-[#0F172A] border border-[#CBD5E1] dark:border-[#334155]"
+          className="min-w-[120px] flex-1 px-3 py-2 text-xs rounded-lg bg-white dark:bg-[#0F172A] border border-[#CBD5E1] dark:border-[#334155]"
         />
         <input
           type="number"
@@ -250,12 +461,12 @@ export function AdminColorVariantsEditor({
           onChange={(e) => setCustomQty(Math.max(0, Number(e.target.value) || 0))}
           aria-label="Initial stock quantity for color"
           placeholder="Qty"
-          className="w-full px-2 py-2 text-xs font-mono-num text-right rounded-lg bg-white dark:bg-[#0F172A] border border-[#CBD5E1] dark:border-[#334155]"
+          className="w-16 px-2 py-2 text-xs font-mono-num text-right rounded-lg bg-white dark:bg-[#0F172A] border border-[#CBD5E1] dark:border-[#334155] shrink-0"
         />
         <button
           type="button"
           onClick={handleCustomAdd}
-          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#0F172A] dark:bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#0F172A] dark:bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
           Add
@@ -269,6 +480,7 @@ export function AdminColorVariantsEditor({
             const avail = isColorVariantAvailable(variant);
             const hasPhoto = Boolean(variant.imageUrl && variant.imageUrl.trim());
             const isBusy = uploadingTarget === idx;
+            const rowSizes = variant.sizes || [];
             return (
               <div
                 key={`${variant.name}_${idx}`}
@@ -329,13 +541,45 @@ export function AdminColorVariantsEditor({
                   </button>
                 )}
 
+                {/* Per-color Size Picker directly beside the image upload icon */}
+                {showSizeOptions && (
+                  <div className="relative shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setOpenSizeTarget((prev) => (prev === idx ? null : idx))}
+                      aria-expanded={openSizeTarget === idx}
+                      aria-label={`Select sizes for ${variant.name}`}
+                      title={
+                        rowSizes.length > 0
+                          ? `Sizes: ${rowSizes.join(', ')}`
+                          : 'Pick sizes for this color'
+                      }
+                      className={`h-7 px-2 rounded-md border text-[10px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                        rowSizes.length > 0
+                          ? 'border-[#1D4ED8]/60 bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 text-[#1D4ED8] dark:text-[#93C5FD]'
+                          : 'border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#020617] text-[#475569] dark:text-[#CBD5E1] hover:border-[#1D4ED8]'
+                      }`}
+                    >
+                      <Ruler className="w-3 h-3 shrink-0" />
+                      <span>{formatSizeBadgeLabel(rowSizes)}</span>
+                    </button>
+                    {openSizeTarget === idx &&
+                      renderSizePopover(
+                        rowSizes,
+                        (sz) => handleUpdate(idx, { sizes: toggleSizeInList(rowSizes, sz) }),
+                        () => handleUpdate(idx, { sizes: [] }),
+                        `Sizes · ${variant.name}`
+                      )}
+                  </div>
+                )}
+
                 <input
                   type="text"
                   value={variant.name}
                   maxLength={40}
                   onChange={(e) => handleUpdate(idx, { name: e.target.value })}
                   aria-label="Color name"
-                  className="min-w-[100px] flex-1 px-2 py-1 text-xs font-medium rounded-md bg-transparent border border-transparent hover:border-[#CBD5E1] focus:border-[#1D4ED8] focus:bg-white dark:focus:bg-[#020617]"
+                  className="min-w-[88px] flex-1 px-2 py-1 text-xs font-medium rounded-md bg-transparent border border-transparent hover:border-[#CBD5E1] focus:border-[#1D4ED8] focus:bg-white dark:focus:bg-[#020617]"
                 />
                 <div className="flex items-center gap-1 shrink-0">
                   <span className="text-[10px] text-[#64748B]">Qty:</span>
@@ -346,7 +590,7 @@ export function AdminColorVariantsEditor({
                     value={variant.stockQty}
                     aria-label={`Stock quantity for ${variant.name}`}
                     onChange={(e) => handleUpdate(idx, { stockQty: Number(e.target.value) })}
-                    className="w-16 px-2 py-1 text-xs font-mono-num text-right rounded-md bg-[#F8FAFC] dark:bg-[#020617] border border-[#CBD5E1] dark:border-[#334155]"
+                    className="w-14 px-2 py-1 text-xs font-mono-num text-right rounded-md bg-[#F8FAFC] dark:bg-[#020617] border border-[#CBD5E1] dark:border-[#334155]"
                   />
                 </div>
                 <button
@@ -377,12 +621,16 @@ export function AdminColorVariantsEditor({
             );
           })}
           <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-            Tap the small photo icon beside any color to upload its product photo ({uploadedPhotoCount}/{variants.length} photos added). Customers see that photo smoothly animate when they pick the color.
+            {showSizeOptions
+              ? `Tap the photo icon to upload a color image (${uploadedPhotoCount}/${variants.length} added) and the Size button right beside it to choose available sizes for tops, leggings, blouses, or innerwear.`
+              : `Tap the small photo icon beside any color to upload its product photo (${uploadedPhotoCount}/${variants.length} photos added). Customers see that photo smoothly animate when they pick the color.`}
           </p>
         </div>
       ) : (
         <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-          No color options added yet. Tap any preset color above or add a custom color with its saree quantity and optional photo.
+          {showSizeOptions
+            ? 'Select sizes above for the whole product, or add colors with their photo and per-color sizes.'
+            : 'No color options added yet. Tap any preset color above or add a custom color with its saree quantity and optional photo.'}
         </p>
       )}
     </div>

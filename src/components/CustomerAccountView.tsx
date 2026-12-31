@@ -282,6 +282,11 @@ export function CustomerAccountView({
                     {it.selectedColor}
                   </span>
                 )}
+                {it.selectedSize && (
+                  <span className="inline-flex items-center text-[10px] font-mono-num font-semibold text-[#1D4ED8] dark:text-[#93C5FD] bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 px-1.5 py-0.5 rounded-full">
+                    Size: {it.selectedSize}
+                  </span>
+                )}
                 <span className="font-mono-num text-[#94A3B8]">({it.barcode})</span>
               </span>
               <span className="font-mono-num">{formatMoney(it.price * it.qty, currency)}</span>

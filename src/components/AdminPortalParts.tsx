@@ -4,6 +4,7 @@ import {
   Ban,
   CheckCircle2,
   Download,
+  FileDown,
   FileSpreadsheet,
   LifeBuoy,
   MapPin,
@@ -16,6 +17,7 @@ import {
   Search,
   ShieldCheck,
   Trash2,
+  TrendingUp,
   Upload,
   UserX,
   X,
@@ -32,12 +34,11 @@ import {
   createStockLog,
   deleteExpense,
   moderateReviewInFirestore,
-  saveAdminCost,
   saveProductToFirestore,
   saveStoreSettings,
 } from '../lib/storeService';
 import type {
-  AdminCostRecord,
+  CategoryId,
   EnquiryRecord,
   ExpenseRecord,
   OrderRecord,
@@ -54,10 +55,17 @@ import type {
 import { generateCustomersCsv } from '../utils/account';
 import {
   calculateGst,
-  computeProfitSummary,
   formatINR,
+  normalizeShippingRates,
   parseCsvProductImport,
+  SHIPPING_ZONE_META,
 } from '../utils/commerce';
+import {
+  buildProductProfitInvoiceHtml,
+  computeProductProfitDetails,
+  generateProductProfitCsv,
+  PRODUCT_CATEGORY_LABELS,
+} from '../utils/salesReport';
 
 /* ---------------- 1. BARCODE POS BILLING ---------------- */
 export function AdminPosPanel({
@@ -492,58 +500,89 @@ export function AdminCsvImportPanel({
   );
 }
 
-/* ---------------- 3. PROFIT, PURCHASE COSTS & EXPENSES ---------------- */
+/* ---------------- 3. PROFIT DETAILS (MRP vs PRICE) ---------------- */
+type ProfitSortMode = 'total_profit_desc' | 'unit_profit_desc' | 'margin_desc' | 'name_asc' | 'barcode_asc';
+
 export function AdminFinancePanel({
   products,
-  orders,
-  posBills,
-  adminCosts,
+  settings,
   expenses,
   adminUid,
-  onCostSaved,
   onExpenseAdded,
   onExpenseDeleted,
   onNotify,
 }: {
   products: Product[];
-  orders: OrderRecord[];
-  posBills: PosBillRecord[];
-  adminCosts: Record<string, AdminCostRecord>;
+  settings: StoreSettings;
   expenses: ExpenseRecord[];
   adminUid: string;
-  onCostSaved: (rec: AdminCostRecord) => void;
   onExpenseAdded: (exp: ExpenseRecord) => void;
   onExpenseDeleted: (id: string) => void;
   onNotify: (msg: string, tone?: 'info' | 'success' | 'error') => void;
 }) {
-  const [costBarcode, setCostBarcode] = useState('');
-  const [costPrice, setCostPrice] = useState('');
-  const [supplier, setSupplier] = useState('');
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | CategoryId>('all');
+  const [sortBy, setSortBy] = useState<ProfitSortMode>('total_profit_desc');
 
   const [expTitle, setExpTitle] = useState('');
   const [expCat, setExpCat] = useState('Packaging');
   const [expAmt, setExpAmt] = useState('');
 
-  const summary = useMemo(
-    () => computeProfitSummary(orders, posBills, adminCosts, expenses),
-    [orders, posBills, adminCosts, expenses]
+  const fullSummary = useMemo(() => computeProductProfitDetails(products), [products]);
+
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
+      if (!q) return true;
+      return (
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.barcode || '').toLowerCase().includes(q)
+      );
+    });
+  }, [products, search, categoryFilter]);
+
+  const filteredSummary = useMemo(() => {
+    const base = computeProductProfitDetails(filteredProducts);
+    const sortedRows = [...base.rows].sort((a, b) => {
+      if (sortBy === 'unit_profit_desc') return b.profitPerUnit - a.profitPerUnit;
+      if (sortBy === 'margin_desc') return b.marginPct - a.marginPct;
+      if (sortBy === 'name_asc') return a.name.localeCompare(b.name);
+      if (sortBy === 'barcode_asc') return a.barcode.localeCompare(b.barcode);
+      return b.totalProfitValue - a.totalProfitValue;
+    });
+    return { ...base, rows: sortedRows };
+  }, [filteredProducts, sortBy]);
+
+  const totalExpenses = useMemo(
+    () => expenses.reduce((sum, ex) => sum + (Number(ex.amount) || 0), 0),
+    [expenses]
   );
 
-  const handleSaveCost = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const bc = costBarcode.trim();
-    const val = Number(costPrice);
-    if (!bc || !Number.isFinite(val) || val < 0) return;
-    try {
-      await saveAdminCost({ barcode: bc, purchasePrice: val, supplierName: supplier.trim() });
-      onCostSaved({ barcode: bc, purchasePrice: val, supplierName: supplier.trim() });
-      setCostBarcode('');
-      setCostPrice('');
-      setSupplier('');
-      onNotify(`Saved admin-only purchase cost for barcode ${bc}.`, 'success');
-    } catch {
-      onNotify('Could not save purchase cost.', 'error');
-    }
+  const handleDownloadInvoice = () => {
+    const html = buildProductProfitInvoiceHtml(filteredSummary, settings);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const todaySlug = new Date().toISOString().slice(0, 10);
+    a.download = `devitex-profit-details-invoice-${todaySlug}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify('Profit Details invoice downloaded. Open it to print or save as PDF.', 'success');
+  };
+
+  const handleDownloadCsv = () => {
+    const csv = generateProductProfitCsv(filteredSummary);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const todaySlug = new Date().toISOString().slice(0, 10);
+    a.download = `devitex-profit-details-${todaySlug}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify('Profit Details CSV downloaded (Excel-ready).', 'success');
   };
 
   const handleAddExpense = async (e: React.FormEvent) => {
@@ -575,164 +614,291 @@ export function AdminFinancePanel({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-          <p className="text-xs text-[#64748B]">Total Revenue (Online + POS)</p>
-          <p className="font-mono-num text-2xl font-semibold mt-1">{formatINR(summary.totalRevenue)}</p>
-          <p className="text-[11px] text-[#64748B] mt-1">
-            Online {formatINR(summary.onlineRevenue)} · POS {formatINR(summary.posRevenue)}
+      {/* Header & Actions */}
+      <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-emerald-700 dark:text-emerald-400">
+            <TrendingUp className="w-4 h-4" />
+            Profit Details
+          </div>
+          <h2 className="font-display text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC] mt-1">
+            All Products Profit (MRP − Price)
+          </h2>
+          <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5 tabular-nums">
+            Showing {filteredSummary.productCount} of {fullSummary.productCount} products · {filteredSummary.totalStockQty} total stock units · Profit calculated directly from MRP minus Sale Price
           </p>
         </div>
-        <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-          <p className="text-xs text-[#64748B]">Purchase Cost (COGS)</p>
-          <p className="font-mono-num text-2xl font-semibold mt-1">{formatINR(summary.estimatedCogs)}</p>
-          <p className="text-[11px] text-[#64748B] mt-1">Admin-only confidential field</p>
-        </div>
-        <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-          <p className="text-xs text-[#64748B]">Operating Expenses</p>
-          <p className="font-mono-num text-2xl font-semibold mt-1">{formatINR(summary.totalExpenses)}</p>
-          <p className="text-[11px] text-[#64748B] mt-1">GST Collected: {formatINR(summary.gstCollected)}</p>
-        </div>
-        <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-          <p className="text-xs text-[#64748B]">Estimated Net Profit</p>
-          <p className={`font-mono-num text-2xl font-semibold mt-1 ${summary.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-            {formatINR(summary.netProfit)}
-          </p>
-          {summary.missingCostSkus > 0 && (
-            <p className="text-[11px] text-amber-600 mt-1">{summary.missingCostSkus} sold SKU(s) missing cost</p>
-          )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDownloadCsv}
+            disabled={filteredSummary.productCount === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] disabled:opacity-40 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Download CSV
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadInvoice}
+            disabled={filteredSummary.productCount === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            Download Invoice
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Admin-Only Purchase Prices */}
-        <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4">
-          <h3 className="text-sm font-semibold">Purchase Cost (Admin-Only — Hidden from Storefront)</h3>
-          <form onSubmit={handleSaveCost} className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-            <input
-              required
-              list="admin-barcodes"
-              value={costBarcode}
-              onChange={(e) => setCostBarcode(e.target.value)}
-              placeholder="Barcode (e.g. 5236)"
-              className="px-3 py-2 font-mono-num rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
-            />
-            <datalist id="admin-barcodes">
-              {products.slice(0, 120).map((p) => (
-                <option key={p.barcode} value={p.barcode}>{p.name}</option>
-              ))}
-            </datalist>
-            <input
-              required
-              type="number"
-              min={0}
-              value={costPrice}
-              onChange={(e) => setCostPrice(e.target.value)}
-              placeholder="Purchase ₹"
-              className="px-3 py-2 font-mono-num rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
-            />
-            <input
-              value={supplier}
-              onChange={(e) => setSupplier(e.target.value)}
-              placeholder="Supplier (optional)"
-              className="px-3 py-2 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
-            />
-            <button
-              type="submit"
-              className="sm:col-span-3 py-2 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white font-medium hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] cursor-pointer"
-            >
-              Save Purchase Price
-            </button>
-          </form>
-
-          <div className="max-h-56 overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B] text-xs">
-            {Object.values(adminCosts).length === 0 ? (
-              <p className="text-[#64748B] py-4 text-center">No purchase costs saved yet.</p>
-            ) : (
-              Object.values(adminCosts).map((c) => (
-                <div key={c.barcode} className="py-2 flex justify-between gap-2">
-                  <span>
-                    <span className="font-mono-num font-semibold">{c.barcode}</span>
-                    {c.supplierName ? ` · ${c.supplierName}` : ''}
-                  </span>
-                  <span className="font-mono-num">{formatINR(c.purchasePrice)}</span>
-                </div>
-              ))
-            )}
-          </div>
+      {/* 4 Clean Profit KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+          <p className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">Total Products</p>
+          <p className="font-mono-num text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC] mt-1.5">
+            {filteredSummary.productCount}
+          </p>
+          <p className="text-[11px] text-[#64748B] mt-1 tabular-nums">
+            {filteredSummary.totalStockQty.toLocaleString('en-IN')} total stock qty
+          </p>
         </div>
 
-        {/* Operating Expenses */}
-        <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4">
-          <h3 className="text-sm font-semibold">Operating Expenses</h3>
-          <form onSubmit={handleAddExpense} className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+        <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+          <p className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">Total MRP Value</p>
+          <p className="font-mono-num text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC] mt-1.5">
+            {formatINR(filteredSummary.totalMrpValue)}
+          </p>
+          <p className="text-[11px] text-[#64748B] mt-1">MRP × stock qty</p>
+        </div>
+
+        <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+          <p className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">Total Sale Value</p>
+          <p className="font-mono-num text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC] mt-1.5">
+            {formatINR(filteredSummary.totalSaleValue)}
+          </p>
+          <p className="text-[11px] text-[#64748B] mt-1">Sale price × stock qty</p>
+        </div>
+
+        <div className="p-5 rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/25">
+          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            Total Profit (MRP − Price)
+          </p>
+          <p className="font-mono-num text-2xl font-semibold text-emerald-700 dark:text-emerald-400 mt-1.5">
+            {formatINR(filteredSummary.totalProfitValue)}
+          </p>
+          <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 mt-1 tabular-nums">
+            Avg margin {filteredSummary.avgMarginPct.toFixed(1)}%
+          </p>
+        </div>
+      </div>
+
+      {/* Filters & Full Product Profit Table */}
+      <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] overflow-hidden">
+        <div className="p-4 border-b border-[#E2E8F0] dark:border-[#1E293B] flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
-              required
-              value={expTitle}
-              onChange={(e) => setExpTitle(e.target.value)}
-              placeholder="Expense Title"
-              className="px-3 py-2 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search product name or barcode..."
+              className="w-full pl-8 pr-3 py-2 text-xs rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#CBD5E1] dark:border-[#334155]"
             />
+          </div>
+          <div className="w-48">
             <PremiumSelect
-              value={expCat}
-              onChange={(val) => setExpCat(val)}
-              ariaLabel="Expense category"
+              value={categoryFilter}
+              onChange={(val) => setCategoryFilter(val as 'all' | CategoryId)}
+              ariaLabel="Filter by category"
               fullWidth
               options={[
-                { value: 'Packaging', label: 'Packaging' },
-                { value: 'Courier', label: 'Courier' },
-                { value: 'Rent & Power', label: 'Rent & Power' },
-                { value: 'Staff', label: 'Staff' },
-                { value: 'Marketing', label: 'Marketing' },
+                { value: 'all', label: 'All Categories' },
+                ...(Object.entries(PRODUCT_CATEGORY_LABELS) as [CategoryId, string][]).map(
+                  ([value, label]) => ({ value, label })
+                ),
               ]}
             />
-            <input
-              required
-              type="number"
-              min={1}
-              value={expAmt}
-              onChange={(e) => setExpAmt(e.target.value)}
-              placeholder="Amount ₹"
-              className="px-3 py-2 font-mono-num rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+          </div>
+          <div className="w-48">
+            <PremiumSelect
+              value={sortBy}
+              onChange={(val) => setSortBy(val as ProfitSortMode)}
+              ariaLabel="Sort products"
+              fullWidth
+              options={[
+                { value: 'total_profit_desc', label: 'Highest Total Profit' },
+                { value: 'unit_profit_desc', label: 'Highest Profit / Pc' },
+                { value: 'margin_desc', label: 'Highest Margin %' },
+                { value: 'name_asc', label: 'Product Name (A–Z)' },
+                { value: 'barcode_asc', label: 'Barcode' },
+              ]}
             />
-            <button
-              type="submit"
-              className="sm:col-span-3 inline-flex items-center justify-center gap-1 py-2 rounded-full bg-[#0F172A] dark:bg-[#2563EB] text-white font-medium cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add Expense
-            </button>
-          </form>
-
-          <div className="max-h-56 overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B] text-xs">
-            {expenses.length === 0 ? (
-              <p className="text-[#64748B] py-4 text-center">No expenses logged yet.</p>
-            ) : (
-              expenses.map((ex) => (
-                <div key={ex.id} className="py-2 flex items-center justify-between gap-2">
-                  <div>
-                    <p className="font-medium">{ex.title}</p>
-                    <p className="text-[#64748B]">{ex.category}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono-num font-medium">{formatINR(ex.amount)}</span>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await deleteExpense(ex.id);
-                        onExpenseDeleted(ex.id);
-                      }}
-                      className="text-[#94A3B8] hover:text-rose-600 cursor-pointer"
-                      aria-label={`Delete ${ex.title}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
           </div>
         </div>
+
+        <div className="overflow-x-auto max-h-[540px] overflow-y-auto">
+          <table className="w-full text-xs">
+            <thead className="sticky top-0 bg-[#F8FAFC] dark:bg-[#020617] text-[#64748B] dark:text-[#94A3B8] text-left border-b border-[#E2E8F0] dark:border-[#1E293B]">
+              <tr>
+                <th className="py-2.5 px-4 font-semibold">Barcode</th>
+                <th className="py-2.5 px-3 font-semibold">Product</th>
+                <th className="py-2.5 px-3 font-semibold">Category</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Stock</th>
+                <th className="py-2.5 px-3 font-semibold text-right">MRP</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Sale Price</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Profit / Pc</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Margin %</th>
+                <th className="py-2.5 px-4 font-semibold text-right">Total Profit</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+              {filteredSummary.rows.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-10 text-center text-[#64748B]">
+                    No products match your filter.
+                  </td>
+                </tr>
+              ) : (
+                filteredSummary.rows.map((r) => (
+                  <tr key={r.id} className="hover:bg-[#F8FAFC]/80 dark:hover:bg-[#1E293B]/40">
+                    <td className="py-2.5 px-4 font-mono-num whitespace-nowrap text-[#475569] dark:text-[#94A3B8]">
+                      {r.barcode || '—'}
+                    </td>
+                    <td className="py-2.5 px-3 font-medium text-[#0F172A] dark:text-[#F8FAFC] min-w-[180px]">
+                      {r.name}
+                    </td>
+                    <td className="py-2.5 px-3 text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
+                      {r.categoryLabel}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono-num text-right">{r.stockQty}</td>
+                    <td className="py-2.5 px-3 font-mono-num text-right text-[#64748B]">
+                      {formatINR(r.mrp)}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono-num text-right font-medium">
+                      {formatINR(r.price)}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono-num text-right font-semibold text-emerald-700 dark:text-emerald-400">
+                      {formatINR(r.profitPerUnit)}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono-num text-right text-[#475569] dark:text-[#94A3B8]">
+                      {r.marginPct.toFixed(1)}%
+                    </td>
+                    <td className="py-2.5 px-4 font-mono-num text-right font-semibold text-emerald-700 dark:text-emerald-400">
+                      {formatINR(r.totalProfitValue)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+            {filteredSummary.rows.length > 0 && (
+              <tfoot className="sticky bottom-0 bg-emerald-50 dark:bg-emerald-950/60 border-t-2 border-emerald-200 dark:border-emerald-900 font-semibold text-xs">
+                <tr>
+                  <td colSpan={3} className="py-2.5 px-4 text-emerald-900 dark:text-emerald-200">
+                    TOTAL ({filteredSummary.productCount} products)
+                  </td>
+                  <td className="py-2.5 px-3 font-mono-num text-right text-emerald-900 dark:text-emerald-200">
+                    {filteredSummary.totalStockQty}
+                  </td>
+                  <td className="py-2.5 px-3 font-mono-num text-right text-emerald-900 dark:text-emerald-200">
+                    {formatINR(filteredSummary.totalMrpValue)}
+                  </td>
+                  <td className="py-2.5 px-3 font-mono-num text-right text-emerald-900 dark:text-emerald-200">
+                    {formatINR(filteredSummary.totalSaleValue)}
+                  </td>
+                  <td className="py-2.5 px-3 font-mono-num text-right text-emerald-700 dark:text-emerald-400">
+                    {formatINR(filteredSummary.totalUnitProfitSum)}
+                  </td>
+                  <td className="py-2.5 px-3 font-mono-num text-right text-emerald-900 dark:text-emerald-200">
+                    {filteredSummary.avgMarginPct.toFixed(1)}%
+                  </td>
+                  <td className="py-2.5 px-4 font-mono-num text-right text-emerald-700 dark:text-emerald-400">
+                    {formatINR(filteredSummary.totalProfitValue)}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </div>
+
+      {/* Operating Expenses (Optional Log) */}
+      <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold">Operating Expenses</h3>
+            <p className="text-[11px] text-[#64748B]">
+              Optional log for shop expenses (Packaging, Courier, Rent, Staff, Marketing)
+            </p>
+          </div>
+          <span className="font-mono-num text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+            Total: {formatINR(totalExpenses)}
+          </span>
+        </div>
+        <form onSubmit={handleAddExpense} className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+          <input
+            required
+            value={expTitle}
+            onChange={(e) => setExpTitle(e.target.value)}
+            placeholder="Expense Title"
+            className="px-3 py-2 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+          />
+          <PremiumSelect
+            value={expCat}
+            onChange={(val) => setExpCat(val)}
+            ariaLabel="Expense category"
+            fullWidth
+            options={[
+              { value: 'Packaging', label: 'Packaging' },
+              { value: 'Courier', label: 'Courier' },
+              { value: 'Rent & Power', label: 'Rent & Power' },
+              { value: 'Staff', label: 'Staff' },
+              { value: 'Marketing', label: 'Marketing' },
+            ]}
+          />
+          <input
+            required
+            type="number"
+            min={1}
+            value={expAmt}
+            onChange={(e) => setExpAmt(e.target.value)}
+            placeholder="Amount ₹"
+            className="px-3 py-2 font-mono-num rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center gap-1 py-2 rounded-full bg-[#0F172A] dark:bg-[#2563EB] text-white font-medium cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Expense
+          </button>
+        </form>
+
+        {expenses.length > 0 && (
+          <div className="max-h-48 overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B] text-xs">
+            {expenses.map((ex) => (
+              <div key={ex.id} className="py-2 flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-medium">{ex.title}</p>
+                  <p className="text-[#64748B]">{ex.category}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono-num font-medium">{formatINR(ex.amount)}</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await deleteExpense(ex.id);
+                      onExpenseDeleted(ex.id);
+                    }}
+                    className="text-[#94A3B8] hover:text-rose-600 cursor-pointer"
+                    aria-label={`Delete ${ex.title}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1789,6 +1955,45 @@ export function AdminSettingsPanel({
             className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
           />
         </label>
+      </div>
+      <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] space-y-3">
+        <div>
+          <h3 className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+            Location-Wise Shipping Charges (Tamil Nadu)
+          </h3>
+          <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-0.5">
+            Automatically applied in checkout based on the customer&apos;s pincode / district (free above threshold).
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {SHIPPING_ZONE_META.map((zone) => {
+            const currentRates = normalizeShippingRates(draft.shippingRates);
+            return (
+              <label key={zone.id} className="space-y-1 text-xs">
+                <span className="font-medium text-[#334155] dark:text-[#CBD5E1] block">
+                  {zone.label} (₹)
+                </span>
+                <span className="block text-[10px] text-[#64748B]">{zone.districtsHint}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={2000}
+                  value={currentRates[zone.id]}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      shippingRates: {
+                        ...currentRates,
+                        [zone.id]: Math.max(0, Math.min(2000, Number(e.target.value) || 0)),
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-1.5 font-mono-num text-sm rounded-lg bg-white dark:bg-[#0F172A] border border-[#CBD5E1] dark:border-[#334155]"
+                />
+              </label>
+            );
+          })}
+        </div>
       </div>
       <label className="space-y-1 text-xs block">
         <span className="font-medium text-[#475569] dark:text-[#94A3B8]">Showroom Address / Shop Location</span>

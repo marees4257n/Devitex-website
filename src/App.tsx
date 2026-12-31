@@ -63,6 +63,7 @@ import {
   DEFAULT_STORE_SETTINGS,
   formatINR,
   getCartItemKey,
+  getSelectableSizesForSelection,
   syncCartWithCatalog,
   getColorVariantStock,
   isColorVariantAvailable,
@@ -93,7 +94,7 @@ interface StoreProductCardProps {
   addToCartLabel: string;
   outOfStockLabel: string;
   onOpen: (p: Product) => void;
-  onAddToCart: (p: Product, selectedVariant?: ProductColorVariant) => void;
+  onAddToCart: (p: Product, selectedVariant?: ProductColorVariant, selectedSize?: string) => void;
   onToggleWishlist: (p: Product) => void;
 }
 
@@ -131,6 +132,20 @@ const StoreProductCard = memo(function StoreProductCard({
   const selectedVariant = hasColors
     ? colorVariants.find((v) => v.name === selectedColorName) || colorVariants[0]
     : undefined;
+  const selectableSizes = getSelectableSizesForSelection(product, selectedVariant);
+  const [selectedSize, setSelectedSize] = useState<string>(() => selectableSizes[0] || '');
+
+  useEffect(() => {
+    if (selectableSizes.length === 0) {
+      if (selectedSize) setSelectedSize('');
+      return;
+    }
+    if (!selectableSizes.includes(selectedSize)) {
+      setSelectedSize(selectableSizes[0]);
+    }
+  }, [selectableSizes, selectedSize]);
+
+  const activeSize = selectableSizes.length > 0 ? selectedSize || selectableSizes[0] : undefined;
   const cardStock = selectedVariant ? getColorVariantStock(selectedVariant) : product.stockQty;
   const inStock = selectedVariant ? isColorVariantAvailable(selectedVariant) : product.stockQty > 0;
   const activeColorPhoto = selectedVariant?.imageUrl?.trim() || undefined;
@@ -225,13 +240,47 @@ const StoreProductCard = memo(function StoreProductCard({
               </span>
             </div>
           )}
+          {selectableSizes.length > 0 && (
+            <div className="flex items-center gap-1 pt-1 flex-wrap">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#94A3B8] mr-0.5">
+                Size
+              </span>
+              {selectableSizes.slice(0, 6).map((sz) => {
+                const isSzSelected = activeSize === sz;
+                return (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedSize(sz);
+                    }}
+                    aria-label={`Select size ${sz}`}
+                    aria-pressed={isSzSelected}
+                    className={`min-w-[26px] h-6 px-1.5 rounded-md border text-[10px] font-mono-num font-semibold transition-all cursor-pointer ${
+                      isSzSelected
+                        ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-[#3B82F6] dark:bg-[#2563EB]'
+                        : 'border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#020617] text-[#334155] dark:text-[#CBD5E1] hover:border-[#1D4ED8]'
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                );
+              })}
+              {selectableSizes.length > 6 && (
+                <span className="text-[10px] font-mono-num text-[#64748B]">
+                  +{selectableSizes.length - 6}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 pt-3 border-t border-[#F1F5F9] dark:border-[#1E293B]">
           <button
             type="button"
             disabled={!inStock}
-            onClick={() => onAddToCart(product, selectedVariant)}
+            onClick={() => onAddToCart(product, selectedVariant, activeSize)}
             className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-[#0F172A] dark:bg-[#2563EB] hover:bg-[#1D4ED8] dark:hover:bg-[#3B82F6] disabled:bg-[#F1F5F9] dark:disabled:bg-[#1E293B] disabled:text-[#94A3B8] text-white dark:text-white text-[11px] uppercase tracking-[0.09em] font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.28)] active:scale-[0.97] cursor-pointer whitespace-nowrap"
           >
             <ShoppingBag className="w-3.5 h-3.5" />
@@ -263,6 +312,8 @@ export default function App() {
   const [accountSection, setAccountSection] = useState<AccountSection>('overview');
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('login');
+  const [openChatAfterAuth, setOpenChatAfterAuth] = useState(false);
+  const [chatOpenRequest, setChatOpenRequest] = useState(0);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -657,7 +708,10 @@ export default function App() {
     for (const item of order.items) {
       const match = products.find((p) => p.id === item.productId || p.barcode === item.barcode);
       if (match && match.stockQty > 0) {
-        handleAddToCart(match, Math.min(match.stockQty, item.qty), false);
+        const matchedVariant = item.selectedColor
+          ? match.colorVariants?.find((cv) => cv.name === item.selectedColor)
+          : undefined;
+        handleAddToCart(match, Math.min(match.stockQty, item.qty), false, matchedVariant, item.selectedSize);
         added += 1;
       }
     }
@@ -674,7 +728,8 @@ export default function App() {
     product: Product,
     qty = 1,
     openCheckout = false,
-    selectedVariant?: ProductColorVariant
+    selectedVariant?: ProductColorVariant,
+    selectedSize?: string
   ) => {
     const resolvedVariant =
       selectedVariant ||
@@ -697,9 +752,16 @@ export default function App() {
       return;
     }
 
+    const availableSizes = getSelectableSizesForSelection(product, resolvedVariant);
+    const resolvedSize =
+      selectedSize && availableSizes.includes(selectedSize)
+        ? selectedSize
+        : availableSizes[0] || undefined;
+
     const targetKey = getCartItemKey({
       productId: product.id,
       selectedColor: resolvedVariant?.name,
+      selectedSize: resolvedSize,
     });
 
     const resolvedImageUrl = resolvedVariant?.imageUrl?.trim() || product.imageUrl;
@@ -718,6 +780,7 @@ export default function App() {
                 name: product.name,
                 barcode: product.barcode,
                 imageUrl: resolvedImageUrl,
+                ...(resolvedSize ? { selectedSize: resolvedSize } : {}),
               }
             : it
         );
@@ -735,6 +798,7 @@ export default function App() {
           maxStock: maxAvail,
           selectedColor: resolvedVariant?.name,
           selectedColorHex: resolvedVariant?.hex,
+          ...(resolvedSize ? { selectedSize: resolvedSize } : {}),
         },
       ];
     });
@@ -750,9 +814,12 @@ export default function App() {
       setCartInitialStep('checkout');
       setCartOpen(true);
     } else {
+      const variantDetails = [resolvedVariant?.name, resolvedSize ? `Size ${resolvedSize}` : '']
+        .filter(Boolean)
+        .join(', ');
       showNotify(
-        resolvedVariant
-          ? `Added ${product.name} (${resolvedVariant.name}) to bag.`
+        variantDetails
+          ? `Added ${product.name} (${variantDetails}) to bag.`
           : `Added ${product.name} to bag.`,
         'success'
       );
@@ -791,8 +858,8 @@ export default function App() {
   openProductRef.current = handleOpenProduct;
 
   const stableAddToCart = useCallback(
-    (p: Product, selectedVariant?: ProductColorVariant) =>
-      addToCartRef.current(p, 1, false, selectedVariant),
+    (p: Product, selectedVariant?: ProductColorVariant, selectedSize?: string) =>
+      addToCartRef.current(p, 1, false, selectedVariant, selectedSize),
     []
   );
   const stableToggleWishlist = useCallback((p: Product) => {
@@ -1439,8 +1506,8 @@ export default function App() {
         settings={settings}
         onClose={() => setSelectedProduct(null)}
         onSelectProduct={handleOpenProduct}
-        onAddToCart={(p, q, variant) => handleAddToCart(p, q, false, variant)}
-        onBuyNow={(p, q, variant) => handleAddToCart(p, q, true, variant)}
+        onAddToCart={(p, q, variant, size) => handleAddToCart(p, q, false, variant, size)}
+        onBuyNow={(p, q, variant, size) => handleAddToCart(p, q, true, variant, size)}
         wishlisted={selectedProduct ? wishlistIds.includes(selectedProduct.id) : false}
         onToggleWishlist={handleToggleWishlist}
         user={user}
@@ -1524,11 +1591,18 @@ export default function App() {
       <AuthModal
         open={authOpen}
         initialMode={authMode}
-        onClose={() => setAuthOpen(false)}
+        onClose={() => {
+          setAuthOpen(false);
+          setOpenChatAfterAuth(false);
+        }}
         onSuccess={(msg) => {
           showNotify(msg, 'success');
           if (auth.currentUser) {
             fetchUserProfile(auth.currentUser.uid).then(setProfile);
+          }
+          if (openChatAfterAuth) {
+            setOpenChatAfterAuth(false);
+            setChatOpenRequest((prev) => prev + 1);
           }
         }}
         onOpenInfoPage={setInfoPage}
@@ -1536,7 +1610,9 @@ export default function App() {
 
       <LiveChatWidget
         user={user}
+        openRequestKey={chatOpenRequest}
         onSignIn={() => {
+          setOpenChatAfterAuth(true);
           showNotify('Please login to use Support Chat.', 'info');
           handleOpenAuth('login');
         }}
