@@ -453,6 +453,15 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidOrderCounter(data) {
+      return data.keys().hasAll(['nextNumber', 'updatedAt'])
+        && data.keys().hasOnly(['nextNumber', 'updatedAt'])
+        && data.nextNumber is int
+        && data.nextNumber >= 202701
+        && data.nextNumber <= 999999999
+        && data.updatedAt is timestamp;
+    }
+
     function isValidOrder(data) {
       return data.keys().hasAll([
           'orderNumber', 'userId', 'customerName', 'customerPhone', 'shippingAddress',
@@ -852,6 +861,34 @@ service cloud.firestore {
           );
         allow delete: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
       }
+    }
+
+    // ---- Sequential Order Number Counter (starts at 202701) ----
+    match /orderCounters/{counterId} {
+      allow get: if isValidId(counterId) && counterId == 'orders' && isSignedIn();
+      allow list, delete: if false;
+      allow create: if isValidId(counterId) && counterId == 'orders'
+        && isValidOrderCounter(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          (isVerifiedUser() && isNotBannedUser() && incoming().nextNumber == 202702) ||
+          isAdmin()
+        );
+      allow update: if isValidId(counterId) && counterId == 'orders'
+        && isValidOrderCounter(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isVerifiedUser()
+            && isNotBannedUser()
+            && (
+              incoming().nextNumber == existing().nextNumber + 1 ||
+              (existing().nextNumber < 202701 && incoming().nextNumber == 202702)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly(['nextNumber', 'updatedAt'])
+          ) ||
+          isAdmin()
+        );
     }
 
     // ---- Orders (Cancel before dispatch + Return/Exchange request on delivered!) ----

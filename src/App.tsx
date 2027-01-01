@@ -1521,6 +1521,7 @@ export default function App() {
         initialStep={cartInitialStep}
         onClose={() => setCartOpen(false)}
         items={liveCart}
+        products={products}
         onUpdateQty={(itemKey, qty) => {
           if (qty <= 0) setCart((prev) => prev.filter((i) => getCartItemKey(i) !== itemKey));
           else setCart((prev) => prev.map((i) => (getCartItemKey(i) === itemKey ? { ...i, qty } : i)));

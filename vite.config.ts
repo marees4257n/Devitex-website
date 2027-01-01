@@ -27,6 +27,37 @@ export default defineConfig(() => {
           }
         },
       },
+      {
+        name: 'docx-download-headers',
+        apply: 'serve',
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const urlPath = (req.url || '').split('?')[0];
+            if (urlPath.endsWith('.docx')) {
+              const fileName = path.basename(urlPath);
+              if (/^[\w.-]+\.docx$/i.test(fileName)) {
+                const fullPath = path.resolve(__dirname, 'public', fileName);
+                if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+                  const stat = fs.statSync(fullPath);
+                  res.statusCode = 200;
+                  res.setHeader(
+                    'Content-Type',
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                  );
+                  res.setHeader(
+                    'Content-Disposition',
+                    `attachment; filename="${fileName}"`
+                  );
+                  res.setHeader('Content-Length', String(stat.size));
+                  fs.createReadStream(fullPath).pipe(res);
+                  return;
+                }
+              }
+            }
+            next();
+          });
+        },
+      },
     ],
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.

@@ -18,6 +18,19 @@ import { isValidAdminImageUrl } from './imageUpload';
 
 export const FREE_DELIVERY_THRESHOLD = 999;
 
+export const ORDER_NUMBER_START = 202701;
+
+/**
+ * Formats a sequential order number starting from 202701 (e.g. 202701, 202702, 202703...).
+ */
+export function formatOrderNumber(sequence: number): string {
+  const safe =
+    Number.isFinite(sequence) && sequence >= ORDER_NUMBER_START
+      ? Math.floor(sequence)
+      : ORDER_NUMBER_START;
+  return String(safe);
+}
+
 export const SUPPORT_PHONE_RAW = '6382655865';
 export const SUPPORT_PHONE_DISPLAY = '+91 6382655865';
 export const SUPPORT_WHATSAPP_NUMBER = '916382655865';

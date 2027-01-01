@@ -9,6 +9,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -38,11 +39,13 @@ import type {
 } from '../types';
 import {
   DEFAULT_STORE_SETTINGS,
+  formatOrderNumber,
   getEffectiveProductStock,
   normalizeColorVariants,
   normalizeShippingRates,
   normalizeSizes,
   normalizeUpiId,
+  ORDER_NUMBER_START,
   supportsProductSizes,
 } from '../utils/commerce';
 import {
@@ -357,60 +360,116 @@ export async function toggleWishlistInFirestore(
   }
 }
 
+export async function peekNextOrderNumber(): Promise<string> {
+  try {
+    const snap = await getDoc(doc(db, 'orderCounters', 'orders'));
+    if (!snap.exists()) return formatOrderNumber(ORDER_NUMBER_START);
+    const raw = Number(snap.data()?.nextNumber);
+    return formatOrderNumber(Number.isFinite(raw) && raw >= ORDER_NUMBER_START ? raw : ORDER_NUMBER_START);
+  } catch {
+    return formatOrderNumber(ORDER_NUMBER_START);
+  }
+}
+
 export async function createOrderInFirestore(
   order: Omit<OrderRecord, 'id' | 'createdAt' | 'updatedAt'>
-): Promise<string> {
+): Promise<{ id: string; orderNumber: string }> {
   const path = 'orders';
   try {
-    const payload = {
-      orderNumber: order.orderNumber.slice(0, 40),
-      userId: order.userId,
-      customerName: order.customerName.trim().slice(0, 120),
-      customerEmail: (order.customerEmail || '').slice(0, 180),
-      customerPhone: order.customerPhone.trim().slice(0, 24),
-      shippingAddress: order.shippingAddress.trim().slice(0, 320),
-      billingAddress: (order.billingAddress || order.shippingAddress).trim().slice(0, 320),
-      district: (order.district || order.city).trim().slice(0, 80),
-      city: order.city.trim().slice(0, 80),
-      state: order.state.trim().slice(0, 80),
-      pincode: order.pincode.trim().slice(0, 12),
-      deliveryMethod: order.deliveryMethod,
-      deliveryFee: order.deliveryFee,
-      paymentMethod: order.paymentMethod,
-      paymentStatus: order.paymentStatus,
-      paymentRef: (order.paymentRef || '').slice(0, 120),
-      couponCode: (order.couponCode || '').slice(0, 32),
-      discount: order.discount,
-      gstAmount: order.gstAmount ?? 0,
-      subtotal: order.subtotal,
-      total: order.total,
-      status: 'placed' as OrderStatus,
-      trackingNote: (order.trackingNote || 'Order received by DEVITEX store desk.').slice(0, 240),
-      items: order.items.slice(0, 40).map((it) => ({
+    const counterRef = doc(db, 'orderCounters', 'orders');
+    const orderRef = doc(collection(db, path));
+    const baseItems = order.items.slice(0, 40).map((it) => {
+      const safeImg =
+        typeof it.imageUrl === 'string' && it.imageUrl.trim() && !it.imageUrl.trim().startsWith('data:')
+          ? it.imageUrl.trim().slice(0, 800)
+          : '';
+      return {
         productId: it.productId,
         barcode: it.barcode,
         name: it.name.slice(0, 140),
         category: it.category,
         price: it.price,
         qty: it.qty,
+        ...(safeImg ? { imageUrl: safeImg } : {}),
         ...(it.selectedColor ? { selectedColor: it.selectedColor.slice(0, 40) } : {}),
         ...(it.selectedColorHex ? { selectedColorHex: it.selectedColorHex.slice(0, 12) } : {}),
         ...(it.selectedSize ? { selectedSize: it.selectedSize.slice(0, 16) } : {}),
-      })),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-    const res = await addDoc(collection(db, path), payload);
+      };
+    });
+
+    const allocatedOrderNumber = await runTransaction(db, async (tx) => {
+      const counterSnap = await tx.get(counterRef);
+      const rawNext = counterSnap.exists() ? Number(counterSnap.data()?.nextNumber) : ORDER_NUMBER_START;
+      const currentSeq =
+        Number.isFinite(rawNext) && rawNext >= ORDER_NUMBER_START
+          ? Math.floor(rawNext)
+          : ORDER_NUMBER_START;
+      const assignedOrderNumber = formatOrderNumber(currentSeq);
+      const nextCounterVal = currentSeq + 1;
+
+      if (!counterSnap.exists()) {
+        tx.set(counterRef, {
+          nextNumber: nextCounterVal,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.update(counterRef, {
+          nextNumber: nextCounterVal,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const rawRef = (order.paymentRef || '').trim();
+      const paymentRef =
+        order.paymentMethod === 'gpay_upi' && (!rawRef || rawRef.startsWith('UPI-'))
+          ? `UPI-${assignedOrderNumber}`
+          : rawRef.slice(0, 120);
+
+      const rawNote = order.trackingNote || 'Order received by DEVITEX store desk.';
+      const trackingNote = (rawRef && rawRef !== paymentRef ? rawNote.replace(rawRef, paymentRef) : rawNote).slice(0, 240);
+
+      const payload = {
+        orderNumber: assignedOrderNumber.slice(0, 40),
+        userId: order.userId,
+        customerName: order.customerName.trim().slice(0, 120),
+        customerEmail: (order.customerEmail || '').slice(0, 180),
+        customerPhone: order.customerPhone.trim().slice(0, 24),
+        shippingAddress: order.shippingAddress.trim().slice(0, 320),
+        billingAddress: (order.billingAddress || order.shippingAddress).trim().slice(0, 320),
+        district: (order.district || order.city).trim().slice(0, 80),
+        city: order.city.trim().slice(0, 80),
+        state: order.state.trim().slice(0, 80),
+        pincode: order.pincode.trim().slice(0, 12),
+        deliveryMethod: order.deliveryMethod,
+        deliveryFee: order.deliveryFee,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus,
+        paymentRef,
+        couponCode: (order.couponCode || '').slice(0, 32),
+        discount: order.discount,
+        gstAmount: order.gstAmount ?? 0,
+        subtotal: order.subtotal,
+        total: order.total,
+        status: 'placed' as OrderStatus,
+        trackingNote,
+        items: baseItems,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      tx.set(orderRef, payload);
+      return assignedOrderNumber;
+    });
 
     await addDoc(collection(db, `users/${order.userId}/notifications`), {
       userId: order.userId,
-      title: `Order ${order.orderNumber} Placed`,
+      title: `Order ${allocatedOrderNumber} Placed`,
       message: `Thank you for shopping at DEVITEX! Total ${order.total.toLocaleString('en-IN')} INR.`,
-      orderId: res.id,
+      orderId: orderRef.id,
       read: false,
       createdAt: serverTimestamp(),
     });
-    return res.id;
+    return { id: orderRef.id, orderNumber: allocatedOrderNumber };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }

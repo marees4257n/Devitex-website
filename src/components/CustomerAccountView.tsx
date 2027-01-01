@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { PremiumSelect } from './PremiumSelect';
 import {
   Bell,
+  ChevronRight,
   Copy,
   Crown,
   ExternalLink,
@@ -26,6 +27,7 @@ import {
   Tag,
   Truck,
   User as UserIcon,
+  X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { Translations } from '../data/i18n';
@@ -42,6 +44,7 @@ import type {
   Coupon,
   CurrencyCode,
   InfoPageId,
+  OrderItem,
   OrderRecord,
   Product,
   ReviewRecord,
@@ -150,6 +153,31 @@ export function CustomerAccountView({
   const [returnType, setReturnType] = useState<'return' | 'exchange'>('return');
   const [returnReason, setReturnReason] = useState('');
   const [orderSearch, setOrderSearch] = useState('');
+  const [selectedOrderDetail, setSelectedOrderDetail] = useState<OrderRecord | null>(null);
+
+  const resolveOrderItemVisual = (item: OrderItem) => {
+    const catalogProduct = allProducts.find(
+      (p) => p.id === item.productId || (item.barcode && p.barcode === item.barcode)
+    );
+    const variantObj = item.selectedColor
+      ? catalogProduct?.colorVariants?.find(
+          (v) => v.name.toLowerCase() === item.selectedColor!.toLowerCase()
+        )
+      : undefined;
+    const imageUrlOverride =
+      (variantObj?.imageUrl || item.imageUrl || catalogProduct?.imageUrl || '').trim() || undefined;
+    const visualProduct: Product = catalogProduct || {
+      id: item.productId,
+      barcode: item.barcode,
+      name: item.name,
+      category: item.category,
+      price: item.price,
+      stockQty: item.qty,
+      imageUrl: item.imageUrl,
+      active: true,
+    };
+    return { catalogProduct, visualProduct, imageUrlOverride };
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -166,38 +194,70 @@ export function CustomerAccountView({
     const currentIdx = TRACKING_STEPS.indexOf(order.status);
     const isCancelled = order.status === 'cancelled';
     const isReturnFlow = ['return_requested', 'return_approved', 'refund_initiated', 'refunded'].includes(order.status);
+    const firstItem = order.items[0];
+    const firstVisual = firstItem ? resolveOrderItemVisual(firstItem) : null;
+    const extraCount = Math.max(0, order.items.length - 1);
 
     return (
       <article
         key={order.id}
-        className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4"
+        className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4 transition-colors hover:border-[#93C5FD] dark:hover:border-[#334155]"
       >
-        <div className="space-y-3 pb-3 border-b border-[#F1F5F9] dark:border-[#1E293B]">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setSelectedOrderDetail(order)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setSelectedOrderDetail(order);
+            }
+          }}
+          className="space-y-3 pb-3 border-b border-[#F1F5F9] dark:border-[#1E293B] cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 rounded-xl"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-[#DBEAFE] dark:bg-[#1E3A8A]/50 text-[#1D4ED8] dark:text-[#93C5FD] font-semibold text-xs flex items-center justify-center shrink-0">
-                {(order.customerName || 'G')
-                  .trim()
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((p) => p[0]?.toUpperCase() || '')
-                  .join('') || 'G'}
-              </div>
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              {firstVisual ? (
+                <div className="relative w-14 h-16 rounded-xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] shrink-0">
+                  <ProductVisual
+                    product={firstVisual.visualProduct}
+                    imageUrlOverride={firstVisual.imageUrlOverride}
+                    colorTintHex={firstItem.selectedColorHex}
+                    forcePhoto
+                    className="w-full h-full"
+                  />
+                  {extraCount > 0 && (
+                    <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-[#0F172A]/85 text-white text-[10px] font-mono-num font-semibold">
+                      +{extraCount}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div className="w-14 h-16 rounded-xl bg-[#F1F5F9] dark:bg-[#1E293B] flex items-center justify-center shrink-0">
+                  <Package className="w-5 h-5 text-[#64748B]" />
+                </div>
+              )}
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
-                    {order.customerName || 'Guest Customer'}
+                    {firstItem ? firstItem.name : `Order #${order.orderNumber}`}
+                    {extraCount > 0 ? ` + ${extraCount} more` : ''}
                   </p>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]">
-                    {isGuest ? 'Guest Order' : 'Customer Profile'}
-                  </span>
+                  {isGuest && (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]">
+                      Guest Order
+                    </span>
+                  )}
                 </div>
-                <p className="text-[11px] font-mono-num text-[#64748B]">
-                  Order #{order.orderNumber}
+                <p className="text-[11px] font-mono-num text-[#64748B] mt-0.5">
+                  Order #{order.orderNumber} · {order.items.reduce((s, it) => s + it.qty, 0)} {order.items.reduce((s, it) => s + it.qty, 0) === 1 ? 'item' : 'items'}
+                </p>
+                <p className="text-[11px] text-[#1D4ED8] dark:text-[#60A5FA] font-medium inline-flex items-center gap-0.5 mt-0.5">
+                  Tap to view ordered items <ChevronRight className="w-3.5 h-3.5" />
                 </p>
               </div>
             </div>
-            <div className="text-right">
+            <div className="text-right shrink-0">
               <p className="font-mono-num text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]">
                 {formatMoney(order.total, currency)}
               </p>
@@ -268,30 +328,54 @@ export function CustomerAccountView({
           </p>
         )}
 
-        <ul className="text-xs text-[#475569] dark:text-[#94A3B8] space-y-1 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
-          {order.items.map((it, i) => (
-            <li key={`${it.productId}_${i}`} className="flex justify-between gap-2">
-              <span className="inline-flex items-center flex-wrap gap-1.5">
-                <span>{it.qty}× {it.name}</span>
-                {it.selectedColor && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#334155] dark:text-[#E2E8F0] bg-[#F1F5F9] dark:bg-[#1E293B] px-1.5 py-0.5 rounded-full">
-                    <span
-                      className="w-2 h-2 rounded-full border border-black/20"
-                      style={{ backgroundColor: it.selectedColorHex || '#1D4ED8' }}
+        <ul className="text-xs text-[#475569] dark:text-[#94A3B8] space-y-2 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
+          {order.items.map((it, i) => {
+            const visual = resolveOrderItemVisual(it);
+            return (
+              <li
+                key={`${it.productId}_${i}`}
+                onClick={() => setSelectedOrderDetail(order)}
+                className="flex items-center justify-between gap-3 rounded-xl p-1.5 -mx-1.5 hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/50 cursor-pointer transition-colors"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-10 h-12 rounded-lg overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] shrink-0">
+                    <ProductVisual
+                      product={visual.visualProduct}
+                      imageUrlOverride={visual.imageUrlOverride}
+                      colorTintHex={it.selectedColorHex}
+                      forcePhoto
+                      className="w-full h-full"
                     />
-                    {it.selectedColor}
-                  </span>
-                )}
-                {it.selectedSize && (
-                  <span className="inline-flex items-center text-[10px] font-mono-num font-semibold text-[#1D4ED8] dark:text-[#93C5FD] bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 px-1.5 py-0.5 rounded-full">
-                    Size: {it.selectedSize}
-                  </span>
-                )}
-                <span className="font-mono-num text-[#94A3B8]">({it.barcode})</span>
-              </span>
-              <span className="font-mono-num">{formatMoney(it.price * it.qty, currency)}</span>
-            </li>
-          ))}
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-medium text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                      {it.qty}× {it.name}
+                    </p>
+                    <div className="flex items-center flex-wrap gap-1.5">
+                      {it.selectedColor && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#334155] dark:text-[#E2E8F0] bg-[#F1F5F9] dark:bg-[#1E293B] px-1.5 py-0.5 rounded-full">
+                          <span
+                            className="w-2 h-2 rounded-full border border-black/20"
+                            style={{ backgroundColor: it.selectedColorHex || '#1D4ED8' }}
+                          />
+                          {it.selectedColor}
+                        </span>
+                      )}
+                      {it.selectedSize && (
+                        <span className="inline-flex items-center text-[10px] font-mono-num font-semibold text-[#1D4ED8] dark:text-[#93C5FD] bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 px-1.5 py-0.5 rounded-full">
+                          Size: {it.selectedSize}
+                        </span>
+                      )}
+                      <span className="font-mono-num text-[10px] text-[#94A3B8]">#{it.barcode}</span>
+                    </div>
+                  </div>
+                </div>
+                <span className="font-mono-num font-semibold text-[#0F172A] dark:text-[#F8FAFC] shrink-0">
+                  {formatMoney(it.price * it.qty, currency)}
+                </span>
+              </li>
+            );
+          })}
         </ul>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B] text-xs">
@@ -614,7 +698,7 @@ export function CustomerAccountView({
               type="search"
               value={orderSearch}
               onChange={(e) => setOrderSearch(e.target.value)}
-              placeholder="Search by Order ID (e.g. DVX-...) or product name…"
+              placeholder="Search by Order ID (e.g. 202701) or product name…"
               className="w-full sm:w-80 px-3.5 py-2 text-xs rounded-lg bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155]"
             />
             {filteredOrders.length === 0 && guestOrders.length === 0 ? (
@@ -876,6 +960,223 @@ export function CustomerAccountView({
           />
         )}
       </div>
+
+      {/* Order Details Modal — view all ordered items with product images */}
+      {selectedOrderDetail && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#020617]/60 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Order ${selectedOrderDetail.orderNumber} Details`}
+          onClick={() => setSelectedOrderDetail(null)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[88vh] bg-white dark:bg-[#0F172A] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                  Order #{selectedOrderDetail.orderNumber}
+                </h2>
+                <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5">
+                  Placed on{' '}
+                  {new Date(selectedOrderDetail.createdAt).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}{' '}
+                  · {ORDER_STATUS_LABELS[selectedOrderDetail.status] || selectedOrderDetail.status}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOrderDetail(null)}
+                aria-label="Close order details"
+                className="p-2 rounded-full text-[#64748B] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-5">
+              {/* Ordered Products List with Large Images */}
+              <div className="space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                  Ordered Products ({selectedOrderDetail.items.reduce((s, it) => s + it.qty, 0)} pcs)
+                </h3>
+                <div className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B] border border-[#E2E8F0] dark:border-[#1E293B] rounded-xl overflow-hidden">
+                  {selectedOrderDetail.items.map((it, idx) => {
+                    const visual = resolveOrderItemVisual(it);
+                    return (
+                      <div
+                        key={`${it.productId}_${idx}`}
+                        className="p-3.5 flex items-center gap-3.5 bg-white dark:bg-[#0F172A]"
+                      >
+                        <button
+                          type="button"
+                          disabled={!visual.catalogProduct}
+                          onClick={() => {
+                            if (visual.catalogProduct) {
+                              setSelectedOrderDetail(null);
+                              onOpenProduct(visual.catalogProduct);
+                            }
+                          }}
+                          className={`w-16 h-20 rounded-xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] shrink-0 ${
+                            visual.catalogProduct ? 'cursor-pointer hover:opacity-90' : 'cursor-default'
+                          }`}
+                          aria-label={`View ${it.name}`}
+                        >
+                          <ProductVisual
+                            product={visual.visualProduct}
+                            imageUrlOverride={visual.imageUrlOverride}
+                            colorTintHex={it.selectedColorHex}
+                            forcePhoto
+                            className="w-full h-full"
+                          />
+                        </button>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                            {it.name}
+                          </p>
+                          <div className="flex items-center flex-wrap gap-1.5 text-[11px]">
+                            <span className="font-mono-num text-[#64748B]">#{it.barcode}</span>
+                            {it.selectedColor && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#E2E8F0] font-medium">
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full border border-black/20"
+                                  style={{ backgroundColor: it.selectedColorHex || '#1D4ED8' }}
+                                />
+                                {it.selectedColor}
+                              </span>
+                            )}
+                            {it.selectedSize && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1D4ED8] dark:text-[#93C5FD] font-mono-num font-semibold">
+                                Size: {it.selectedSize}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-mono-num text-[#475569] dark:text-[#CBD5E1]">
+                            {formatMoney(it.price, currency)} × {it.qty}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="font-mono-num text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                            {formatMoney(it.price * it.qty, currency)}
+                          </p>
+                          {visual.catalogProduct && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedOrderDetail(null);
+                                onOpenProduct(visual.catalogProduct!);
+                              }}
+                              className="text-[11px] font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline mt-1 cursor-pointer"
+                            >
+                              View Product
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Price Summary */}
+              <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] space-y-1.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-[#64748B]">Subtotal</span>
+                  <span className="font-mono-num">{formatMoney(selectedOrderDetail.subtotal, currency)}</span>
+                </div>
+                {selectedOrderDetail.discount > 0 && (
+                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+                    <span>Discount {selectedOrderDetail.couponCode ? `(${selectedOrderDetail.couponCode})` : ''}</span>
+                    <span className="font-mono-num">- {formatMoney(selectedOrderDetail.discount, currency)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-[#64748B]">Shipment Charge</span>
+                  <span className="font-mono-num">
+                    {selectedOrderDetail.deliveryFee > 0
+                      ? formatMoney(selectedOrderDetail.deliveryFee, currency)
+                      : 'Free'}
+                  </span>
+                </div>
+                {(selectedOrderDetail.gstAmount || 0) > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-[#64748B]">GST</span>
+                    <span className="font-mono-num">{formatMoney(selectedOrderDetail.gstAmount || 0, currency)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B] text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                  <span>Total Paid</span>
+                  <span className="font-mono-num">{formatMoney(selectedOrderDetail.total, currency)}</span>
+                </div>
+              </div>
+
+              {/* Delivery & Payment Info */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
+                  <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] inline-flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#1D4ED8]" /> Delivery Address
+                  </p>
+                  <p className="text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
+                    {selectedOrderDetail.shippingAddress}, {selectedOrderDetail.city}, {selectedOrderDetail.state} - {selectedOrderDetail.pincode}
+                  </p>
+                  {selectedOrderDetail.courierPartner && (
+                    <p className="text-[#64748B] font-mono-num pt-1">
+                      {selectedOrderDetail.courierPartner}
+                      {selectedOrderDetail.trackingNumber ? ` · AWB ${selectedOrderDetail.trackingNumber}` : ''}
+                    </p>
+                  )}
+                </div>
+                <div className="p-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
+                  <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] inline-flex items-center gap-1.5">
+                    <Truck className="w-3.5 h-3.5 text-[#1D4ED8]" /> Payment &amp; Delivery
+                  </p>
+                  <p className="text-[#475569] dark:text-[#CBD5E1]">
+                    {formatPaymentMethodLabel(selectedOrderDetail.paymentMethod)} ·{' '}
+                    <strong>{formatPaymentVerificationLabel(selectedOrderDetail.paymentStatus)}</strong>
+                  </p>
+                  <p className="text-[#64748B]">
+                    {DELIVERY_OPTIONS[selectedOrderDetail.deliveryMethod]?.label || 'Standard Delivery'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => onViewInvoice(selectedOrderDetail)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Invoice
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onReorder(selectedOrderDetail);
+                    setSelectedOrderDetail(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Reorder
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOrderDetail(null)}
+                className="px-4 py-2 rounded-full text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] hover:bg-[#E2E8F0]/70 dark:hover:bg-[#1E293B] cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

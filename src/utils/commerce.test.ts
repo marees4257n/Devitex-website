@@ -18,6 +18,7 @@ import {
   computeSalesAnalytics,
   DEFAULT_STORE_SETTINGS,
   filterOrdersByDateRange,
+  formatOrderNumber,
   generateInvoicesCsv,
   getCartItemKey,
   getColorVariantStock,
@@ -28,6 +29,7 @@ import {
   mergeCatalogWithOverrides,
   normalizeColorVariants,
   normalizeUpiId,
+  ORDER_NUMBER_START,
   parseCsvProductImport,
   SUPPORT_PHONE_RAW,
 } from './commerce';
@@ -620,6 +622,18 @@ test('location-based shipping charges vary by Tamil Nadu zone and respect custom
   const pinRes = checkPincodeDelivery('625001', new Date('2026-12-30T10:00:00Z'), customRates);
   assert.equal(pinRes.shippingFee, 110);
   assert.ok(pinRes.message.includes('₹110'));
+});
+
+test('formatOrderNumber starts at 202701 and increments sequentially', () => {
+  assert.equal(ORDER_NUMBER_START, 202701);
+  assert.equal(formatOrderNumber(202701), '202701');
+  assert.equal(formatOrderNumber(202702), '202702');
+  assert.equal(formatOrderNumber(202703), '202703');
+  assert.equal(formatOrderNumber(12027), '202701');
+  assert.equal(formatOrderNumber(0), '202701');
+  assert.equal(formatOrderNumber(NaN), '202701');
+  assert.equal(formatOrderNumber(202799), '202799');
+  assert.equal(formatOrderNumber(2027100), '2027100');
 });
 
 

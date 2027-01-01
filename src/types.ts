@@ -214,6 +214,7 @@ export interface OrderItem {
   category: CategoryId;
   price: number;
   qty: number;
+  imageUrl?: string;
   selectedColor?: string;
   selectedColorHex?: string;
   selectedSize?: string;

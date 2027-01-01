@@ -19,10 +19,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { UpiPaymentPanel } from './UpiPaymentPanel';
+import { ProductVisual } from './ProductVisual';
 import type { User } from 'firebase/auth';
 import type { Translations } from '../data/i18n';
 import {
   createOrderInFirestore,
+  peekNextOrderNumber,
   triggerBrowserPushNotification,
 } from '../lib/storeService';
 import { saveFullUserProfile } from '../lib/accountService';
@@ -32,6 +34,7 @@ import type {
   DeliveryMethod,
   OrderRecord,
   PaymentMethod,
+  Product,
   StoreSettings,
   UserProfile,
 } from '../types';
@@ -42,9 +45,11 @@ import {
   checkPincodeDelivery,
   DELIVERY_OPTIONS,
   formatINR,
+  formatOrderNumber,
   getCartItemKey,
   normalizeShippingRates,
   normalizeUpiId,
+  ORDER_NUMBER_START,
   type PincodeCheckResult,
   SHIPPING_ZONE_META,
   verifyPincodeRealTime,
@@ -55,6 +60,7 @@ interface CartCheckoutDrawerProps {
   initialStep?: 'cart' | 'checkout';
   onClose: () => void;
   items: CartItem[];
+  products?: Product[];
   onUpdateQty: (productId: string, qty: number) => void;
   onRemoveItem: (productId: string) => void;
   onClearCart: () => void;
@@ -75,6 +81,7 @@ export function CartCheckoutDrawer({
   initialStep = 'cart',
   onClose,
   items,
+  products = [],
   onUpdateQty,
   onRemoveItem,
   onClearCart,
@@ -248,7 +255,7 @@ export function CartCheckoutDrawer({
         upiId: merchantUpi,
         merchantName: settings.storeName,
         amount: totals.total,
-        orderNumber: draftOrderNumber || 'DVX-ORDER',
+        orderNumber: draftOrderNumber || formatOrderNumber(ORDER_NUMBER_START),
       }),
     [merchantUpi, settings.storeName, totals.total, draftOrderNumber]
   );
@@ -357,7 +364,10 @@ export function CartCheckoutDrawer({
     }
 
     if (!draftOrderNumber) {
-      setDraftOrderNumber(`DVX-${String(Date.now()).slice(-6)}`);
+      const nextOrderNum = !isGuest
+        ? await peekNextOrderNumber()
+        : formatOrderNumber(ORDER_NUMBER_START);
+      setDraftOrderNumber(nextOrderNum);
     }
     setAppPickerOpen(false);
     setUpiAppLaunched(false);
@@ -401,7 +411,17 @@ export function CartCheckoutDrawer({
     const finalName = customerName.trim() || user?.displayName || 'Customer';
     const finalCity = pinCheck?.city || city.trim() || pinCheck?.district || 'Erode';
     const finalDistrict = pinCheck?.district || district.trim() || finalCity;
-    const orderNum = draftOrderNumber || `DVX-${String(Date.now()).slice(-6)}`;
+    const guestSeqKey = 'devitex_guest_order_seq';
+    const nextGuestOrderNum = (() => {
+      try {
+        const stored = Number(window.localStorage.getItem(guestSeqKey) || '');
+        const seq = Number.isFinite(stored) && stored >= ORDER_NUMBER_START ? Math.floor(stored) : ORDER_NUMBER_START;
+        return formatOrderNumber(seq);
+      } catch {
+        return formatOrderNumber(ORDER_NUMBER_START);
+      }
+    })();
+    const orderNum = isGuest ? nextGuestOrderNum : draftOrderNumber || formatOrderNumber(ORDER_NUMBER_START);
     const autoRef = `UPI-${orderNum}`;
 
     setSubmitting(true);
@@ -431,25 +451,63 @@ export function CartCheckoutDrawer({
         total: totals.total,
         status: 'placed',
         trackingNote: `UPI payment confirmed by customer (${autoRef}). Standard Delivery (${pinCheck?.etaLabel || '1–5 business days'}${pinCheck?.expectedDateRange ? `, Est. ${pinCheck.expectedDateRange}` : ''}).`,
-        items: items.map((it) => ({
-          productId: it.productId,
-          barcode: it.barcode,
-          name: it.name,
-          category: it.category,
-          price: it.price,
-          qty: it.qty,
-          ...(it.selectedColor ? { selectedColor: it.selectedColor } : {}),
-          ...(it.selectedColorHex ? { selectedColorHex: it.selectedColorHex } : {}),
-          ...(it.selectedSize ? { selectedSize: it.selectedSize } : {}),
-        })),
+        items: items.map((it) => {
+          const matchedProduct = products.find(
+            (p) => p.id === it.productId || (it.barcode && p.barcode === it.barcode)
+          );
+          const matchedVariant = it.selectedColor
+            ? matchedProduct?.colorVariants?.find(
+                (v) => v.name.toLowerCase() === it.selectedColor!.toLowerCase()
+              )
+            : undefined;
+          const resolvedImg = (
+            matchedVariant?.imageUrl ||
+            it.imageUrl ||
+            matchedProduct?.imageUrl ||
+            ''
+          ).trim();
+          const safeOrderImageUrl =
+            resolvedImg && !resolvedImg.startsWith('data:') && resolvedImg.length <= 800
+              ? resolvedImg
+              : undefined;
+          return {
+            productId: it.productId,
+            barcode: it.barcode,
+            name: it.name,
+            category: it.category,
+            price: it.price,
+            qty: it.qty,
+            ...(safeOrderImageUrl ? { imageUrl: safeOrderImageUrl } : {}),
+            ...(it.selectedColor ? { selectedColor: it.selectedColor } : {}),
+            ...(it.selectedColorHex ? { selectedColorHex: it.selectedColorHex } : {}),
+            ...(it.selectedSize ? { selectedSize: it.selectedSize } : {}),
+          };
+        }),
       };
 
-      const orderId = isGuest
-        ? `guest_${Date.now()}`
-        : await createOrderInFirestore(orderDraft);
+      let orderId: string;
+      let finalOrderNumber = orderNum;
+      if (isGuest) {
+        orderId = `guest_${Date.now()}`;
+        try {
+          const prev = Number(window.localStorage.getItem(guestSeqKey) || '');
+          const next = (Number.isFinite(prev) && prev >= ORDER_NUMBER_START ? Math.floor(prev) : ORDER_NUMBER_START) + 1;
+          window.localStorage.setItem(guestSeqKey, String(next));
+        } catch {
+          // ignore storage errors
+        }
+      } else {
+        const createdMeta = await createOrderInFirestore(orderDraft);
+        orderId = createdMeta.id;
+        finalOrderNumber = createdMeta.orderNumber;
+      }
 
+      const finalPaymentRef = `UPI-${finalOrderNumber}`;
       const created: OrderRecord = {
         ...orderDraft,
+        orderNumber: finalOrderNumber,
+        paymentRef: finalPaymentRef,
+        trackingNote: orderDraft.trackingNote?.replace(autoRef, finalPaymentRef),
         id: orderId,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -746,7 +804,7 @@ export function CartCheckoutDrawer({
                 upiId={merchantUpi}
                 storeName={settings.storeName}
                 amount={totals.total}
-                orderNumber={draftOrderNumber || 'DVX-ORDER'}
+                orderNumber={draftOrderNumber || formatOrderNumber(ORDER_NUMBER_START)}
                 upiUri={upiUri}
                 whatsappNumber={settings.whatsappNumber}
                 onNotify={onNotify}
@@ -773,10 +831,40 @@ export function CartCheckoutDrawer({
                 <div className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                   {items.map((item) => {
                     const itemKey = getCartItemKey(item);
+                    const catalogProduct = products.find(
+                      (p) => p.id === item.productId || (item.barcode && p.barcode === item.barcode)
+                    );
+                    const variantObj = item.selectedColor
+                      ? catalogProduct?.colorVariants?.find(
+                          (v) => v.name.toLowerCase() === item.selectedColor!.toLowerCase()
+                        )
+                      : undefined;
+                    const resolvedImage =
+                      (variantObj?.imageUrl || item.imageUrl || catalogProduct?.imageUrl || '').trim() ||
+                      undefined;
+                    const visualProduct: Product = catalogProduct || {
+                      id: item.productId,
+                      barcode: item.barcode,
+                      name: item.name,
+                      category: item.category,
+                      price: item.price,
+                      stockQty: item.maxStock,
+                      imageUrl: item.imageUrl,
+                      active: true,
+                    };
                     return (
-                    <div key={itemKey} className="py-4 flex items-start justify-between gap-4">
+                    <div key={itemKey} className="py-4 flex items-start gap-3.5">
+                      <div className="w-16 h-20 rounded-xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] shrink-0">
+                        <ProductVisual
+                          product={visualProduct}
+                          imageUrlOverride={resolvedImage}
+                          colorTintHex={item.selectedColorHex}
+                          forcePhoto
+                          className="w-full h-full"
+                        />
+                      </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-mono-num text-[#94A3B8]">#{item.barcode}</p>
+                        <p className="text-[11px] font-mono-num text-[#94A3B8]">#{item.barcode}</p>
                         <p className="text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] truncate">
                           {item.name}
                         </p>

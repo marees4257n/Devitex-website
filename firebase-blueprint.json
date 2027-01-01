@@ -362,6 +362,16 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["action", "actorUid", "actorEmail", "targetEmail", "verificationMethod", "createdAt"]
+    },
+    "OrderCounter": {
+      "title": "OrderCounter",
+      "description": "Atomic sequential order number counter starting at 202701.",
+      "type": "object",
+      "properties": {
+        "nextNumber": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nextNumber", "updatedAt"]
     }
   },
   "firestore": {
@@ -383,6 +393,7 @@
     "/users/{userId}/sessions/{sessionId}": { "schema": { "$ref": "#/entities/UserSession" }, "description": "Customer active sessions & login history." },
     "/users/{userId}/giftCards/{cardId}": { "schema": { "$ref": "#/entities/GiftCard" }, "description": "Admin-issued customer gift cards." },
     "/supportTickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Customer support tickets." },
+    "/orderCounters/{counterId}": { "schema": { "$ref": "#/entities/OrderCounter" }, "description": "Atomic sequential order number counter (starts at 202701)." },
     "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Customer orders, tracking, returns, exchanges & refunds." },
     "/chats/{chatId}": { "schema": "ChatThread", "description": "Customer live chat threads." },
     "/analyticsEvents/{eventId}": { "schema": "AnalyticsEvent", "description": "Customer behavioral analytics." }
