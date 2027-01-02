@@ -85,7 +85,7 @@ export function AtelierMarqueeRibbon() {
         {repeated.map((label, idx) => (
           <span key={`${label}-${idx}`} className="inline-flex items-center gap-8 whitespace-nowrap">
             <span>{label}</span>
-            <span className="text-[#2563EB] dark:text-[#60A5FA]">·</span>
+            <span className="text-[#B68B3D] dark:text-[#E7C98A]">·</span>
           </span>
         ))}
       </div>
@@ -117,7 +117,7 @@ export function SignatureCollectionsGrid({
 
   return (
     <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 pt-16 space-y-6">
-      <RevealOnScroll className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#EFF6FF]/85 dark:from-[#0F172A] dark:via-[#0F172A] dark:to-[#1E293B]/75 shadow-[0_14px_34px_-22px_rgba(15,23,42,0.22)]">
+      <RevealOnScroll className="luxury-lookbook-intro relative overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#EFF6FF]/85 dark:from-[#0F172A] dark:via-[#0F172A] dark:to-[#1E293B]/75 shadow-[0_14px_34px_-22px_rgba(15,23,42,0.22)]">
         <FloralLineArt variant="corner" className="absolute -top-2 right-0 w-36 h-36 opacity-80" />
         <div className="relative z-10 px-6 py-6 sm:px-8 sm:py-7 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-2.5 max-w-2xl">
@@ -163,7 +163,7 @@ export function SignatureCollectionsGrid({
             <a
               href="#catalog"
               data-cinema-magnetic
-              className="btn-silk-shimmer inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold tracking-[0.06em] whitespace-nowrap shrink-0 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
+              className="btn-silk-shimmer luxury-gold-button inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold tracking-[0.06em] whitespace-nowrap shrink-0 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
             >
               <span>{language === 'ta' ? 'அனைத்தும் பார்க்க' : 'Explore All'}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -197,7 +197,7 @@ export function SignatureCollectionsGrid({
         </nav>
       </RevealOnScroll>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
+      <div data-cinema-reveal className="luxury-bento-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
         {LOOKBOOK_TILES.map((tile, idx) => (
           <PortfolioTiltCard
             key={tile.id}
@@ -266,7 +266,7 @@ function PortfolioTiltCard({ tile, idx, language, count, onClick }: PortfolioTil
         setGlintPos((prev) => ({ ...prev, active: false }));
       }}
       onClick={onClick}
-      className={`group relative overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#0F172A] text-left cursor-pointer transition-shadow duration-300 hover:shadow-[0_22px_44px_-18px_rgba(29,78,216,0.28)] will-change-transform ${tile.spanClass}`}
+      className={`luxury-bento-card group relative overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#0F172A] text-left cursor-pointer transition-shadow duration-300 hover:shadow-[0_22px_44px_-18px_rgba(29,78,216,0.28)] will-change-transform ${tile.spanClass}`}
     >
       <div data-cinema-silk-mask className="absolute inset-0 overflow-hidden">
         <img

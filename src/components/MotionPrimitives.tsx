@@ -67,6 +67,35 @@ interface RevealOnScrollProps {
  * Smooth silk-drape reveal when scrolling sections into view.
  * Uses `amount: 'some'` so tall mobile sections never remain hidden.
  */
+interface KineticWordsProps {
+  text: string;
+  className?: string;
+  delay?: number;
+}
+
+export function KineticWords({ text, className, delay = 0 }: KineticWordsProps) {
+  return (
+    <span className={className} aria-label={text}>
+      {text.split(/(\s+)/).map((part, index) =>
+        part.trim() ? (
+          <motion.span
+            key={`${part}-${index}`}
+            aria-hidden="true"
+            initial={{ opacity: 0, y: '0.72em', rotateX: -72 }}
+            animate={{ opacity: 1, y: 0, rotateX: 0 }}
+            transition={{ duration: 0.62, delay: delay + index * 0.045, ease: SILK_EASE }}
+            className="kinetic-word inline-block origin-bottom will-change-transform"
+          >
+            {part}
+          </motion.span>
+        ) : (
+          <span key={`${part}-${index}`} aria-hidden="true">{part}</span>
+        )
+      )}
+    </span>
+  );
+}
+
 export function RevealOnScroll({
   children,
   className,
