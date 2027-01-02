@@ -194,7 +194,7 @@ export function AdminAccessPanel({
       targetExistingRole: existingMember?.active ? existingMember.role : null,
       initialOwnerEmail: currentOwnerEmail || (bootstrapOwner.transferred ? '' : bootstrapOwner.initialOwnerEmail),
     });
-    if (!check.ok) {
+    if ('error' in check) {
       onNotify(check.error, 'error');
       return;
     }
@@ -218,7 +218,7 @@ export function AdminAccessPanel({
       targetExistingRole: member.role,
       initialOwnerEmail: currentOwnerEmail || (bootstrapOwner.transferred ? '' : bootstrapOwner.initialOwnerEmail),
     });
-    if (!check.ok) {
+    if ('error' in check) {
       onNotify(check.error, 'error');
       return;
     }
@@ -248,7 +248,7 @@ export function AdminAccessPanel({
       targetEmail: transferEmail,
       targetExistingRole: existingMember?.active ? existingMember.role : null,
     });
-    if (!check.ok) {
+    if ('error' in check) {
       onNotify(check.error, 'error');
       return;
     }
