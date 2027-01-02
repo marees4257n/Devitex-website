@@ -18,7 +18,6 @@ import {
   AmbientSilkBackdrop,
   AnimatedCounter,
   AnimatedToast,
-  KineticWords,
   RevealOnScroll,
   ScrollProgressRail,
   SILK_EASE,
@@ -1078,7 +1077,7 @@ export default function App() {
     <SilkOpeningCurtain />
     <ScrollProgressRail />
     <GoldDustCanvas />
-    <div ref={storeRootRef} className="devitex-luxury-shell min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#020617] text-[#0F172A] dark:text-[#F8FAFC]">
+    <div ref={storeRootRef} className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#020617] text-[#0F172A] dark:text-[#F8FAFC]">
       <Header
         activeTab={activeTab}
         onSelectTab={(nextTab) => {
@@ -1140,7 +1139,7 @@ export default function App() {
             transition={{ duration: 0.38, ease: SILK_EASE }}
           >
             {/* Editorial Textile Campaign Hero */}
-            <section data-cinema-hero className="luxury-hero relative overflow-hidden bg-[#F8FAFC] dark:bg-[#020617]">
+            <section data-cinema-hero className="relative overflow-hidden bg-[#F8FAFC] dark:bg-[#020617]">
               <AmbientSilkBackdrop />
               <FloralLineArt
                 variant="hero"
@@ -1165,7 +1164,7 @@ export default function App() {
                         className="font-display text-4xl sm:text-5xl lg:text-[3.75rem] xl:text-[4.25rem] font-bold leading-[1.04] tracking-[-0.025em] zari-text-gradient text-transparent"
                         style={{ textWrap: 'balance' }}
                       >
-                        <KineticWords text={t.heroTitle} />
+                        {t.heroTitle}
                       </motion.h1>
                       <motion.p
                         initial={{ opacity: 0, y: 16 }}
@@ -1188,7 +1187,7 @@ export default function App() {
                           whileHover={{ y: -2, scale: 1.02 }}
                           whileTap={{ scale: 0.96 }}
                           transition={SPRING_CRISP}
-                          className="btn-silk-shimmer luxury-gold-button px-7 py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs uppercase tracking-[0.11em] font-semibold shadow-[0_12px_28px_-10px_rgba(29,78,216,0.45)] whitespace-nowrap"
+                          className="btn-silk-shimmer px-7 py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs uppercase tracking-[0.11em] font-semibold shadow-[0_12px_28px_-10px_rgba(29,78,216,0.45)] whitespace-nowrap"
                         >
                           {t.heroCta}
                         </motion.a>
@@ -1200,7 +1199,7 @@ export default function App() {
                           whileHover={{ y: -2, scale: 1.02 }}
                           whileTap={{ scale: 0.96 }}
                           transition={SPRING_CRISP}
-                          className="luxury-outline-button px-6 py-3 rounded-full border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF]/80 dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#1D4ED8] hover:bg-[#F1F5F9] hover:text-[#1D4ED8] dark:hover:border-[#60A5FA] dark:hover:text-[#60A5FA] text-xs uppercase tracking-[0.11em] font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                          className="px-6 py-3 rounded-full border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF]/80 dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#1D4ED8] hover:bg-[#F1F5F9] hover:text-[#1D4ED8] dark:hover:border-[#60A5FA] dark:hover:text-[#60A5FA] text-xs uppercase tracking-[0.11em] font-semibold transition-colors whitespace-nowrap cursor-pointer"
                         >
                           {t.heroSecondaryCta}
                         </motion.button>
@@ -1352,7 +1351,7 @@ export default function App() {
                   View all newest →
                 </a>
               </div>
-              <div data-cinema-reveal className="product-editorial-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 lg:gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 lg:gap-6">
                 {newArrivals.slice(0, 4).map(renderProductCard)}
               </div>
             </section>
@@ -1376,7 +1375,7 @@ export default function App() {
                   Browse popular →
                 </a>
               </div>
-              <div data-cinema-reveal className="product-editorial-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 lg:gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 lg:gap-6">
                 {bestSellers.slice(0, 4).map(renderProductCard)}
               </div>
             </section>

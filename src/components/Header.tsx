@@ -264,7 +264,7 @@ export function Header({
   ];
 
   return (
-    <div className="luxury-header sticky top-0 z-40 bg-[#F8FAFC]/92 dark:bg-[#020617]/92 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B]">
+    <div className="sticky top-0 z-40 bg-[#F8FAFC]/92 dark:bg-[#020617]/92 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B]">
       {/* Strict 3-zone top bar */}
       <header className="relative w-full px-4 sm:px-6 lg:px-10 xl:px-14 h-16 flex items-center justify-between gap-6">
         {/* Zone 1: Brand lockup */}
@@ -366,7 +366,7 @@ export function Header({
               transition={SPRING_CRISP}
               onClick={onOpenCart}
               aria-label={`Open shopping bag (${cartCount} items)`}
-              className="btn-silk-shimmer luxury-gold-button inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-semibold tracking-[0.04em] whitespace-nowrap shrink-0 shadow-[0_6px_16px_-8px_rgba(29,78,216,0.5)] cursor-pointer"
+              className="btn-silk-shimmer inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-semibold tracking-[0.04em] whitespace-nowrap shrink-0 shadow-[0_6px_16px_-8px_rgba(29,78,216,0.5)] cursor-pointer"
             >
               <span key={cartCount} className={cartCount > 0 ? 'animate-bag-pop inline-flex' : 'inline-flex'}>
                 <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
