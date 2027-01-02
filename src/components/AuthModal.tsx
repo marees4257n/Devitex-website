@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { PremiumSelect } from './PremiumSelect';
+import { SILK_EASE, SPRING_CRISP, SPRING_SOFT } from './MotionPrimitives';
 import {
   browserLocalPersistence,
   createUserWithEmailAndPassword,
@@ -133,8 +135,6 @@ export function AuthModal({
     const t = window.setInterval(() => setOtpTimer((s) => Math.max(0, s - 1)), 1000);
     return () => window.clearInterval(t);
   }, [otpTimer]);
-
-  if (!open) return null;
 
   const strength = evaluatePasswordStrength(regPassword);
 
@@ -403,13 +403,29 @@ export function AuthModal({
       : 'bg-rose-500';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#020617]/60 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="auth-modal-title"
-    >
-      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xl">
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="auth-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22, ease: SILK_EASE }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#020617]/60 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="auth-modal-title"
+        >
+          <motion.div
+            key="auth-panel"
+            initial={{ opacity: 0, scale: 0.94, y: 18 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 14 }}
+            transition={SPRING_SOFT}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xl"
+          >
         <div className="sticky top-0 z-10 px-6 py-4 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <img src="/assets/aistudio/df_logo_rb_5025c004.png" alt="DEVITEX" className="w-7 h-7 object-contain" />
@@ -450,13 +466,20 @@ export function AuthModal({
                   setErrorMsg('');
                   setInfoMsg('');
                 }}
-                className={`py-2 rounded-md transition-colors cursor-pointer ${
+                className={`relative py-2 rounded-md transition-colors cursor-pointer ${
                   mode === tab.id
-                    ? 'bg-white dark:bg-[#1E293B] text-[#1D4ED8] dark:text-[#60A5FA] shadow-sm'
-                    : 'text-[#475569] dark:text-[#94A3B8]'
+                    ? 'text-[#1D4ED8] dark:text-[#60A5FA]'
+                    : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
                 }`}
               >
-                {tab.label}
+                {mode === tab.id && (
+                  <motion.span
+                    layoutId="authModeActivePill"
+                    transition={SPRING_CRISP}
+                    className="absolute inset-0 rounded-md bg-white dark:bg-[#1E293B] shadow-sm"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
               </button>
             ))}
           </div>
@@ -848,7 +871,9 @@ export function AuthModal({
             </form>
           )}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

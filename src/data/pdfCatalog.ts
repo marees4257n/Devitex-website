@@ -1,16 +1,343 @@
 import type { CategoryId, Coupon, Product } from '../types';
 
+export const KURTI_IMAGE = '/src/assets/images/cat_kurta_kurti_1798804896222.jpg';
+export const COURIER_BAG_IMAGE = '/src/assets/images/devitex_courier_bag_1798804896785.jpg';
+
 export const CATEGORY_IMAGES: Record<CategoryId, string> = {
   'silk-pattu': '/src/assets/images/cat_silk_pattu_saree_1798625993052.jpg',
   'cotton-poonam': '/src/assets/images/cat_cotton_poonam_saree_1798625995814.jpg',
-  'designer-sarees': '/src/assets/images/cat_silk_pattu_saree_1798625993052.jpg',
+  'designer-sarees': '/src/assets/images/cat_designer_saree_1798804894297.jpg',
   'blouses-linings': '/src/assets/images/cat_designer_blouse_1798625994496.jpg',
   'western-wear': '/src/assets/images/cat_western_tops_frock_1798625993652.jpg',
   'lehengas-ethnic': '/src/assets/images/cat_ethnic_lehenga_1798625995910.jpg',
-  'nightwear-lounge': '/src/assets/images/cat_cotton_poonam_saree_1798625995814.jpg',
-  'bottoms-dupattas': '/src/assets/images/cat_western_tops_frock_1798625993652.jpg',
-  essentials: '/src/assets/images/cat_designer_blouse_1798625994496.jpg',
+  'nightwear-lounge': '/src/assets/images/cat_nightwear_lounge_1798804895114.jpg',
+  'bottoms-dupattas': '/src/assets/images/cat_bottoms_dupattas_1798804896578.jpg',
+  essentials: '/src/assets/images/cat_innerwear_essentials_1798804897945.jpg',
 };
+
+export const PRODUCT_VARIANT_IMAGES = {
+  silkMaroon: '/src/assets/images/var_silk_saree_maroon_1798807998936.jpg',
+  silkEmerald: '/src/assets/images/var_silk_saree_emerald_1798807997878.jpg',
+  silkRoyalBlue: '/src/assets/images/cat_silk_pattu_saree_1798625993052.jpg',
+  cottonPoonam: '/src/assets/images/cat_cotton_poonam_saree_1798625995814.jpg',
+  designerSaree: '/src/assets/images/cat_designer_saree_1798804894297.jpg',
+  lehengaNavy: '/src/assets/images/cat_ethnic_lehenga_1798625995910.jpg',
+  lehengaCrimson: '/src/assets/images/var_lehenga_crimson_1798807999930.jpg',
+  lehengaIvory: '/src/assets/images/var_lehenga_ivory_1798808000501.jpg',
+  innerwearBra: '/src/assets/images/var_innerwear_bra_1798807999476.jpg',
+  innerwearSlip: '/src/assets/images/var_innerwear_slip_1798807999940.jpg',
+  innerwearSet: '/src/assets/images/cat_innerwear_essentials_1798804897945.jpg',
+  topNavy: '/src/assets/images/cat_western_tops_frock_1798625993652.jpg',
+  topCoral: '/src/assets/images/var_top_coral_1798808948647.jpg',
+  blouseKalamkari: '/src/assets/images/cat_designer_blouse_1798625994496.jpg',
+  blouseSilkMaroon: '/src/assets/images/var_blouse_silk_maroon_1798808950986.jpg',
+  blouseEmerald: '/src/assets/images/var_blouse_emerald_1798808950346.jpg',
+  nightwearClassic: '/src/assets/images/cat_nightwear_lounge_1798804895114.jpg',
+  nightwearPastel: '/src/assets/images/var_nightwear_pastel_1798808949643.jpg',
+  bottomsPairing: '/src/assets/images/cat_bottoms_dupattas_1798804896578.jpg',
+  bottomsLeggings: '/src/assets/images/var_bottoms_leggings_1798808952233.jpg',
+  kurtiClassic: KURTI_IMAGE,
+  kurtiTeal: '/src/assets/images/var_kurti_teal_1798808951336.jpg',
+} as const;
+
+const SILK_SAREE_VARIANTS = [
+  PRODUCT_VARIANT_IMAGES.silkRoyalBlue,
+  PRODUCT_VARIANT_IMAGES.silkMaroon,
+  PRODUCT_VARIANT_IMAGES.silkEmerald,
+] as const;
+
+const COTTON_SAREE_VARIANTS = [
+  PRODUCT_VARIANT_IMAGES.cottonPoonam,
+  PRODUCT_VARIANT_IMAGES.silkEmerald,
+  PRODUCT_VARIANT_IMAGES.silkMaroon,
+  PRODUCT_VARIANT_IMAGES.designerSaree,
+] as const;
+
+const LEHENGA_VARIANTS = [
+  PRODUCT_VARIANT_IMAGES.lehengaNavy,
+  PRODUCT_VARIANT_IMAGES.lehengaCrimson,
+  PRODUCT_VARIANT_IMAGES.lehengaIvory,
+] as const;
+
+const DESIGNER_SAREE_VARIANTS = [
+  PRODUCT_VARIANT_IMAGES.designerSaree,
+  PRODUCT_VARIANT_IMAGES.silkMaroon,
+  PRODUCT_VARIANT_IMAGES.silkEmerald,
+  PRODUCT_VARIANT_IMAGES.silkRoyalBlue,
+] as const;
+
+const TOP_VARIANTS = [
+  PRODUCT_VARIANT_IMAGES.topNavy,
+  PRODUCT_VARIANT_IMAGES.topCoral,
+] as const;
+
+const BLOUSE_VARIANTS = [
+  PRODUCT_VARIANT_IMAGES.blouseKalamkari,
+  PRODUCT_VARIANT_IMAGES.blouseSilkMaroon,
+  PRODUCT_VARIANT_IMAGES.blouseEmerald,
+] as const;
+
+const NIGHTWEAR_VARIANTS = [
+  PRODUCT_VARIANT_IMAGES.nightwearClassic,
+  PRODUCT_VARIANT_IMAGES.nightwearPastel,
+] as const;
+
+const BOTTOMS_VARIANTS = [
+  PRODUCT_VARIANT_IMAGES.bottomsPairing,
+  PRODUCT_VARIANT_IMAGES.bottomsLeggings,
+] as const;
+
+function variantHash(input: string): number {
+  let h = 0;
+  for (let i = 0; i < input.length; i += 1) {
+    h = (h * 31 + input.charCodeAt(i)) >>> 0;
+  }
+  return h;
+}
+
+export function isKurtiProductName(name: string): boolean {
+  const n = name.toUpperCase();
+  return n.includes('KURTI') || n.includes('KURTA');
+}
+
+export function resolveProductDefaultImage(name: string, category: CategoryId, barcode = ''): string {
+  const n = name.toUpperCase();
+  const h = variantHash(barcode || n);
+
+  if (isKurtiProductName(n)) {
+    return h % 2 === 0 ? PRODUCT_VARIANT_IMAGES.kurtiTeal : PRODUCT_VARIANT_IMAGES.kurtiClassic;
+  }
+  if (n.includes('BLOUSE') && !n.includes('WITH BLOUSE') && !n.includes('WITH OUT BLOUSE') && !n.includes('WITHOUTBLOUSE')) {
+    if (n.includes('GOLD') || n.includes('MAROON') || n.includes('HOT') || n.includes('EMD')) {
+      return PRODUCT_VARIANT_IMAGES.blouseSilkMaroon;
+    }
+    if (n.includes('SILVER') || n.includes('WORK') || n.includes('SILK')) {
+      return PRODUCT_VARIANT_IMAGES.blouseEmerald;
+    }
+    return BLOUSE_VARIANTS[h % BLOUSE_VARIANTS.length];
+  }
+  if (category === 'blouses-linings') {
+    return BLOUSE_VARIANTS[h % BLOUSE_VARIANTS.length];
+  }
+  if (n.includes('NIGHTY') || n.includes('NIGHT DRESS') || category === 'nightwear-lounge') {
+    return NIGHTWEAR_VARIANTS[h % NIGHTWEAR_VARIANTS.length];
+  }
+  if (n.includes('BRA')) {
+    return PRODUCT_VARIANT_IMAGES.innerwearBra;
+  }
+  if (n.includes('SLIP')) {
+    return PRODUCT_VARIANT_IMAGES.innerwearSlip;
+  }
+  if (n.includes('PANTIE') || n.includes('HANDKERCHIEF') || n.includes('PALIN ') || category === 'essentials') {
+    return PRODUCT_VARIANT_IMAGES.innerwearSet;
+  }
+  if (
+    n.includes('INSKIRT') ||
+    n.includes('LEGGIN') ||
+    n.includes('PATTIYALA') ||
+    n.includes('JEGGEN') ||
+    n.includes('PALAZO') ||
+    n.includes('DUPATTA') ||
+    category === 'bottoms-dupattas'
+  ) {
+    if (n.includes('DUPATTA') || n.includes('INSKIRT')) {
+      return PRODUCT_VARIANT_IMAGES.bottomsPairing;
+    }
+    if (n.includes('LEGGIN') || n.includes('PATTIYALA') || n.includes('PALAZO') || n.includes('JEGGEN')) {
+      return PRODUCT_VARIANT_IMAGES.bottomsLeggings;
+    }
+    return BOTTOMS_VARIANTS[h % BOTTOMS_VARIANTS.length];
+  }
+  if (
+    n.includes('WESTERN') ||
+    n.includes('TOPS') ||
+    n.includes('TOP ') ||
+    n === 'TOPS' ||
+    n.includes('FROCK') ||
+    category === 'western-wear'
+  ) {
+    if (n.includes('COTTON') || n.includes('PLAIN') || n.includes('POPCORN') || n.includes('UMBERLA')) {
+      return PRODUCT_VARIANT_IMAGES.topCoral;
+    }
+    return TOP_VARIANTS[h % TOP_VARIANTS.length];
+  }
+  if (category === 'lehengas-ethnic' || n.includes('LEGHANGA') || n.includes('LEHENGA')) {
+    if (n.includes('RED') || n.includes('MAROON') || n.includes('BRIDAL')) return PRODUCT_VARIANT_IMAGES.lehengaCrimson;
+    if (n.includes('IVORY') || n.includes('CREAM') || n.includes('WHITE') || n.includes('GOLD')) return PRODUCT_VARIANT_IMAGES.lehengaIvory;
+    if (n.includes('BLUE') || n.includes('NAVY')) return PRODUCT_VARIANT_IMAGES.lehengaNavy;
+    return LEHENGA_VARIANTS[h % LEHENGA_VARIANTS.length];
+  }
+  if (category === 'cotton-poonam') {
+    if (n.includes('RED') || n.includes('PINK') || n.includes('ROJA') || n.includes('GULAB')) {
+      return PRODUCT_VARIANT_IMAGES.silkMaroon;
+    }
+    if (n.includes('GREEN') || n.includes('CHETTINAD')) {
+      return PRODUCT_VARIANT_IMAGES.silkEmerald;
+    }
+    return COTTON_SAREE_VARIANTS[h % COTTON_SAREE_VARIANTS.length];
+  }
+  if (category === 'silk-pattu' || category === 'designer-sarees') {
+    if (n.includes('RED') || n.includes('MAROON') || n.includes('GULAB') || n.includes('KUM') || n.includes('RUST') || n.includes('BROWN') || n.includes('MIRACHI') || n.includes('BRIDAL')) {
+      return PRODUCT_VARIANT_IMAGES.silkMaroon;
+    }
+    if (n.includes('GREEN') || n.includes('HARIYALI') || n.includes('EMERALD') || n.includes('PEACOCK') || n.includes('MAYIL')) {
+      return PRODUCT_VARIANT_IMAGES.silkEmerald;
+    }
+    if (n.includes('BLUE') || n.includes('SKY') || n.includes('NAVY') || n.includes('ROYAL')) {
+      return PRODUCT_VARIANT_IMAGES.silkRoyalBlue;
+    }
+    if (category === 'silk-pattu') {
+      return SILK_SAREE_VARIANTS[h % SILK_SAREE_VARIANTS.length];
+    }
+    return DESIGNER_SAREE_VARIANTS[h % DESIGNER_SAREE_VARIANTS.length];
+  }
+  return CATEGORY_IMAGES[category];
+}
+
+interface ColorSwatchSeed {
+  name: string;
+  hex: string;
+  imageUrl: string;
+}
+
+function getSwatchPaletteForProduct(name: string, category: CategoryId): ColorSwatchSeed[] {
+  const n = name.toUpperCase();
+  if (isKurtiProductName(n)) {
+    return [
+      { name: 'Peacock Teal', hex: '#0F5C6E', imageUrl: PRODUCT_VARIANT_IMAGES.kurtiTeal },
+      { name: 'Festive Wine', hex: '#8B1E3F', imageUrl: PRODUCT_VARIANT_IMAGES.kurtiClassic },
+    ];
+  }
+  if (
+    (n.includes('BLOUSE') && !n.includes('WITH BLOUSE') && !n.includes('WITH OUT BLOUSE') && !n.includes('WITHOUTBLOUSE')) ||
+    category === 'blouses-linings'
+  ) {
+    return [
+      { name: 'Kalamkari Blue', hex: '#23406E', imageUrl: PRODUCT_VARIANT_IMAGES.blouseKalamkari },
+      { name: 'Bridal Maroon', hex: '#6D1B2A', imageUrl: PRODUCT_VARIANT_IMAGES.blouseSilkMaroon },
+      { name: 'Emerald Zari', hex: '#0B6B4D', imageUrl: PRODUCT_VARIANT_IMAGES.blouseEmerald },
+    ];
+  }
+  if (n.includes('NIGHTY') || n.includes('NIGHT DRESS') || category === 'nightwear-lounge') {
+    return [
+      { name: 'Classic Lounge', hex: '#3B4C66', imageUrl: PRODUCT_VARIANT_IMAGES.nightwearClassic },
+      { name: 'Dusty Lavender', hex: '#9D8BA1', imageUrl: PRODUCT_VARIANT_IMAGES.nightwearPastel },
+      { name: 'Blush Peach', hex: '#E4BBA7', imageUrl: PRODUCT_VARIANT_IMAGES.nightwearPastel },
+    ];
+  }
+  if (n.includes('BRA')) {
+    return [
+      { name: 'Dusty Rose', hex: '#C88E97', imageUrl: PRODUCT_VARIANT_IMAGES.innerwearBra },
+      { name: 'Slate Grey', hex: '#7A8189', imageUrl: PRODUCT_VARIANT_IMAGES.innerwearBra },
+      { name: 'Charcoal Black', hex: '#1E2226', imageUrl: PRODUCT_VARIANT_IMAGES.innerwearBra },
+    ];
+  }
+  if (n.includes('SLIP')) {
+    return [
+      { name: 'Soft Ivory', hex: '#EAE3D2', imageUrl: PRODUCT_VARIANT_IMAGES.innerwearSlip },
+      { name: 'Blush Mauve', hex: '#B59496', imageUrl: PRODUCT_VARIANT_IMAGES.innerwearSlip },
+      { name: 'Deep Navy', hex: '#182A42', imageUrl: PRODUCT_VARIANT_IMAGES.innerwearSlip },
+    ];
+  }
+  if (n.includes('PANTIE') || n.includes('HANDKERCHIEF') || n.includes('PALIN ') || category === 'essentials') {
+    return [
+      { name: 'Blush Pink', hex: '#D3A0A1', imageUrl: PRODUCT_VARIANT_IMAGES.innerwearSet },
+      { name: 'Sage Mint', hex: '#9EB39E', imageUrl: PRODUCT_VARIANT_IMAGES.innerwearSet },
+      { name: 'Pure Ivory', hex: '#EAE5D8', imageUrl: PRODUCT_VARIANT_IMAGES.innerwearSet },
+    ];
+  }
+  if (
+    n.includes('INSKIRT') ||
+    n.includes('LEGGIN') ||
+    n.includes('PATTIYALA') ||
+    n.includes('JEGGEN') ||
+    n.includes('PALAZO') ||
+    n.includes('DUPATTA') ||
+    category === 'bottoms-dupattas'
+  ) {
+    return [
+      { name: 'Wine Maroon', hex: '#5E1929', imageUrl: PRODUCT_VARIANT_IMAGES.bottomsLeggings },
+      { name: 'Mustard Gold', hex: '#B58932', imageUrl: PRODUCT_VARIANT_IMAGES.bottomsLeggings },
+      { name: 'Classic Pairing', hex: '#2B3E50', imageUrl: PRODUCT_VARIANT_IMAGES.bottomsPairing },
+    ];
+  }
+  if (
+    n.includes('WESTERN') ||
+    n.includes('TOPS') ||
+    n.includes('TOP ') ||
+    n === 'TOPS' ||
+    n.includes('FROCK') ||
+    category === 'western-wear'
+  ) {
+    return [
+      { name: 'Midnight Navy', hex: '#1E3A8A', imageUrl: PRODUCT_VARIANT_IMAGES.topNavy },
+      { name: 'Coral Terracotta', hex: '#C2634A', imageUrl: PRODUCT_VARIANT_IMAGES.topCoral },
+      { name: 'Sage Print', hex: '#7F9C84', imageUrl: PRODUCT_VARIANT_IMAGES.topCoral },
+    ];
+  }
+  if (category === 'lehengas-ethnic' || n.includes('LEGHANGA') || n.includes('LEHENGA')) {
+    return [
+      { name: 'Midnight Navy', hex: '#172A4D', imageUrl: PRODUCT_VARIANT_IMAGES.lehengaNavy },
+      { name: 'Bridal Crimson', hex: '#8E1B22', imageUrl: PRODUCT_VARIANT_IMAGES.lehengaCrimson },
+      { name: 'Champagne Ivory', hex: '#D9CBB2', imageUrl: PRODUCT_VARIANT_IMAGES.lehengaIvory },
+    ];
+  }
+  if (category === 'cotton-poonam') {
+    return [
+      { name: 'Soft Pastel', hex: '#D7A8A8', imageUrl: PRODUCT_VARIANT_IMAGES.cottonPoonam },
+      { name: 'Temple Maroon', hex: '#7F1D1D', imageUrl: PRODUCT_VARIANT_IMAGES.silkMaroon },
+      { name: 'Emerald Green', hex: '#047857', imageUrl: PRODUCT_VARIANT_IMAGES.silkEmerald },
+      { name: 'Boutique Rose', hex: '#9F2B55', imageUrl: PRODUCT_VARIANT_IMAGES.designerSaree },
+    ];
+  }
+  if (category === 'designer-sarees') {
+    return [
+      { name: 'Boutique Rose', hex: '#9F2B55', imageUrl: PRODUCT_VARIANT_IMAGES.designerSaree },
+      { name: 'Royal Blue', hex: '#1D4ED8', imageUrl: PRODUCT_VARIANT_IMAGES.silkRoyalBlue },
+      { name: 'Temple Maroon', hex: '#7F1D1D', imageUrl: PRODUCT_VARIANT_IMAGES.silkMaroon },
+      { name: 'Emerald Green', hex: '#047857', imageUrl: PRODUCT_VARIANT_IMAGES.silkEmerald },
+    ];
+  }
+  return [
+    { name: 'Royal Blue', hex: '#1D4ED8', imageUrl: PRODUCT_VARIANT_IMAGES.silkRoyalBlue },
+    { name: 'Temple Maroon', hex: '#7F1D1D', imageUrl: PRODUCT_VARIANT_IMAGES.silkMaroon },
+    { name: 'Emerald Green', hex: '#047857', imageUrl: PRODUCT_VARIANT_IMAGES.silkEmerald },
+  ];
+}
+
+function buildDefaultColorVariants(
+  name: string,
+  category: CategoryId,
+  barcode: string,
+  totalStock: number,
+  primaryImage: string
+) {
+  const palette = getSwatchPaletteForProduct(name, category);
+  // Put the swatch matching the product's primaryImage first so initial card photo and active swatch match 1:1
+  const matchIdx = palette.findIndex((sw) => sw.imageUrl === primaryImage);
+  const rotated =
+    matchIdx > 0
+      ? [...palette.slice(matchIdx), ...palette.slice(0, matchIdx)]
+      : [...palette];
+  const safeTotal = Math.max(0, Math.floor(totalStock));
+  const count = rotated.length;
+  const offset = safeTotal < count ? 0 : variantHash(barcode) % count;
+  const baseQty = Math.floor(safeTotal / count);
+  const rem = safeTotal % count;
+
+  return rotated.map((sw, idx) => {
+    const extra = ((idx - offset + count) % count) < rem ? 1 : 0;
+    const stockQty = safeTotal === 0 ? 0 : baseQty + extra;
+    // If total stock < count, still give the primary swatch >= 1 piece and keep exact sum === safeTotal
+    return {
+      name: sw.name,
+      hex: sw.hex,
+      stockQty,
+      available: stockQty > 0,
+      imageUrl: sw.imageUrl,
+    };
+  });
+}
 
 export const HERO_IMAGE = '/src/assets/images/hero_devitex_silk_1798625996123.jpg';
 
@@ -27,13 +354,13 @@ export interface CategoryMeta {
 export const CATEGORIES: CategoryMeta[] = [
   { id: 'silk-pattu', label: 'Silk & Pattu', labelTa: 'பட்டு & சில்க்', labelHi: 'सिल्क और पट्टू', shortDesc: 'Kanchipuram, Japan silk, Bridal & festive weaves', hasPhoto: true, swatchGradient: 'from-blue-950 via-blue-800 to-indigo-900' },
   { id: 'cotton-poonam', label: 'Cotton & Poonam', labelTa: 'காட்டன் & பூனம்', labelHi: 'कॉटन और पूनम', shortDesc: 'Daily fancy cotton, Chettinad, Mul mul & Poonam', hasPhoto: true, swatchGradient: 'from-sky-900 via-slate-700 to-blue-900' },
-  { id: 'designer-sarees', label: 'Designer Sarees', labelTa: 'டிசைனர் சேலைகள்', labelHi: 'डिज़ाइनर साड़ियाँ', shortDesc: 'Shilpkala, Stone work, Organza & Ready-to-wear', hasPhoto: false, swatchGradient: 'from-indigo-950 via-blue-900 to-slate-800' },
+  { id: 'designer-sarees', label: 'Designer Sarees', labelTa: 'டிசைனர் சேலைகள்', labelHi: 'डिज़ाइनर साड़ियाँ', shortDesc: 'Shilpkala, Stone work, Organza & Ready-to-wear', hasPhoto: true, swatchGradient: 'from-indigo-950 via-blue-900 to-slate-800' },
   { id: 'blouses-linings', label: 'Blouses & Linings', labelTa: 'பிளவுஸ் & லைனிங்', labelHi: 'ब्लाउज़ और लाइनिंग', shortDesc: 'Kalamkari, Embroidery blouses & 80cm/1m linings', hasPhoto: true, swatchGradient: 'from-slate-900 via-blue-950 to-sky-900' },
   { id: 'western-wear', label: 'Western Wear', labelTa: 'வெஸ்டர்ன் உடைகள்', labelHi: 'वेस्टर्न वियर', shortDesc: 'Western tops, kurtis, frocks & 3-piece sets', hasPhoto: true, swatchGradient: 'from-slate-800 via-indigo-900 to-blue-950' },
   { id: 'lehengas-ethnic', label: 'Lehengas & Sets', labelTa: 'லெஹங்கா & செட்', labelHi: 'लहंगा और सेट', shortDesc: 'Festive pleated lehengas & curated combo sets', hasPhoto: true, swatchGradient: 'from-blue-950 via-slate-900 to-amber-950' },
-  { id: 'nightwear-lounge', label: 'Nightwear & Sal', labelTa: 'நைட்டி & லவுஞ்ச்', labelHi: 'नाइटवियर और लाउंज', shortDesc: 'Gold/Silver nighties, feeding nighties & dresses', hasPhoto: false, swatchGradient: 'from-sky-950 via-slate-800 to-blue-950' },
-  { id: 'bottoms-dupattas', label: 'Bottoms & Dupattas', labelTa: 'லெக்கின்ஸ் & துப்பட்டா', labelHi: 'बॉटम्स और दुपट्टा', shortDesc: 'Leggings, palazzos, pattiyalas, inskirts & dupattas', hasPhoto: false, swatchGradient: 'from-slate-900 via-slate-700 to-blue-900' },
-  { id: 'essentials', label: 'Innerwear & Care', labelTa: 'உள்ளாடை & அத்தியாவசியம்', labelHi: 'इनरवियर और एसेंशियल्स', shortDesc: 'Bras, slips, panties & soft cotton handkerchiefs', hasPhoto: false, swatchGradient: 'from-slate-800 via-blue-900 to-slate-900' },
+  { id: 'nightwear-lounge', label: 'Nightwear & Sal', labelTa: 'நைட்டி & லவுஞ்ச்', labelHi: 'नाइटवियर और लाउंज', shortDesc: 'Gold/Silver nighties, feeding nighties & dresses', hasPhoto: true, swatchGradient: 'from-sky-950 via-slate-800 to-blue-950' },
+  { id: 'bottoms-dupattas', label: 'Bottoms & Dupattas', labelTa: 'லெக்கின்ஸ் & துப்பட்டா', labelHi: 'बॉटम्स और दुपट्टा', shortDesc: 'Leggings, palazzos, pattiyalas, inskirts & dupattas', hasPhoto: true, swatchGradient: 'from-slate-900 via-slate-700 to-blue-900' },
+  { id: 'essentials', label: 'Innerwear & Care', labelTa: 'உள்ளாடை & அத்தியாவசியம்', labelHi: 'इनरवियर और एसेंशियल्स', shortDesc: 'Bras, slips, panties & soft cotton handkerchiefs', hasPhoto: true, swatchGradient: 'from-slate-800 via-blue-900 to-slate-900' },
 ];
 
 export const DEFAULT_COUPONS: Coupon[] = [
@@ -593,6 +920,8 @@ function buildDescription(name: string, category: CategoryId, barcode: string): 
 export const PDF_CATALOG: Product[] = RAW_PDF_ROWS.map(([barcode, name, qty, price, featured]) => {
   const category = inferCategory(name);
   const mrp = Math.round(price * 1.18);
+  const imageUrl = resolveProductDefaultImage(name, category, barcode);
+  const colorVariants = buildDefaultColorVariants(name, category, barcode, qty, imageUrl);
   return {
     id: `prod_${barcode}`,
     barcode,
@@ -603,7 +932,8 @@ export const PDF_CATALOG: Product[] = RAW_PDF_ROWS.map(([barcode, name, qty, pri
     stockQty: qty,
     unit: category === 'blouses-linings' && name.includes('CM') ? 'piece' : 'unit',
     description: buildDescription(name.trim(), category, barcode),
-    imageUrl: CATEGORY_IMAGES[category],
+    imageUrl,
+    colorVariants,
     featured: Boolean(featured),
     active: true,
   };

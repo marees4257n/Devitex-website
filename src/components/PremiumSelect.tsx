@@ -14,7 +14,7 @@ interface PremiumSelectProps<T extends string = string> {
   options: PremiumSelectOption<T>[];
   ariaLabel: string;
   icon?: ReactNode;
-  align?: 'left' | 'right';
+  align?: 'left' | 'right' | 'left-mobile';
   size?: 'sm' | 'md';
   fullWidth?: boolean;
   disabled?: boolean;
@@ -99,8 +99,12 @@ export function PremiumSelect<T extends string = string>({
           role="listbox"
           aria-label={ariaLabel}
           className={`absolute ${
-            align === 'right' ? 'right-0' : 'left-0'
-          } mt-2 ${menuMinWidth} w-max max-w-[280px] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#0F172A] shadow-[0_18px_42px_-14px_rgba(15,23,42,0.15)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.6)] p-1.5 z-50 backdrop-blur-md`}
+            align === 'right'
+              ? 'right-0'
+              : align === 'left-mobile'
+              ? 'left-0 sm:left-auto sm:right-0'
+              : 'left-0'
+          } mt-2 ${menuMinWidth} w-max max-w-[min(280px,calc(100vw-2rem))] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#0F172A] shadow-[0_18px_42px_-14px_rgba(15,23,42,0.15)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.6)] p-1.5 z-50 backdrop-blur-md`}
         >
           <div className="space-y-0.5 max-h-72 overflow-y-auto">
             {options.map((opt) => {

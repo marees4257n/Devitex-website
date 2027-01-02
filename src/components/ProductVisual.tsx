@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CATEGORY_IMAGES, CATEGORY_MAP } from '../data/pdfCatalog';
+import { CATEGORY_MAP, resolveProductDefaultImage } from '../data/pdfCatalog';
 import type { Product } from '../types';
 
 interface ProductVisualProps {
@@ -30,6 +30,10 @@ function hashBarcode(barcode: string): number {
   return hash;
 }
 
+function isBundledCategoryImage(url: string): boolean {
+  return url.startsWith('/src/assets/images/cat_') || url.startsWith('/src/assets/images/var_');
+}
+
 export function ProductVisual({
   product,
   className = 'aspect-[4/3]',
@@ -43,9 +47,13 @@ export function ProductVisual({
   const prevKeyRef = useRef<string | undefined>(transitionKey);
   const cat = CATEGORY_MAP.get(product.category);
   const overrideSrc = (imageUrlOverride || '').trim();
-  const src = overrideSrc || product.imageUrl || CATEGORY_IMAGES[product.category];
+  const productImg = (product.imageUrl || '').trim();
+  const resolvedDefault = resolveProductDefaultImage(product.name, product.category, product.barcode);
+  const src =
+    overrideSrc ||
+    (productImg && !isBundledCategoryImage(productImg) ? productImg : resolvedDefault);
   const allowPhoto = Boolean(forcePhoto || product.featured || product.isOverride);
-  const hasCustomPhoto = Boolean(overrideSrc || (product.imageUrl && product.imageUrl.trim()));
+  const hasCustomPhoto = Boolean(overrideSrc || productImg || resolvedDefault);
   const showPhoto = Boolean(
     src && !imgFailed && (hasCustomPhoto || (allowPhoto && cat?.hasPhoto))
   );
@@ -75,6 +83,13 @@ export function ProductVisual({
           className={`w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] ${animClass}`}
           loading="lazy"
         />
+        {colorTintHex && !overrideSrc && (
+          <div
+            aria-hidden="true"
+            style={{ backgroundColor: colorTintHex }}
+            className="pointer-events-none absolute inset-0 opacity-28 mix-blend-color transition-colors duration-300"
+          />
+        )}
       </div>
     );
   }

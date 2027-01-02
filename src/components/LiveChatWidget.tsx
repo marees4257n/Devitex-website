@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { MessageSquare, RefreshCw, Send, X } from 'lucide-react';
+import { SILK_EASE, SPRING_CRISP, SPRING_SOFT } from './MotionPrimitives';
 import type { User } from 'firebase/auth';
 import {
   ensureCustomerChatThread,
@@ -155,12 +157,19 @@ export function LiveChatWidget({ user, onSignIn, label, openRequestKey = 0 }: Li
 
   return (
     <div className="fixed bottom-5 right-5 z-40">
-      {open ? (
-        <div
-          role="dialog"
-          aria-label={`DEVITEX ${label}`}
-          className="w-[348px] max-w-[calc(100vw-2.5rem)] h-[450px] rounded-2xl bg-[#FFFFFF] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] shadow-[0_20px_48px_-16px_rgba(15,23,42,0.22)] flex flex-col overflow-hidden"
-        >
+      <AnimatePresence mode="wait" initial={false}>
+        {open ? (
+          <motion.div
+            key="chat-dialog"
+            role="dialog"
+            aria-label={`DEVITEX ${label}`}
+            initial={{ opacity: 0, scale: 0.88, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.88, y: 18 }}
+            transition={SPRING_SOFT}
+            style={{ transformOrigin: 'bottom right' }}
+            className="w-[348px] max-w-[calc(100vw-2.5rem)] h-[450px] rounded-2xl bg-[#FFFFFF] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] shadow-[0_20px_48px_-16px_rgba(15,23,42,0.22)] flex flex-col overflow-hidden"
+          >
           <div className="px-4 py-3.5 bg-[#1D4ED8] dark:bg-[#2563EB] text-white flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-sm font-semibold truncate">DEVITEX {label}</p>
@@ -222,16 +231,21 @@ export function LiveChatWidget({ user, onSignIn, label, openRequestKey = 0 }: Li
                       Ask about saree availability, bulk pricing, delivery slots, or payment confirmation.
                     </p>
                     <div className="flex flex-col gap-1.5">
-                      {QUICK_FAQS.map((q) => (
-                        <button
+                      {QUICK_FAQS.map((q, idx) => (
+                        <motion.button
                           key={q}
                           type="button"
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.3, delay: idx * 0.06, ease: SILK_EASE }}
+                          whileHover={{ x: 3 }}
+                          whileTap={{ scale: 0.98 }}
                           disabled={sending || connecting}
                           onClick={() => handleSend(q)}
                           className="text-left text-xs px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#0F172A] hover:border-[#1D4ED8]/60 hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {q}
-                        </button>
+                        </motion.button>
                       ))}
                     </div>
                   </div>
@@ -239,8 +253,11 @@ export function LiveChatWidget({ user, onSignIn, label, openRequestKey = 0 }: Li
                   messages.map((m) => {
                     const isCustomer = m.senderRole === 'customer';
                     return (
-                      <div
+                      <motion.div
                         key={m.id}
+                        initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={SPRING_CRISP}
                         className={`max-w-[82%] p-3 rounded-2xl text-xs leading-relaxed break-words ${
                           isCustomer
                             ? 'ml-auto bg-[#1D4ED8] dark:bg-[#2563EB] text-white'
@@ -249,7 +266,7 @@ export function LiveChatWidget({ user, onSignIn, label, openRequestKey = 0 }: Li
                       >
                         <p className="font-medium text-[10px] opacity-75 mb-0.5">{m.senderName}</p>
                         <p>{m.text}</p>
-                      </div>
+                      </motion.div>
                     );
                   })
                 )}
@@ -271,29 +288,40 @@ export function LiveChatWidget({ user, onSignIn, label, openRequestKey = 0 }: Li
                   aria-label="Support chat message"
                   className="flex-1 px-4 py-2 text-xs rounded-full bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25 focus:border-[#1D4ED8]"
                 />
-                <button
+                <motion.button
                   type="submit"
+                  whileHover={{ scale: 1.07 }}
+                  whileTap={{ scale: 0.92 }}
+                  transition={SPRING_CRISP}
                   disabled={sending || !draft.trim()}
                   aria-label="Send message"
-                  className="p-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:opacity-40 transition-all cursor-pointer shrink-0"
+                  className="p-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:opacity-40 transition-colors cursor-pointer shrink-0"
                 >
                   <Send className="w-4 h-4" />
-                </button>
+                </motion.button>
               </form>
             </>
           )}
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={handleLauncherClick}
-          aria-label={`Open ${label}`}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold shadow-[0_12px_26px_-10px_rgba(15,23,42,0.28)] hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-200 cursor-pointer"
-        >
-          <MessageSquare className="w-4 h-4" />
-          <span>{label}</span>
-        </button>
-      )}
+          </motion.div>
+        ) : (
+          <motion.button
+            key="chat-launcher"
+            type="button"
+            onClick={handleLauncherClick}
+            aria-label={`Open ${label}`}
+            initial={{ opacity: 0, scale: 0.84, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.84, y: 10 }}
+            whileHover={{ scale: 1.05, y: -2 }}
+            whileTap={{ scale: 0.95 }}
+            transition={SPRING_CRISP}
+            className="btn-silk-shimmer inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold shadow-[0_12px_26px_-10px_rgba(15,23,42,0.28)] cursor-pointer"
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span>{label}</span>
+          </motion.button>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

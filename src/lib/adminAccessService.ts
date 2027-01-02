@@ -27,6 +27,7 @@ import {
   emailToAdminDocId,
   evaluateAdminAccessState,
   normalizeAdminEmail,
+  resolveCurrentOwnerEmail,
 } from '../utils/adminAccess';
 import { ADMIN_EMAIL, db, googleProvider } from './firebase';
 
@@ -81,16 +82,62 @@ export async function resolveAdminAccess(user: User | null): Promise<AdminAccess
   });
 }
 
-export async function fetchBootstrapOwnerStatus(): Promise<{ transferred: boolean; ownerEmail: string }> {
+export async function fetchBootstrapOwnerStatus(): Promise<{
+  transferred: boolean;
+  ownerEmail: string;
+  initialOwnerEmail: string;
+}> {
+  const initialOwnerEmail = normalizeAdminEmail(ADMIN_EMAIL);
   try {
     const metaSnap = await getDoc(doc(db, 'adminMeta', 'bootstrap'));
+    const transferred = metaSnap.exists() ? Boolean(metaSnap.data().initialOwnerTransferred) : false;
+    let ownerEmail = transferred ? '' : initialOwnerEmail;
+
+    if (transferred && metaSnap.exists()) {
+      const newOwnerDocId = typeof metaSnap.data().newOwnerDocId === 'string'
+        ? metaSnap.data().newOwnerDocId
+        : '';
+      if (newOwnerDocId) {
+        try {
+          const ownerSnap = await getDoc(doc(db, 'adminMembers', newOwnerDocId));
+          if (ownerSnap.exists()) {
+            const oData = ownerSnap.data();
+            if (oData.active && oData.role === 'owner' && typeof oData.email === 'string') {
+              ownerEmail = normalizeAdminEmail(oData.email);
+            }
+          }
+        } catch {
+          // fall through to member list scan
+        }
+      }
+    }
+
+    if (!ownerEmail) {
+      try {
+        const members = await fetchAdminMembers();
+        ownerEmail = resolveCurrentOwnerEmail({
+          members,
+          bootstrapTransferred: transferred,
+          initialOwnerEmail,
+        });
+      } catch {
+        // leave empty if unreadable
+      }
+    }
+
     return {
-      transferred: metaSnap.exists() ? Boolean(metaSnap.data().initialOwnerTransferred) : false,
-      ownerEmail: normalizeAdminEmail(ADMIN_EMAIL),
+      transferred,
+      ownerEmail,
+      initialOwnerEmail,
     };
   } catch {
-    return { transferred: false, ownerEmail: normalizeAdminEmail(ADMIN_EMAIL) };
+    return { transferred: false, ownerEmail: initialOwnerEmail, initialOwnerEmail };
   }
+}
+
+export async function fetchCurrentOwnerEmail(): Promise<string> {
+  const status = await fetchBootstrapOwnerStatus();
+  return status.ownerEmail;
 }
 
 export async function fetchAdminMembers(): Promise<AdminMemberRecord[]> {
@@ -223,11 +270,14 @@ export async function revokeAdminRole(params: {
     fetchBootstrapOwnerStatus(),
   ]);
   const targetRole = targetSnap.exists() && targetSnap.data().role === 'owner' ? 'owner' : 'admin';
+  const currentOwnerEmail = normalizeAdminEmail(bootstrap.ownerEmail || '');
+  const isInitialProtected =
+    !bootstrap.transferred && targetEmail === normalizeAdminEmail(bootstrap.initialOwnerEmail);
   if (
-    (targetRole === 'owner' || (targetEmail === bootstrap.ownerEmail && !bootstrap.transferred)) &&
-    actorEmail !== bootstrap.ownerEmail
+    (targetRole === 'owner' || isInitialProtected) &&
+    (!currentOwnerEmail || actorEmail !== currentOwnerEmail)
   ) {
-    throw new Error('Co-Admins cannot remove or revoke the Original / Owner Admin.');
+    throw new Error('Co-Admins cannot remove or revoke the current Owner Admin.');
   }
 
   const batch = writeBatch(db);

@@ -79,6 +79,31 @@ export function isProtectedOwnerTarget(input: {
   return input.targetExistingRole === 'owner' || target === initial;
 }
 
+/**
+ * Resolves the real currently active Owner Admin email after any ownership transfers.
+ * Prefers the latest active member record with `role === 'owner'`, falling back to
+ * the bootstrap initial owner only while `bootstrapTransferred` is false.
+ */
+export function resolveCurrentOwnerEmail(input: {
+  members: ReadonlyArray<Pick<AdminMemberRecord, 'email' | 'role' | 'active'> & { updatedAt?: string }>;
+  bootstrapTransferred: boolean;
+  initialOwnerEmail: string;
+}): string {
+  const activeOwners = input.members.filter((m) => m.active && m.role === 'owner' && m.email);
+  if (activeOwners.length > 0) {
+    const sorted = [...activeOwners].sort((a, b) => {
+      const ta = a.updatedAt ? Date.parse(a.updatedAt) : 0;
+      const tb = b.updatedAt ? Date.parse(b.updatedAt) : 0;
+      return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+    });
+    return normalizeAdminEmail(sorted[0].email);
+  }
+  if (!input.bootstrapTransferred && input.initialOwnerEmail) {
+    return normalizeAdminEmail(input.initialOwnerEmail);
+  }
+  return '';
+}
+
 export interface ValidateAdminActionInput {
   action: AdminActionType;
   actorEmail: string;

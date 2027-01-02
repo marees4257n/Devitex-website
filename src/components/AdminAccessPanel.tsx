@@ -35,6 +35,7 @@ import type {
 import {
   normalizeAdminEmail,
   PRIMARY_ADMIN_EMAIL,
+  resolveCurrentOwnerEmail,
   validateAdminActionInput,
   type AdminActionType,
 } from '../utils/adminAccess';
@@ -76,9 +77,14 @@ export function AdminAccessPanel({
 }: AdminAccessPanelProps) {
   const [members, setMembers] = useState<AdminMemberRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogRecord[]>([]);
-  const [bootstrapOwner, setBootstrapOwner] = useState<{ transferred: boolean; ownerEmail: string }>({
+  const [bootstrapOwner, setBootstrapOwner] = useState<{
+    transferred: boolean;
+    ownerEmail: string;
+    initialOwnerEmail: string;
+  }>({
     transferred: false,
     ownerEmail: PRIMARY_ADMIN_EMAIL,
+    initialOwnerEmail: PRIMARY_ADMIN_EMAIL,
   });
   const [loading, setLoading] = useState(true);
 
@@ -118,7 +124,11 @@ export function AdminAccessPanel({
       const [mList, aList, boot] = await Promise.all([
         fetchAdminMembers().catch(() => []),
         fetchAdminAuditLogs().catch(() => []),
-        fetchBootstrapOwnerStatus().catch(() => ({ transferred: false, ownerEmail: PRIMARY_ADMIN_EMAIL })),
+        fetchBootstrapOwnerStatus().catch(() => ({
+          transferred: false,
+          ownerEmail: PRIMARY_ADMIN_EMAIL,
+          initialOwnerEmail: PRIMARY_ADMIN_EMAIL,
+        })),
       ]);
       setMembers(mList);
       setAuditLogs(aList);
@@ -150,6 +160,16 @@ export function AdminAccessPanel({
   }, [pending, busy]);
 
   const activeMembers = useMemo(() => members.filter((m) => m.active), [members]);
+  const currentOwnerEmail = useMemo(() => {
+    const resolved = resolveCurrentOwnerEmail({
+      members: activeMembers,
+      bootstrapTransferred: bootstrapOwner.transferred,
+      initialOwnerEmail: bootstrapOwner.initialOwnerEmail || PRIMARY_ADMIN_EMAIL,
+    });
+    if (resolved) return resolved;
+    if (bootstrapOwner.ownerEmail) return normalizeAdminEmail(bootstrapOwner.ownerEmail);
+    return adminAccess.isOwner ? actorEmail : '';
+  }, [activeMembers, bootstrapOwner, adminAccess.isOwner, actorEmail]);
 
   const openConfirm = (state: PendingConfirmState) => {
     setConfirmPassword('');
@@ -172,7 +192,7 @@ export function AdminAccessPanel({
       actorIsOwner: adminAccess.isOwner,
       targetEmail: grantEmail,
       targetExistingRole: existingMember?.active ? existingMember.role : null,
-      initialOwnerEmail: bootstrapOwner.transferred ? '' : bootstrapOwner.ownerEmail,
+      initialOwnerEmail: currentOwnerEmail || (bootstrapOwner.transferred ? '' : bootstrapOwner.initialOwnerEmail),
     });
     if (!check.ok) {
       onNotify(check.error, 'error');
@@ -196,7 +216,7 @@ export function AdminAccessPanel({
       actorIsOwner: adminAccess.isOwner,
       targetEmail: member.email,
       targetExistingRole: member.role,
-      initialOwnerEmail: bootstrapOwner.transferred ? '' : bootstrapOwner.ownerEmail,
+      initialOwnerEmail: currentOwnerEmail || (bootstrapOwner.transferred ? '' : bootstrapOwner.initialOwnerEmail),
     });
     if (!check.ok) {
       onNotify(check.error, 'error');
@@ -283,6 +303,11 @@ export function AdminAccessPanel({
     setTransferNote('');
     setTransferAck(false);
     setPending(null);
+    setBootstrapOwner((prev) => ({
+      ...prev,
+      transferred: true,
+      ownerEmail: newOwner,
+    }));
     onOwnershipTransferred(newOwner);
   };
 
@@ -417,7 +442,7 @@ export function AdminAccessPanel({
             <h3 className="text-sm font-semibold">Give Admin Access to Another ID</h3>
           </div>
           <p className="text-xs text-[#64748B] leading-relaxed">
-            The selected email will get full Co-Admin access to the Admin Dashboard (products, inventory, orders, invoices, coupons, customers &amp; chats) once they sign in with a verified account. Co-Admins cannot remove or modify the Original / Owner Admin.
+            The selected email will get full Co-Admin access to the Admin Dashboard (products, inventory, orders, invoices, coupons, customers &amp; chats) once they sign in with a verified account. Co-Admins cannot remove or modify the current Owner Admin.
           </p>
           <label className="block space-y-1 text-xs">
             <span className="font-medium text-[#475569] dark:text-[#94A3B8]">New Admin Email ID *</span>
@@ -460,7 +485,17 @@ export function AdminAccessPanel({
             <h3 className="text-sm font-semibold">Transfer Admin & Become Normal User</h3>
           </div>
           <p className="text-xs text-amber-900/80 dark:text-amber-200/80 leading-relaxed">
-            Hands full Owner Admin control to the new email ID and immediately converts your current account ({actorEmail}) into a regular customer account.
+            {adminAccess.isOwner ? (
+              <>
+                Hands full Owner Admin control to the new email ID and immediately converts your current account (
+                <strong className="font-mono-num">{currentOwnerEmail || actorEmail}</strong>) into a regular customer account.
+              </>
+            ) : (
+              <>
+                Hands full Owner Admin control to the new email ID and immediately converts the current Owner Admin account (
+                <strong className="font-mono-num">{currentOwnerEmail || 'Owner Admin'}</strong>) into a regular customer account.
+              </>
+            )}
           </p>
 
           {!adminAccess.isOwner ? (
@@ -527,8 +562,9 @@ export function AdminAccessPanel({
               : `${
                   activeMembers.length +
                   (!bootstrapOwner.transferred &&
+                  bootstrapOwner.initialOwnerEmail &&
                   !activeMembers.some(
-                    (m) => normalizeAdminEmail(m.email) === normalizeAdminEmail(bootstrapOwner.ownerEmail)
+                    (m) => normalizeAdminEmail(m.email) === normalizeAdminEmail(bootstrapOwner.initialOwnerEmail)
                   )
                     ? 1
                     : 0)
@@ -537,22 +573,23 @@ export function AdminAccessPanel({
         </div>
         <div className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B] text-xs">
           {!bootstrapOwner.transferred &&
+            bootstrapOwner.initialOwnerEmail &&
             !activeMembers.some(
-              (m) => normalizeAdminEmail(m.email) === normalizeAdminEmail(bootstrapOwner.ownerEmail)
+              (m) => normalizeAdminEmail(m.email) === normalizeAdminEmail(bootstrapOwner.initialOwnerEmail)
             ) && (
               <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-mono-num font-medium text-[#0F172A] dark:text-[#F8FAFC]">
-                    {bootstrapOwner.ownerEmail}{' '}
-                    {normalizeAdminEmail(bootstrapOwner.ownerEmail) === actorEmail && (
+                    {bootstrapOwner.initialOwnerEmail}{' '}
+                    {normalizeAdminEmail(bootstrapOwner.initialOwnerEmail) === actorEmail && (
                       <span className="text-[#94A3B8] font-sans">(You)</span>
                     )}
                   </p>
-                  <p className="text-[11px] text-[#64748B]">Original store owner · Cannot be removed by Co-Admins</p>
+                  <p className="text-[11px] text-[#64748B]">Current Owner Admin · Cannot be removed by Co-Admins</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-1 rounded bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1D4ED8] dark:text-[#93C5FD] font-semibold uppercase tracking-wide text-[10px]">
-                    Original Owner
+                    Owner Admin
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#E2E8F0] dark:border-[#334155] text-[#64748B] text-[10px] font-medium">
                     <Lock className="w-3 h-3" />
@@ -566,7 +603,7 @@ export function AdminAccessPanel({
             const isSelf = normalizeAdminEmail(m.email) === actorEmail;
             const isProtectedInitial =
               !bootstrapOwner.transferred &&
-              normalizeAdminEmail(m.email) === normalizeAdminEmail(bootstrapOwner.ownerEmail);
+              normalizeAdminEmail(m.email) === normalizeAdminEmail(bootstrapOwner.initialOwnerEmail);
             const isProtectedOwner = m.role === 'owner' || isProtectedInitial;
             const canRevoke = !isSelf && (!isProtectedOwner || adminAccess.isOwner);
             return (
@@ -577,7 +614,7 @@ export function AdminAccessPanel({
                   </p>
                   <p className="text-[11px] text-[#64748B]">
                     {isProtectedOwner
-                      ? 'Original store owner · Protected from Co-Admin removal'
+                      ? 'Current Owner Admin · Protected from Co-Admin removal'
                       : `${m.note ? `${m.note} · ` : ''}Added ${formatDateTime(m.updatedAt)}`}
                   </p>
                 </div>

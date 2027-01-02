@@ -1,6 +1,7 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { browserLocalPersistence, onAuthStateChanged, setPersistence, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { Heart, ShoppingBag, Tag } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { Check, Heart, ShoppingBag, Tag } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AtelierMarqueeRibbon, SignatureCollectionsGrid } from './components/AtelierLookbook';
 import { AuthModal, type AuthMode } from './components/AuthModal';
@@ -13,6 +14,19 @@ import { HeroShowcase } from './components/HeroShowcase';
 import { InfoPagesModal } from './components/InfoPagesModal';
 import { InvoiceModal } from './components/InvoiceModal';
 import { LiveChatWidget } from './components/LiveChatWidget';
+import {
+  AmbientSilkBackdrop,
+  AnimatedCounter,
+  AnimatedToast,
+  RevealOnScroll,
+  ScrollProgressRail,
+  SILK_EASE,
+  SPRING_CRISP,
+} from './components/MotionPrimitives';
+import { ActionFXProvider, useActionFX } from './components/ActionEffects';
+import { FloralLineArt, GoldDustCanvas } from './components/LuxuryMotionLayer';
+import { SilkOpeningCurtain } from './components/SilkOpeningCurtain';
+import { useCinematicScroll } from './hooks/useCinematicScroll';
 import { NotificationsDrawer } from './components/NotificationsDrawer';
 import { PremiumSelect } from './components/PremiumSelect';
 import { ProductDetailModal } from './components/ProductDetailModal';
@@ -145,23 +159,56 @@ const StoreProductCard = memo(function StoreProductCard({
     }
   }, [selectableSizes, selectedSize]);
 
+  const { triggerFlyToBag, triggerHeartBlast } = useActionFX();
+  const [justAdded, setJustAdded] = useState(false);
+  const [heartBurst, setHeartBurst] = useState(0);
+  const addedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (addedTimerRef.current !== null) window.clearTimeout(addedTimerRef.current);
+    };
+  }, []);
+
   const activeSize = selectableSizes.length > 0 ? selectedSize || selectableSizes[0] : undefined;
   const cardStock = selectedVariant ? getColorVariantStock(selectedVariant) : product.stockQty;
   const inStock = selectedVariant ? isColorVariantAvailable(selectedVariant) : product.stockQty > 0;
   const activeColorPhoto = selectedVariant?.imageUrl?.trim() || undefined;
 
+  const triggerAddClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    triggerFlyToBag({
+      sourceEl: e.currentTarget,
+      imageUrl: activeColorPhoto || product.imageUrl,
+      label: product.name,
+      accentColor: selectedVariant?.hex || '#1D4ED8',
+    });
+    onAddToCart(product, selectedVariant, activeSize);
+    setJustAdded(true);
+    if (addedTimerRef.current !== null) window.clearTimeout(addedTimerRef.current);
+    addedTimerRef.current = window.setTimeout(() => setJustAdded(false), 1150);
+  };
+
   return (
-    <article className="group bg-[#FFFFFF] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#93C5FD] dark:hover:border-[#2563EB]/60 rounded-2xl overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_36px_-18px_rgba(15,23,42,0.15)]">
+    <motion.article
+      layout="position"
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 'some' }}
+      whileHover={{ y: -5 }}
+      transition={{ duration: 0.42, ease: SILK_EASE }}
+      className="group bg-[#FFFFFF] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#93C5FD] dark:hover:border-[#2563EB]/60 rounded-2xl overflow-hidden flex flex-col transition-shadow duration-300 hover:shadow-[0_20px_42px_-18px_rgba(29,78,216,0.18)]"
+    >
       <button
         type="button"
         onClick={() => onOpen(product)}
+        data-cinema-silk-mask
         className="text-left block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] dark:focus-visible:ring-[#60A5FA] cursor-pointer overflow-hidden"
       >
         <ProductVisual
           product={product}
           imageUrlOverride={activeColorPhoto}
           transitionKey={selectedVariant ? `${product.id}_${selectedVariant.name}` : undefined}
-          colorTintHex={selectedVariant && !product.imageUrl && !activeColorPhoto ? selectedVariant.hex : undefined}
+          colorTintHex={selectedVariant && !activeColorPhoto ? selectedVariant.hex : undefined}
           className="aspect-[4/3] w-full transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />
       </button>
@@ -277,34 +324,91 @@ const StoreProductCard = memo(function StoreProductCard({
         </div>
 
         <div className="flex items-center gap-2 pt-3 border-t border-[#F1F5F9] dark:border-[#1E293B]">
-          <button
+          <motion.button
             type="button"
             disabled={!inStock}
-            onClick={() => onAddToCart(product, selectedVariant, activeSize)}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-[#0F172A] dark:bg-[#2563EB] hover:bg-[#1D4ED8] dark:hover:bg-[#3B82F6] disabled:bg-[#F1F5F9] dark:disabled:bg-[#1E293B] disabled:text-[#94A3B8] text-white dark:text-white text-[11px] uppercase tracking-[0.09em] font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.28)] active:scale-[0.97] cursor-pointer whitespace-nowrap"
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            {inStock ? addToCartLabel : selectedVariant ? 'Not Available' : outOfStockLabel}
-          </button>
-          <button
-            type="button"
-            onClick={() => onToggleWishlist(product)}
-            aria-label={`${isSaved ? 'Remove' : 'Add'} ${product.name} ${isSaved ? 'from' : 'to'} wishlist`}
-            className={`p-2.5 rounded-full border transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${
-              isSaved
-                ? 'border-[#1D4ED8] bg-[#F1F5F9] dark:border-[#60A5FA] dark:bg-[#2563EB]/20 text-[#1D4ED8] dark:text-[#60A5FA]'
-                : 'border-[#E2E8F0] dark:border-[#1E293B] text-[#64748B] dark:text-[#94A3B8] hover:border-[#1D4ED8]/60 hover:bg-[#F1F5F9] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA]'
+            whileTap={inStock ? { scale: 0.94 } : undefined}
+            onClick={triggerAddClick}
+            className={`relative flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full btn-silk-shimmer text-white dark:text-white text-[11px] uppercase tracking-[0.09em] font-semibold transition-colors duration-200 hover:shadow-[0_10px_22px_-8px_rgba(29,78,216,0.38)] disabled:bg-[#F1F5F9] dark:disabled:bg-[#1E293B] disabled:text-[#94A3B8] cursor-pointer whitespace-nowrap overflow-hidden ${
+              justAdded
+                ? 'bg-emerald-600 dark:bg-emerald-600'
+                : 'bg-[#0F172A] dark:bg-[#2563EB] hover:bg-[#1D4ED8] dark:hover:bg-[#3B82F6]'
             }`}
           >
-            <Heart className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
-          </button>
+            <AnimatePresence mode="wait" initial={false}>
+              {justAdded ? (
+                <motion.span
+                  key="added"
+                  initial={{ opacity: 0, y: 8, scale: 0.88 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={SPRING_CRISP}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  Added
+                </motion.span>
+              ) : (
+                <motion.span
+                  key="idle"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.16, ease: SILK_EASE }}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  {inStock ? addToCartLabel : selectedVariant ? 'Not Available' : outOfStockLabel}
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </motion.button>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.82 }}
+            onClick={(e) => {
+              if (!isSaved) {
+                const rect = e.currentTarget.getBoundingClientRect();
+                triggerHeartBlast({
+                  x: rect.left + rect.width / 2,
+                  y: rect.top + rect.height / 2,
+                });
+                setHeartBurst((n) => n + 1);
+              }
+              onToggleWishlist(product);
+            }}
+            aria-label={`${isSaved ? 'Remove' : 'Add'} ${product.name} ${isSaved ? 'from' : 'to'} wishlist`}
+            className={`relative p-2.5 rounded-full border transition-colors duration-200 cursor-pointer ${
+              isSaved
+                ? 'border-rose-300 bg-rose-50 dark:border-rose-700/70 dark:bg-rose-950/35 text-rose-600 dark:text-rose-400'
+                : 'border-[#E2E8F0] dark:border-[#1E293B] text-[#64748B] dark:text-[#94A3B8] hover:border-rose-300 hover:bg-rose-50/70 hover:text-rose-500 dark:hover:bg-rose-950/25 dark:hover:text-rose-400'
+            }`}
+          >
+            {heartBurst > 0 && (
+              <span
+                key={heartBurst}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-full border-2 border-rose-500 animate-ring-burst"
+              />
+            )}
+            <motion.span
+              key={isSaved ? 'saved' : 'unsaved'}
+              initial={{ scale: isSaved ? 1.45 : 0.72 }}
+              animate={{ scale: 1 }}
+              transition={SPRING_CRISP}
+              className="block"
+            >
+              <Heart className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
+            </motion.span>
+          </motion.button>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 });
 
 export default function App() {
+  const storeRootRef = useRef<HTMLDivElement>(null);
   const [isAdminPortal, setIsAdminPortal] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.location.hash.startsWith('#/admin')
   );
@@ -407,6 +511,8 @@ export default function App() {
 
   const t = TRANSLATIONS[language];
   const isAdmin = adminAccess.isAdmin;
+
+  useCinematicScroll(storeRootRef, `${activeTab}-${isAdminPortal ? 'admin' : 'store'}`);
 
   const scrollToOurDetails = () => {
     const el = document.getElementById('our-details');
@@ -618,22 +724,26 @@ export default function App() {
     return map;
   }, [products]);
 
-  // Instant dropdown matches for the Header search bar (exact barcode & prefix hits first)
+  // Instant dropdown matches for the Header search bar (exact barcode & name hits first)
   const quickSearch = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return { items: [] as Product[], total: 0 };
     const exact: Product[] = [];
+    const nameMatch: Product[] = [];
     const partial: Product[] = [];
     for (const p of products) {
       const hay = searchIndexMap.get(p.id) || '';
       if (!hay.includes(q)) continue;
-      if (p.barcode.toLowerCase().startsWith(q) || p.name.toLowerCase().startsWith(q)) {
+      const lowerName = p.name.toLowerCase();
+      if (p.barcode.toLowerCase().startsWith(q) || lowerName.startsWith(q)) {
         exact.push(p);
+      } else if (lowerName.includes(q)) {
+        nameMatch.push(p);
       } else {
         partial.push(p);
       }
     }
-    const merged = exact.concat(partial);
+    const merged = exact.concat(nameMatch, partial);
     return { items: merged.slice(0, 6), total: merged.length };
   }, [products, searchIndexMap, searchQuery]);
 
@@ -885,7 +995,8 @@ export default function App() {
   // STRICT ROLE SEPARATION: Admin Portal renders completely isolated from Customer Storefront!
   if (isAdminPortal) {
     return (
-      <>
+      <MotionConfig reducedMotion="user">
+        <ScrollProgressRail />
         <AdminDashboard
           products={products}
           allProductsIncludingHidden={allProductsIncludingHidden}
@@ -955,27 +1066,18 @@ export default function App() {
             setInvoicePosBill(null);
           }}
         />
-        {toast && (
-          <div
-            role="status"
-            aria-live="polite"
-            className={`fixed bottom-5 right-5 z-50 px-5 py-2.5 rounded-full text-xs font-semibold shadow-[0_14px_30px_-10px_rgba(15,23,42,0.25)] border ${
-              toast.tone === 'success'
-                ? 'bg-emerald-700 text-white border-emerald-600'
-                : toast.tone === 'error'
-                ? 'bg-rose-700 text-white border-rose-600'
-                : 'bg-[#0F172A] text-[#F8FAFC] border-[#334155]'
-            }`}
-          >
-            {toast.message}
-          </div>
-        )}
-      </>
+        <AnimatedToast toast={toast} positionClass="bottom-5 right-5" adminStyle />
+      </MotionConfig>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#020617] text-[#0F172A] dark:text-[#F8FAFC]">
+    <MotionConfig reducedMotion="user">
+    <ActionFXProvider>
+    <SilkOpeningCurtain />
+    <ScrollProgressRail />
+    <GoldDustCanvas />
+    <div ref={storeRootRef} className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#020617] text-[#0F172A] dark:text-[#F8FAFC]">
       <Header
         activeTab={activeTab}
         onSelectTab={(nextTab) => {
@@ -1027,44 +1129,90 @@ export default function App() {
       />
 
       <main className="flex-1">
+        <AnimatePresence mode="wait">
         {activeTab === 'store' && (
-          <>
+          <motion.div
+            key="tab-store"
+            initial={{ opacity: 0, y: 14, scale: 0.994 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -12, scale: 0.994 }}
+            transition={{ duration: 0.38, ease: SILK_EASE }}
+          >
             {/* Editorial Textile Campaign Hero */}
-            <section className="bg-[#F8FAFC] dark:bg-[#020617]">
-              <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 pt-8 pb-12 lg:pt-12 lg:pb-16">
+            <section data-cinema-hero className="relative overflow-hidden bg-[#F8FAFC] dark:bg-[#020617]">
+              <AmbientSilkBackdrop />
+              <FloralLineArt
+                variant="hero"
+                className="pointer-events-none absolute -bottom-10 -left-8 w-64 sm:w-80 h-auto z-0 opacity-85"
+              />
+              <div className="relative z-10 w-full px-4 sm:px-6 lg:px-10 xl:px-14 pt-8 pb-12 lg:pt-12 lg:pb-16">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-                  <div className="lg:col-span-5 flex flex-col justify-center space-y-7">
+                  <div data-cinema-hero-copy className="lg:col-span-5 flex flex-col justify-center space-y-7">
                     <div className="space-y-4">
-                      <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#1D4ED8] dark:text-[#60A5FA]">
+                      <motion.p
+                        initial={{ opacity: 0, y: 14 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.5, ease: SILK_EASE }}
+                        className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#1D4ED8] dark:text-[#60A5FA]"
+                      >
                         {language === 'ta' ? 'தேவிடெக்ஸ் · பெண்கள் ஃபேஷன்' : "DEVITEX · Women's Style Corner"}
-                      </p>
-                      <h1
-                        className="font-display text-4xl sm:text-5xl lg:text-[4rem] xl:text-[4.5rem] font-semibold leading-[1.02] tracking-tight text-[#0F172A] dark:text-[#F8FAFC]"
+                      </motion.p>
+                      <motion.h1
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.62, delay: 0.08, ease: SILK_EASE }}
+                        className="font-display text-4xl sm:text-5xl lg:text-[3.75rem] xl:text-[4.25rem] font-bold leading-[1.04] tracking-[-0.025em] zari-text-gradient text-transparent"
                         style={{ textWrap: 'balance' }}
                       >
                         {t.heroTitle}
-                      </h1>
-                      <p className="text-[15px] text-[#475569] dark:text-[#94A3B8] leading-relaxed max-w-lg">
+                      </motion.h1>
+                      <motion.p
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.56, delay: 0.16, ease: SILK_EASE }}
+                        className="text-[15px] text-[#475569] dark:text-[#94A3B8] leading-relaxed max-w-lg"
+                      >
                         {t.heroSubtitle}
-                      </p>
+                      </motion.p>
                     </div>
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <a
-                        href="#catalog"
-                        className="px-7 py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs uppercase tracking-[0.11em] font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-10px_rgba(15,23,42,0.28)] active:scale-[0.97] whitespace-nowrap"
-                      >
-                        {t.heroCta}
-                      </a>
-                      <button
-                        type="button"
-                        onClick={scrollToOurDetails}
-                        className="px-6 py-3 rounded-full border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF]/80 dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#1D4ED8] hover:bg-[#F1F5F9] hover:text-[#1D4ED8] dark:hover:border-[#60A5FA] dark:hover:text-[#60A5FA] hover:-translate-y-0.5 active:scale-[0.97] text-xs uppercase tracking-[0.11em] font-semibold transition-all duration-200 whitespace-nowrap cursor-pointer"
-                      >
-                        {t.heroSecondaryCta}
-                      </button>
-                    </div>
+                    <motion.div
+                      initial={{ opacity: 0, y: 14 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.52, delay: 0.24, ease: SILK_EASE }}
+                      className="flex items-center gap-3 flex-wrap"
+                    >
+                      <span data-cinema-magnetic className="inline-flex">
+                        <motion.a
+                          href="#catalog"
+                          whileHover={{ y: -2, scale: 1.02 }}
+                          whileTap={{ scale: 0.96 }}
+                          transition={SPRING_CRISP}
+                          className="btn-silk-shimmer px-7 py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs uppercase tracking-[0.11em] font-semibold shadow-[0_12px_28px_-10px_rgba(29,78,216,0.45)] whitespace-nowrap"
+                        >
+                          {t.heroCta}
+                        </motion.a>
+                      </span>
+                      <span data-cinema-magnetic className="inline-flex">
+                        <motion.button
+                          type="button"
+                          onClick={scrollToOurDetails}
+                          whileHover={{ y: -2, scale: 1.02 }}
+                          whileTap={{ scale: 0.96 }}
+                          transition={SPRING_CRISP}
+                          className="px-6 py-3 rounded-full border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF]/80 dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#1D4ED8] hover:bg-[#F1F5F9] hover:text-[#1D4ED8] dark:hover:border-[#60A5FA] dark:hover:text-[#60A5FA] text-xs uppercase tracking-[0.11em] font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                        >
+                          {t.heroSecondaryCta}
+                        </motion.button>
+                      </span>
+                    </motion.div>
                   </div>
-                  <div className="lg:col-span-7">
+                  <motion.div
+                    data-cinema-hero-visual
+                    initial={{ opacity: 0, scale: 0.96, y: 18 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    transition={{ duration: 0.68, delay: 0.14, ease: SILK_EASE }}
+                    className="lg:col-span-7"
+                  >
                     <HeroShowcase
                       defaultImage={HERO_IMAGE}
                       hoverTitle={settings.heroHoverTitle || "DEVITEX Women's Style Corner"}
@@ -1074,17 +1222,21 @@ export default function App() {
                         if (match) handleOpenProduct(match);
                       }}
                     />
-                  </div>
+                  </motion.div>
                 </div>
 
                 {/* Editorial Proof Strip */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 pt-8 mt-10 border-t border-[#E2E8F0] dark:border-[#1E293B] text-xs">
+                <RevealOnScroll delay={0.18} className="grid grid-cols-2 lg:grid-cols-4 gap-6 pt-8 mt-10 border-t border-[#E2E8F0] dark:border-[#1E293B] text-xs">
                   <div>
-                    <p className="font-display tabular-nums text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">{products.length} SKUs</p>
+                    <p className="font-display tabular-nums text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                      <AnimatedCounter value={products.length} suffix=" SKUs" />
+                    </p>
                     <p className="text-[#64748B] dark:text-[#94A3B8] mt-0.5">Live Devi tex-26 barcode catalog</p>
                   </div>
                   <div>
-                    <p className="font-display tabular-nums text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">{formatINR(settings.freeShippingThreshold)}+</p>
+                    <p className="font-display tabular-nums text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                      <AnimatedCounter value={settings.freeShippingThreshold} format={(n) => formatINR(n)} suffix="+" />
+                    </p>
                     <p className="text-[#64748B] dark:text-[#94A3B8] mt-0.5">Free standard delivery in Tamil Nadu</p>
                   </div>
                   <div>
@@ -1095,7 +1247,7 @@ export default function App() {
                     <p className="font-display text-2xl font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">DEVITEX10</p>
                     <p className="text-[#64748B] dark:text-[#94A3B8] mt-0.5">10% off orders above ₹499</p>
                   </div>
-                </div>
+                </RevealOnScroll>
               </div>
             </section>
 
@@ -1113,12 +1265,12 @@ export default function App() {
 
             {/* Shop by Price & Special Offers Strip */}
             <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 pt-16 space-y-6">
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E8F0] dark:border-[#1E293B] pb-5">
+              <div data-cinema-reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E8F0] dark:border-[#1E293B] pb-5">
                 <div className="space-y-1">
                   <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#1D4ED8] dark:text-[#60A5FA]">
                     Direct Showroom Pricing
                   </p>
-                  <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                  <h2 data-cinema-headline className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
                     Shop by Price
                   </h2>
                 </div>
@@ -1128,28 +1280,38 @@ export default function App() {
                     { id: '300-599', label: '₹300 – ₹599' },
                     { id: '600-999', label: '₹600 – ₹999' },
                     { id: '1000-plus', label: '₹1,000+' },
-                  ] as { id: PriceBand; label: string }[]).map((band) => (
-                    <a
-                      key={band.id}
-                      href="#catalog"
-                      onClick={() => {
-                        setPriceBand(band.id);
-                        setSelectedCategory('all');
-                      }}
-                      className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
-                        priceBand === band.id
-                          ? 'bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white border-[#1D4ED8] dark:border-[#2563EB] shadow-[0_8px_18px_-8px_rgba(15,23,42,0.28)]'
-                          : 'bg-[#FFFFFF] dark:bg-[#0F172A] border-[#E2E8F0] dark:border-[#1E293B] text-[#475569] dark:text-[#CBD5E1] hover:border-[#1D4ED8] hover:bg-[#F1F5F9] hover:text-[#1D4ED8] dark:hover:border-[#60A5FA] dark:hover:text-[#60A5FA]'
-                      }`}
-                    >
-                      {band.label}
-                    </a>
-                  ))}
+                  ] as { id: PriceBand; label: string }[]).map((band) => {
+                    const isActive = priceBand === band.id;
+                    return (
+                      <a
+                        key={band.id}
+                        href="#catalog"
+                        onClick={() => {
+                          setPriceBand(band.id);
+                          setSelectedCategory('all');
+                        }}
+                        className={`relative px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-colors duration-200 ${
+                          isActive
+                            ? 'text-white border-transparent shadow-[0_8px_18px_-8px_rgba(29,78,216,0.45)]'
+                            : 'bg-[#FFFFFF] dark:bg-[#0F172A] border-[#E2E8F0] dark:border-[#1E293B] text-[#475569] dark:text-[#CBD5E1] hover:border-[#1D4ED8] hover:text-[#1D4ED8] dark:hover:border-[#60A5FA] dark:hover:text-[#60A5FA]'
+                        }`}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="priceBandActivePill"
+                            transition={SPRING_CRISP}
+                            className="absolute inset-0 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB]"
+                          />
+                        )}
+                        <span className="relative z-10">{band.label}</span>
+                      </a>
+                    );
+                  })}
                 </div>
               </div>
 
               {coupons.filter((c) => c.active).length > 0 && (
-                <div className="rounded-2xl bg-gradient-to-r from-[#1E293B] via-[#334155] to-[#1E293B] dark:from-[#0F172A] dark:via-[#1E293B] dark:to-[#0F172A] border border-[#CBD5E1]/30 text-[#F8FAFC] px-6 py-5 flex flex-wrap items-center justify-between gap-4 shadow-[0_14px_30px_-18px_rgba(15,23,42,0.25)]">
+                <div data-cinema-pallu-sheen className="silk-offer-sheen rounded-2xl bg-gradient-to-r from-[#1E293B] via-[#334155] to-[#1E293B] dark:from-[#0F172A] dark:via-[#1E293B] dark:to-[#0F172A] border border-[#CBD5E1]/30 text-[#F8FAFC] px-6 py-5 flex flex-wrap items-center justify-between gap-4 shadow-[0_14px_30px_-18px_rgba(15,23,42,0.25)]">
                   <div className="flex items-center gap-3.5">
                     <div className="w-10 h-10 rounded-full bg-[#BFDBFE]/15 flex items-center justify-center shrink-0">
                       <Tag className="w-4.5 h-4.5 text-[#BFDBFE]" />
@@ -1172,12 +1334,12 @@ export default function App() {
 
             {/* New Arrivals Row */}
             <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 pt-16 space-y-6">
-              <div className="flex items-end justify-between gap-4 border-b border-[#E2E8F0] dark:border-[#1E293B] pb-4">
+              <div data-cinema-reveal className="flex items-end justify-between gap-4 border-b border-[#E2E8F0] dark:border-[#1E293B] pb-4">
                 <div className="space-y-1">
                   <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#1D4ED8] dark:text-[#60A5FA]">
                     Fresh on the Floor
                   </p>
-                  <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                  <h2 data-cinema-headline className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
                     New Arrivals
                   </h2>
                 </div>
@@ -1196,12 +1358,12 @@ export default function App() {
 
             {/* Best Sellers Row */}
             <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 pt-16 space-y-6">
-              <div className="flex items-end justify-between gap-4 border-b border-[#E2E8F0] dark:border-[#1E293B] pb-4">
+              <div data-cinema-reveal className="flex items-end justify-between gap-4 border-b border-[#E2E8F0] dark:border-[#1E293B] pb-4">
                 <div className="space-y-1">
                   <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#1D4ED8] dark:text-[#60A5FA]">
                     Most Loved Drapes
                   </p>
-                  <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                  <h2 data-cinema-headline className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
                     Best Sellers
                   </h2>
                 </div>
@@ -1220,12 +1382,12 @@ export default function App() {
 
             {/* Filterable Full Product Catalog */}
             <section id="catalog" className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-16 space-y-8">
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div data-cinema-reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div className="space-y-1">
                   <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#1D4ED8] dark:text-[#60A5FA]">
                     Complete Archive
                   </p>
-                  <h2 className="font-display text-3xl sm:text-5xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                  <h2 data-cinema-headline className="font-display text-3xl sm:text-5xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
                     Showroom Catalog
                   </h2>
                   <p className="text-xs text-[#64748B] dark:text-[#94A3B8] pt-1 tabular-nums">
@@ -1270,7 +1432,7 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Rounded Soft Blush Collection Tabs (wraps cleanly on desktop, no ugly scrollbar) */}
+              {/* Rounded Soft Blush Collection Tabs with sliding layoutId active indicator */}
               <div
                 className="flex items-center gap-2 overflow-x-auto lg:flex-wrap no-scrollbar py-1"
                 role="tablist"
@@ -1284,13 +1446,20 @@ export default function App() {
                     setSelectedCategory('all');
                     setVisibleCount(24);
                   }}
-                  className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] cursor-pointer ${
+                  className={`relative px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-colors duration-200 cursor-pointer ${
                     selectedCategory === 'all'
-                      ? 'bg-[#1D4ED8] dark:bg-[#2563EB] border-[#1D4ED8] dark:border-[#2563EB] text-white dark:text-white shadow-[0_8px_18px_-8px_rgba(15,23,42,0.28)]'
-                      : 'bg-[#FFFFFF] dark:bg-[#0F172A] border-[#E2E8F0] dark:border-[#1E293B] text-[#64748B] dark:text-[#94A3B8] hover:border-[#1D4ED8]/60 hover:bg-[#F1F5F9] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA]'
+                      ? 'text-white border-transparent shadow-[0_8px_18px_-8px_rgba(29,78,216,0.45)]'
+                      : 'bg-[#FFFFFF] dark:bg-[#0F172A] border-[#E2E8F0] dark:border-[#1E293B] text-[#64748B] dark:text-[#94A3B8] hover:border-[#1D4ED8]/60 hover:text-[#1D4ED8] dark:hover:text-[#60A5FA]'
                   }`}
                 >
-                  {t.allCategories}
+                  {selectedCategory === 'all' && (
+                    <motion.span
+                      layoutId="categoryTabActivePill"
+                      transition={SPRING_CRISP}
+                      className="absolute inset-0 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB]"
+                    />
+                  )}
+                  <span className="relative z-10">{t.allCategories}</span>
                 </button>
                 {CATEGORIES.map((cat) => {
                   const active = selectedCategory === cat.id;
@@ -1305,13 +1474,20 @@ export default function App() {
                         setSelectedCategory(cat.id);
                         setVisibleCount(24);
                       }}
-                      className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] cursor-pointer ${
+                      className={`relative px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-colors duration-200 cursor-pointer ${
                         active
-                          ? 'bg-[#1D4ED8] dark:bg-[#2563EB] border-[#1D4ED8] dark:border-[#2563EB] text-white dark:text-white shadow-[0_8px_18px_-8px_rgba(15,23,42,0.28)]'
-                          : 'bg-[#FFFFFF] dark:bg-[#0F172A] border-[#E2E8F0] dark:border-[#1E293B] text-[#64748B] dark:text-[#94A3B8] hover:border-[#1D4ED8]/60 hover:bg-[#F1F5F9] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA]'
+                          ? 'text-white border-transparent shadow-[0_8px_18px_-8px_rgba(29,78,216,0.45)]'
+                          : 'bg-[#FFFFFF] dark:bg-[#0F172A] border-[#E2E8F0] dark:border-[#1E293B] text-[#64748B] dark:text-[#94A3B8] hover:border-[#1D4ED8]/60 hover:text-[#1D4ED8] dark:hover:text-[#60A5FA]'
                       }`}
                     >
-                      {label}
+                      {active && (
+                        <motion.span
+                          layoutId="categoryTabActivePill"
+                          transition={SPRING_CRISP}
+                          className="absolute inset-0 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB]"
+                        />
+                      )}
+                      <span className="relative z-10">{label}</span>
                     </button>
                   );
                 })}
@@ -1379,9 +1555,13 @@ export default function App() {
             )}
 
             {/* Brand Story Band */}
-            <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-12">
-              <div className="rounded-2xl bg-[#FFFFFF] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] p-8 md:p-12 grid grid-cols-1 md:grid-cols-2 gap-10 items-center shadow-[0_16px_40px_-28px_rgba(15,23,42,0.14)]">
-                <div className="space-y-3">
+            <RevealOnScroll className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-12">
+              <div className="relative overflow-hidden rounded-2xl bg-[#FFFFFF] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] p-8 md:p-12 grid grid-cols-1 md:grid-cols-2 gap-10 items-center shadow-[0_16px_40px_-28px_rgba(15,23,42,0.14)]">
+                <FloralLineArt
+                  variant="section"
+                  className="pointer-events-none absolute -bottom-3 left-6 w-56 h-auto opacity-85"
+                />
+                <div className="relative z-10 space-y-3">
                   <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#1D4ED8] dark:text-[#60A5FA]">
                     Heritage &amp; Service
                   </p>
@@ -1407,12 +1587,19 @@ export default function App() {
                   </div>
                 </div>
               </div>
-            </section>
-          </>
+            </RevealOnScroll>
+          </motion.div>
         )}
 
         {activeTab === 'wishlist' && (
-          <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-12 space-y-6">
+          <motion.section
+            key="tab-wishlist"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.3, ease: SILK_EASE }}
+            className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-12 space-y-6"
+          >
             <h1 className="font-display text-4xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
               {t.navWishlist} ({wishlistedProducts.length})
             </h1>
@@ -1423,7 +1610,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('store')}
-                  className="px-6 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold uppercase tracking-[0.1em] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_20px_-8px_rgba(15,23,42,0.28)] cursor-pointer"
+                  className="btn-silk-shimmer px-6 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold uppercase tracking-[0.1em] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_20px_-8px_rgba(15,23,42,0.28)] cursor-pointer"
                 >
                   Browse catalog
                 </button>
@@ -1433,10 +1620,17 @@ export default function App() {
                 {wishlistedProducts.map(renderProductCard)}
               </div>
             )}
-          </section>
+          </motion.section>
         )}
 
         {activeTab === 'orders' && (
+          <motion.div
+            key="tab-orders"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.3, ease: SILK_EASE }}
+          >
           <CustomerAccountView
             section={accountSection}
             onSelectSection={(sec) => {
@@ -1475,7 +1669,9 @@ export default function App() {
             onNotify={showNotify}
             t={t}
           />
+          </motion.div>
         )}
+        </AnimatePresence>
       </main>
 
       <Footer
@@ -1620,21 +1816,9 @@ export default function App() {
         label={t.liveChat}
       />
 
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`fixed bottom-5 left-5 z-50 px-5 py-2.5 rounded-full text-xs font-medium shadow-lg border ${
-            toast.tone === 'success'
-              ? 'bg-[#2E5E44] text-white border-[#3F7A5B]'
-              : toast.tone === 'error'
-              ? 'bg-[#1D4ED8] text-white border-[#2563EB]'
-              : 'bg-[#0F172A] dark:bg-[#F8FAFC] text-[#F8FAFC] dark:text-[#0F172A] border-[#CBD5E1]/40'
-          }`}
-        >
-          {toast.message}
-        </div>
-      )}
+      <AnimatedToast toast={toast} positionClass="bottom-5 left-5" />
     </div>
+    </ActionFXProvider>
+    </MotionConfig>
   );
 }

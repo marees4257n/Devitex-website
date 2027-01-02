@@ -1,7 +1,9 @@
+import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, Check, CheckCheck, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { markAllNotificationsRead, markNotificationRead } from '../lib/storeService';
 import type { AppNotification } from '../types';
+import { SPRING_SOFT } from './MotionPrimitives';
 
 interface NotificationsDrawerProps {
   open: boolean;
@@ -18,8 +20,6 @@ export function NotificationsDrawer({
   user,
   onNotify,
 }: NotificationsDrawerProps) {
-  if (!open) return null;
-
   const canAskPush = typeof window !== 'undefined' && 'Notification' in window && Notification.permission !== 'granted';
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -52,16 +52,30 @@ export function NotificationsDrawer({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#020617]/50 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Order Notifications"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full max-w-sm h-full bg-white dark:bg-[#0F172A] border-l border-[#E2E8F0] dark:border-[#1E293B] flex flex-col shadow-2xl">
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="notif-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22 }}
+          className="fixed inset-0 z-50 flex justify-end bg-[#020617]/50 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Order Notifications"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          <motion.div
+            key="notif-panel"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={SPRING_SOFT}
+            className="w-full max-w-sm h-full bg-white dark:bg-[#0F172A] border-l border-[#E2E8F0] dark:border-[#1E293B] flex flex-col shadow-2xl"
+          >
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#E2E8F0] dark:border-[#1E293B]">
           <div>
             <h2 className="font-display text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC] leading-none">
@@ -153,7 +167,9 @@ export function NotificationsDrawer({
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

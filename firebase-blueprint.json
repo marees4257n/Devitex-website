@@ -113,7 +113,7 @@
         "shippingRates": {
           "type": "object",
           "properties": {
-            "erodeLocal": { "type": "number" },
+            "virudhunagarLocal": { "type": "number" },
             "westTn": { "type": "number" },
             "centralNorthTn": { "type": "number" },
             "southTn": { "type": "number" }

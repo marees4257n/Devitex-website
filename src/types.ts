@@ -149,10 +149,10 @@ export interface PromoSlide {
   updatedAt?: string;
 }
 
-export type ShippingZoneId = 'erodeLocal' | 'westTn' | 'centralNorthTn' | 'southTn';
+export type ShippingZoneId = 'virudhunagarLocal' | 'westTn' | 'centralNorthTn' | 'southTn';
 
 export interface ShippingZoneRates {
-  erodeLocal: number;
+  virudhunagarLocal: number;
   westTn: number;
   centralNorthTn: number;
   southTn: number;

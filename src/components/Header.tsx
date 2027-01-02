@@ -25,7 +25,9 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { User } from 'firebase/auth';
+import { SILK_EASE, SPRING_CRISP } from './MotionPrimitives';
 import { CATEGORIES } from '../data/pdfCatalog';
 import type { Translations } from '../data/i18n';
 import type { AccountSection, CategoryId, LanguageCode, Product } from '../types';
@@ -106,10 +108,19 @@ export function Header({
   const [catalogMenuOpen, setCatalogMenuOpen] = useState(false);
   const [mobileCatalogOpen, setMobileCatalogOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [bagCatchKey, setBagCatchKey] = useState(0);
+
+  useEffect(() => {
+    const onCatch = () => setBagCatchKey((k) => k + 1);
+    window.addEventListener('devitex:bag-catch', onCatch);
+    return () => window.removeEventListener('devitex:bag-catch', onCatch);
+  }, []);
   const menuRef = useRef<HTMLDivElement>(null);
   const searchWrapRef = useRef<HTMLDivElement>(null);
-  const catalogMenuRef = useRef<HTMLDivElement>(null);
+  const catalogTriggerRef = useRef<HTMLDivElement>(null);
+  const catalogPanelRef = useRef<HTMLDivElement>(null);
   const catalogCloseTimerRef = useRef<number | null>(null);
+  const catalogHoverOpenedAtRef = useRef<number>(0);
 
   useEffect(() => {
     const onOutside = (e: MouseEvent) => {
@@ -126,6 +137,9 @@ export function Header({
       window.clearTimeout(catalogCloseTimerRef.current);
       catalogCloseTimerRef.current = null;
     }
+    if (!catalogMenuOpen) {
+      catalogHoverOpenedAtRef.current = Date.now();
+    }
     setCatalogMenuOpen(true);
   };
 
@@ -136,7 +150,7 @@ export function Header({
     catalogCloseTimerRef.current = window.setTimeout(() => {
       setCatalogMenuOpen(false);
       catalogCloseTimerRef.current = null;
-    }, 150);
+    }, 180);
   };
 
   useEffect(() => {
@@ -153,7 +167,11 @@ export function Header({
       if (profileMenuOpen && menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setProfileMenuOpen(false);
       }
-      if (catalogMenuOpen && catalogMenuRef.current && !catalogMenuRef.current.contains(e.target as Node)) {
+      if (
+        catalogMenuOpen &&
+        (!catalogTriggerRef.current || !catalogTriggerRef.current.contains(e.target as Node)) &&
+        (!catalogPanelRef.current || !catalogPanelRef.current.contains(e.target as Node))
+      ) {
         setCatalogMenuOpen(false);
       }
     };
@@ -260,7 +278,10 @@ export function Header({
             alt="DEVITEX Logo"
             className="w-8 h-8 object-contain shrink-0"
           />
-          <span className="font-display text-2xl font-semibold tracking-[0.08em] text-[#0F172A] dark:text-[#F8FAFC]">
+          <span
+            style={{ fontFamily: "'Outfit', system-ui, -apple-system, sans-serif" }}
+            className="text-[24px] font-bold leading-none tracking-[0.06em] text-[#0F172A] dark:text-[#F8FAFC]"
+          >
             DEVITEX
           </span>
         </button>
@@ -287,7 +308,7 @@ export function Header({
               return (
                 <div
                   key={item.id}
-                  ref={catalogMenuRef}
+                  ref={catalogTriggerRef}
                   onMouseEnter={openCatalogMega}
                   onMouseLeave={scheduleCloseCatalogMega}
                 >
@@ -295,7 +316,12 @@ export function Header({
                     type="button"
                     aria-expanded={catalogMenuOpen}
                     aria-haspopup="menu"
-                    onClick={() => setCatalogMenuOpen((v) => !v)}
+                    onClick={() => {
+                      if (catalogMenuOpen && Date.now() - catalogHoverOpenedAtRef.current < 650) {
+                        return;
+                      }
+                      setCatalogMenuOpen((v) => !v);
+                    }}
                     className={`inline-flex items-center gap-1 px-4 py-1.5 rounded-full whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer ${
                       (active && selectedCategory !== 'all') || catalogMenuOpen
                         ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1D4ED8] dark:text-[#60A5FA] font-semibold'
@@ -309,16 +335,6 @@ export function Header({
                       }`}
                     />
                   </button>
-
-                  {catalogMenuOpen && (
-                    <CatalogMegaMenu
-                      language={language}
-                      categoryCounts={categoryCounts}
-                      onPick={handlePickMega}
-                      onMouseEnter={openCatalogMega}
-                      onMouseLeave={scheduleCloseCatalogMega}
-                    />
-                  )}
                 </div>
               );
             }
@@ -341,16 +357,32 @@ export function Header({
 
         {/* Zone 3: Single primary action */}
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenCart}
-            aria-label={`Open shopping bag (${cartCount} items)`}
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-semibold tracking-[0.04em] whitespace-nowrap shrink-0 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.28)] active:scale-[0.97] cursor-pointer"
-          >
-            <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-            <span>Bag</span>
-            <span className="font-mono-num text-[11px]">({cartCount})</span>
-          </button>
+          <span key={`catch-${bagCatchKey}`} className={bagCatchKey > 0 ? 'inline-flex animate-bag-catch' : 'inline-flex'}>
+            <motion.button
+              id="header-bag-btn"
+              type="button"
+              whileHover={{ scale: 1.04, y: -1 }}
+              whileTap={{ scale: 0.95 }}
+              transition={SPRING_CRISP}
+              onClick={onOpenCart}
+              aria-label={`Open shopping bag (${cartCount} items)`}
+              className="btn-silk-shimmer inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-semibold tracking-[0.04em] whitespace-nowrap shrink-0 shadow-[0_6px_16px_-8px_rgba(29,78,216,0.5)] cursor-pointer"
+            >
+              <span key={cartCount} className={cartCount > 0 ? 'animate-bag-pop inline-flex' : 'inline-flex'}>
+                <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+              </span>
+              <span>Bag</span>
+              <motion.span
+                key={`count-${cartCount}`}
+                initial={{ scale: 1.35 }}
+                animate={{ scale: 1 }}
+                transition={SPRING_CRISP}
+                className="font-mono-num text-[11px]"
+              >
+                ({cartCount})
+              </motion.span>
+            </motion.button>
+          </span>
 
           <button
             type="button"
@@ -361,15 +393,67 @@ export function Header({
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
+        {/* Full-width Catalog Mega Menu mounted directly on header to avoid transformed ancestor clipping */}
+        <AnimatePresence>
+          {catalogMenuOpen && (
+            <motion.div
+              ref={catalogPanelRef}
+              key="catalog-mega-menu"
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: SILK_EASE }}
+              className="hidden md:block absolute left-0 right-0 top-full z-50 w-full"
+            >
+              <CatalogMegaMenu
+                language={language}
+                categoryCounts={categoryCounts}
+                onPick={handlePickMega}
+                onMouseEnter={openCatalogMega}
+                onMouseLeave={scheduleCloseCatalogMega}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
       {/* Secondary Utility Toolbar (Search, Language, Theme, Alerts, Account) */}
       <div className="border-t border-[#E2E8F0]/80 dark:border-[#1E293B]/80 bg-[#F1F5F9]/70 dark:bg-[#0F172A]/75">
         <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-2 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
-          <div ref={searchWrapRef} className="relative flex-1 min-w-[180px] max-w-xl">
-            <label className="relative block">
+          <motion.div
+            ref={searchWrapRef}
+            animate={{ scale: searchFocused ? 1.012 : 1 }}
+            transition={SPRING_CRISP}
+            className="relative flex-1 min-w-[180px] max-w-xl"
+          >
+            <label className="relative block group">
               <span className="sr-only">Search products</span>
-              <Search className="w-4 h-4 text-[#64748B] dark:text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              {/* Animated expanding focus halo behind search pill */}
+              <motion.span
+                aria-hidden="true"
+                initial={false}
+                animate={{
+                  opacity: searchFocused ? 1 : 0,
+                  scale: searchFocused ? 1 : 0.96,
+                }}
+                transition={{ duration: 0.24, ease: SILK_EASE }}
+                className="pointer-events-none absolute -inset-1 rounded-full bg-gradient-to-r from-[#1D4ED8]/20 via-[#60A5FA]/28 to-[#1D4ED8]/20 blur-sm"
+              />
+              <motion.span
+                aria-hidden="true"
+                animate={{
+                  scale: searchFocused ? 1.15 : 1,
+                  rotate: searchFocused ? -10 : 0,
+                }}
+                transition={SPRING_CRISP}
+                className={`absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10 transition-colors duration-200 ${
+                  searchFocused
+                    ? 'text-[#1D4ED8] dark:text-[#60A5FA]'
+                    : 'text-[#64748B] dark:text-[#94A3B8]'
+                }`}
+              >
+                <Search className="w-4 h-4" />
+              </motion.span>
               <input
                 type="search"
                 value={searchQuery}
@@ -393,29 +477,57 @@ export function Header({
                 }}
                 placeholder={t.searchPlaceholder}
                 autoComplete="off"
-                className="w-full pl-10 pr-9 py-1.5 text-sm rounded-full bg-[#FFFFFF] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25 focus:border-[#1D4ED8] dark:focus:ring-[#60A5FA]/25 transition-colors"
+                className={`relative w-full pl-10 pr-9 py-1.5 text-sm rounded-full bg-[#FFFFFF] dark:bg-[#020617] border text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-[#94A3B8] focus:outline-none transition-all duration-250 ${
+                  searchFocused
+                    ? 'border-[#1D4ED8] dark:border-[#60A5FA] shadow-[0_10px_28px_-14px_rgba(29,78,216,0.45)]'
+                    : 'border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#93C5FD] dark:hover:border-[#334155]'
+                }`}
               />
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    onSearchChange('');
-                    setSearchFocused(false);
-                  }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
+              {/* Subtle animated shimmer line along bottom edge when focused */}
+              <motion.span
+                aria-hidden="true"
+                initial={false}
+                animate={{
+                  scaleX: searchFocused ? 1 : 0,
+                  opacity: searchFocused ? 1 : 0,
+                }}
+                transition={{ duration: 0.3, ease: SILK_EASE }}
+                className="pointer-events-none absolute left-5 right-5 bottom-0 h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-[#1D4ED8] dark:via-[#60A5FA] to-transparent origin-center"
+              />
+              <AnimatePresence>
+                {searchQuery && (
+                  <motion.button
+                    key="clear-search-btn"
+                    type="button"
+                    aria-label="Clear search"
+                    initial={{ scale: 0.6, opacity: 0, rotate: -45 }}
+                    animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                    exit={{ scale: 0.6, opacity: 0, rotate: 45 }}
+                    transition={SPRING_CRISP}
+                    onClick={() => {
+                      onSearchChange('');
+                      setSearchFocused(false);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 p-1 rounded-full text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </motion.button>
+                )}
+              </AnimatePresence>
             </label>
 
-            {searchFocused && searchQuery.trim().length > 0 && (
-              <div
-                role="listbox"
-                aria-label="Instant search results"
-                className="absolute left-0 right-0 top-full mt-2 z-50 rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] shadow-[0_20px_48px_-16px_rgba(15,23,42,0.28)] overflow-hidden"
-              >
+            <AnimatePresence>
+              {searchFocused && searchQuery.trim().length > 0 && (
+                <motion.div
+                  key="header-search-dropdown"
+                  initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                  transition={{ duration: 0.22, ease: SILK_EASE }}
+                  role="listbox"
+                  aria-label="Instant search results"
+                  className="absolute left-0 right-0 top-full mt-2 z-50 rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] shadow-[0_24px_52px_-16px_rgba(15,23,42,0.3)] overflow-hidden"
+                >
                 {quickSearchMatches.length === 0 ? (
                   <div className="px-4 py-5 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
                     No products found for “<span className="font-semibold text-[#0F172A] dark:text-white">{searchQuery.trim()}</span>”
@@ -423,12 +535,16 @@ export function Header({
                 ) : (
                   <>
                     <div className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B] max-h-80 overflow-y-auto">
-                      {quickSearchMatches.map((prod) => (
-                        <button
+                      {quickSearchMatches.map((prod, idx) => (
+                        <motion.button
                           key={prod.id}
                           type="button"
                           role="option"
                           aria-selected={false}
+                          initial={{ opacity: 0, x: -8 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ duration: 0.2, delay: Math.min(idx * 0.035, 0.22), ease: SILK_EASE }}
+                          whileHover={{ x: 3 }}
                           onClick={() => {
                             setSearchFocused(false);
                             onSelectSearchProduct?.(prod);
@@ -449,7 +565,7 @@ export function Header({
                           <span className="text-xs font-mono-num font-bold text-[#1D4ED8] dark:text-[#60A5FA] shrink-0">
                             {formatINR(prod.price)}
                           </span>
-                        </button>
+                        </motion.button>
                       ))}
                     </div>
                     <button
@@ -467,9 +583,10 @@ export function Header({
                     </button>
                   </>
                 )}
-              </div>
-            )}
-          </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
 
           <div className="flex items-center gap-2 shrink-0">
             <PremiumSelect<LanguageCode>
@@ -477,7 +594,7 @@ export function Header({
               onChange={onChangeLanguage}
               ariaLabel="Language"
               size="sm"
-              align="right"
+              align="left-mobile"
               menuMinWidth="min-w-[144px]"
               icon={<Globe className="w-3.5 h-3.5" />}
               options={[
@@ -486,28 +603,54 @@ export function Header({
               ]}
             />
 
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.08 }}
+              whileTap={{ scale: 0.9 }}
+              transition={SPRING_CRISP}
               onClick={onToggleDarkMode}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="p-2 rounded-full text-[#64748B] dark:text-[#94A3B8] hover:bg-[#93C5FD] dark:hover:bg-[#1E293B] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
+              className="p-2 rounded-full text-[#64748B] dark:text-[#94A3B8] hover:bg-[#93C5FD]/40 dark:hover:bg-[#1E293B] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors cursor-pointer"
             >
-              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={darkMode ? 'sun' : 'moon'}
+                  initial={{ rotate: -60, opacity: 0, scale: 0.7 }}
+                  animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                  exit={{ rotate: 60, opacity: 0, scale: 0.7 }}
+                  transition={{ duration: 0.2, ease: SILK_EASE }}
+                  className="inline-flex"
+                >
+                  {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                </motion.span>
+              </AnimatePresence>
+            </motion.button>
 
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.08 }}
+              whileTap={{ scale: 0.9 }}
+              transition={SPRING_CRISP}
               onClick={onOpenNotifications}
               aria-label={`Order notifications (${unreadNotifications} unread)`}
-              className="relative p-2 rounded-full text-[#64748B] dark:text-[#94A3B8] hover:bg-[#93C5FD] dark:hover:bg-[#1E293B] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
+              className="relative p-2 rounded-full text-[#64748B] dark:text-[#94A3B8] hover:bg-[#93C5FD]/40 dark:hover:bg-[#1E293B] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors cursor-pointer"
             >
               <Bell className="w-4 h-4" />
-              {unreadNotifications > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA] text-white dark:text-white text-[10px] font-mono-num flex items-center justify-center">
-                  {unreadNotifications}
-                </span>
-              )}
-            </button>
+              <AnimatePresence>
+                {unreadNotifications > 0 && (
+                  <motion.span
+                    key={`notif-${unreadNotifications}`}
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    exit={{ scale: 0 }}
+                    transition={SPRING_CRISP}
+                    className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA] text-white dark:text-white text-[10px] font-mono-num flex items-center justify-center"
+                  >
+                    {unreadNotifications}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </motion.button>
 
             {user ? (
               <div className="relative" ref={menuRef}>
@@ -527,7 +670,7 @@ export function Header({
                   </span>
                   <span className="max-w-[92px] truncate">{user.displayName?.split(' ')[0] || 'Account'}</span>
                   {isAdmin && (
-                    <span className="inline-flex items-center gap-1 text-[#1D4ED8] dark:text-[#60A5FA] font-semibold">
+                    <span className="inline-flex items-center gap-1 text-[#1D4ED8] dark:text-[#60A5FA] font-bold" style={{ fontFamily: "'Outfit', system-ui, -apple-system, sans-serif" }}>
                       · Admin
                       <Crown className="w-3.5 h-3.5 text-amber-500 fill-amber-400/30 shrink-0" aria-hidden="true" />
                     </span>
@@ -535,12 +678,19 @@ export function Header({
                   <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
                 </button>
 
-                {profileMenuOpen && (
-                  <div
-                    role="menu"
-                    aria-label="Customer account menu"
-                    className="absolute right-0 mt-2.5 w-60 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#0F172A] shadow-[0_18px_40px_-14px_rgba(15,23,42,0.12)] p-1.5 z-50"
-                  >
+                <AnimatePresence>
+                  {profileMenuOpen && (
+                    <motion.div
+                      key="profile-menu-dropdown"
+                      initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                      transition={SPRING_CRISP}
+                      style={{ transformOrigin: 'top right' }}
+                      role="menu"
+                      aria-label="Customer account menu"
+                      className="absolute right-0 mt-2.5 w-60 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#0F172A] shadow-[0_18px_40px_-14px_rgba(15,23,42,0.12)] p-1.5 z-50"
+                    >
                     <div className="px-3.5 py-2.5 border-b border-[#E2E8F0] dark:border-[#1E293B] mb-1">
                       <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">{user.displayName || 'DEVITEX Member'}</p>
                       <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">{user.email || user.phoneNumber || ''}</p>
@@ -635,8 +785,9 @@ export function Header({
                         Logout
                       </button>
                     </div>
-                  </div>
-                )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             ) : (
               <button
@@ -653,11 +804,17 @@ export function Header({
       </div>
 
       {/* Mobile Navigation Drawer */}
-      {mobileMenuOpen && (
-        <nav
-          aria-label="Mobile navigation"
-          className="md:hidden border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] px-4 py-3 space-y-1.5"
-        >
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.nav
+            key="mobile-nav-drawer"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.24, ease: SILK_EASE }}
+            aria-label="Mobile navigation"
+            className="md:hidden overflow-hidden border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] px-4 py-3 space-y-1.5"
+          >
           <button
             type="button"
             onClick={() => {
@@ -741,8 +898,9 @@ export function Header({
               </button>
             );
           })}
-        </nav>
-      )}
+          </motion.nav>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

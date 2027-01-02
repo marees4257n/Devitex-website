@@ -952,6 +952,7 @@ export function AdminCustomersPanel({
   reviews,
   currentAdminUid,
   actorIsOwner = false,
+  ownerEmail = '',
   onCustomerUpdated,
   onOpenInvoice,
   onNotify,
@@ -961,6 +962,7 @@ export function AdminCustomersPanel({
   reviews: ReviewRecord[];
   currentAdminUid?: string;
   actorIsOwner?: boolean;
+  ownerEmail?: string;
   onCustomerUpdated: (updated: UserProfile) => void;
   onOpenInvoice?: (order: OrderRecord) => void;
   onNotify: (msg: string, tone?: 'info' | 'success' | 'error') => void;
@@ -1115,8 +1117,10 @@ export function AdminCustomersPanel({
     onNotify(`Exported ${filtered.length} customer record(s) to CSV.`, 'success');
   };
 
-  const isProtectedOwnerAccount = (c: UserProfile) =>
-    !actorIsOwner && (c.email || '').trim().toLowerCase() === 'maris4257n@gmail.com';
+  const isProtectedOwnerAccount = (c: UserProfile) => {
+    const cleanOwner = ownerEmail.trim().toLowerCase();
+    return Boolean(!actorIsOwner && cleanOwner && (c.email || '').trim().toLowerCase() === cleanOwner);
+  };
 
   const handleToggleBlock = async (c: UserProfile) => {
     if (currentAdminUid && c.userId === currentAdminUid) {
@@ -1124,7 +1128,7 @@ export function AdminCustomersPanel({
       return;
     }
     if (isProtectedOwnerAccount(c)) {
-      onNotify('Co-Admins cannot ban or remove the Original Admin ID.', 'error');
+      onNotify('Co-Admins cannot ban or remove the current Owner Admin ID.', 'error');
       return;
     }
     const nextStatus = c.status === 'blocked' ? 'active' : 'blocked';

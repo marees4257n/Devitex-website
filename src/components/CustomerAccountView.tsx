@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { PremiumSelect } from './PremiumSelect';
+import { SILK_EASE, SPRING_CRISP, SPRING_SOFT } from './MotionPrimitives';
+import { useActionFX } from './ActionEffects';
 import {
   Bell,
   ChevronRight,
@@ -143,6 +146,7 @@ export function CustomerAccountView({
   onNotify,
   t,
 }: CustomerAccountViewProps) {
+  const { triggerFlyToBag } = useActionFX();
   const [addresses, setAddresses] = useState<UserAddress[]>([]);
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [sessions, setSessions] = useState<UserSessionRecord[]>([]);
@@ -191,267 +195,80 @@ export function CustomerAccountView({
   }, [user]);
 
   const renderOrderCard = (order: OrderRecord, isGuest: boolean) => {
-    const currentIdx = TRACKING_STEPS.indexOf(order.status);
     const isCancelled = order.status === 'cancelled';
     const isReturnFlow = ['return_requested', 'return_approved', 'refund_initiated', 'refunded'].includes(order.status);
     const firstItem = order.items[0];
     const firstVisual = firstItem ? resolveOrderItemVisual(firstItem) : null;
     const extraCount = Math.max(0, order.items.length - 1);
+    const totalQty = order.items.reduce((s, it) => s + it.qty, 0);
 
     return (
-      <article
+      <motion.article
         key={order.id}
-        className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4 transition-colors hover:border-[#93C5FD] dark:hover:border-[#334155]"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        whileHover={{ y: -2 }}
+        transition={SPRING_CRISP}
+        className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] transition-colors hover:border-[#93C5FD] dark:hover:border-[#334155] hover:shadow-[0_14px_30px_-20px_rgba(15,23,42,0.22)]"
       >
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           onClick={() => setSelectedOrderDetail(order)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setSelectedOrderDetail(order);
-            }
-          }}
-          className="space-y-3 pb-3 border-b border-[#F1F5F9] dark:border-[#1E293B] cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 rounded-xl"
+          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3.5 cursor-pointer text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              {firstVisual ? (
-                <div className="relative w-14 h-16 rounded-xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] shrink-0">
-                  <ProductVisual
-                    product={firstVisual.visualProduct}
-                    imageUrlOverride={firstVisual.imageUrlOverride}
-                    colorTintHex={firstItem.selectedColorHex}
-                    forcePhoto
-                    className="w-full h-full"
-                  />
-                  {extraCount > 0 && (
-                    <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-[#0F172A]/85 text-white text-[10px] font-mono-num font-semibold">
-                      +{extraCount}
-                    </span>
-                  )}
-                </div>
-              ) : (
-                <div className="w-14 h-16 rounded-xl bg-[#F1F5F9] dark:bg-[#1E293B] flex items-center justify-center shrink-0">
-                  <Package className="w-5 h-5 text-[#64748B]" />
-                </div>
-              )}
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
-                    {firstItem ? firstItem.name : `Order #${order.orderNumber}`}
-                    {extraCount > 0 ? ` + ${extraCount} more` : ''}
-                  </p>
-                  {isGuest && (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]">
-                      Guest Order
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] font-mono-num text-[#64748B] mt-0.5">
-                  Order #{order.orderNumber} · {order.items.reduce((s, it) => s + it.qty, 0)} {order.items.reduce((s, it) => s + it.qty, 0) === 1 ? 'item' : 'items'}
-                </p>
-                <p className="text-[11px] text-[#1D4ED8] dark:text-[#60A5FA] font-medium inline-flex items-center gap-0.5 mt-0.5">
-                  Tap to view ordered items <ChevronRight className="w-3.5 h-3.5" />
-                </p>
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+            {firstVisual ? (
+              <div className="relative w-14 h-16 rounded-xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] shrink-0">
+                <ProductVisual
+                  product={firstVisual.visualProduct}
+                  imageUrlOverride={firstVisual.imageUrlOverride}
+                  colorTintHex={firstItem.selectedColorHex}
+                  forcePhoto
+                  className="w-full h-full"
+                />
+                {extraCount > 0 && (
+                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-[#0F172A]/85 text-white text-[10px] font-mono-num font-semibold">
+                    +{extraCount}
+                  </span>
+                )}
               </div>
-            </div>
-            <div className="text-right shrink-0">
-              <p className="font-mono-num text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                {formatMoney(order.total, currency)}
-              </p>
-              <p className={`text-xs font-semibold ${isCancelled ? 'text-rose-600' : isReturnFlow ? 'text-amber-600' : 'text-[#1D4ED8] dark:text-[#60A5FA]'}`}>
-                {ORDER_STATUS_LABELS[order.status] || order.status}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
-            <div className="px-3 py-2 rounded-lg bg-[#F8FAFC] dark:bg-[#020617]/60 border border-[#E2E8F0]/80 dark:border-[#1E293B]">
-              <p className="text-[#64748B] uppercase tracking-wider text-[10px] font-medium">Placed On</p>
-              <p className="font-medium text-[#0F172A] dark:text-[#E2E8F0] mt-0.5">
+            ) : (
+              <div className="w-14 h-16 rounded-xl bg-[#F1F5F9] dark:bg-[#1E293B] flex items-center justify-center shrink-0">
+                <Package className="w-5 h-5 text-[#64748B]" />
+              </div>
+            )}
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                  {firstItem ? firstItem.name : `Order #${order.orderNumber}`}
+                  {extraCount > 0 ? ` + ${extraCount} more` : ''}
+                </p>
+                {isGuest && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]">
+                    Guest
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] font-mono-num text-[#64748B] truncate">
+                #{order.orderNumber} · {totalQty} {totalQty === 1 ? 'item' : 'items'} ·{' '}
                 {new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
               </p>
-            </div>
-            <div className="px-3 py-2 rounded-lg bg-[#F8FAFC] dark:bg-[#020617]/60 border border-[#E2E8F0]/80 dark:border-[#1E293B]">
-              <p className="text-[#64748B] uppercase tracking-wider text-[10px] font-medium">Delivery</p>
-              <p className="font-medium text-[#0F172A] dark:text-[#E2E8F0] mt-0.5 truncate">
-                {DELIVERY_OPTIONS[order.deliveryMethod]?.label || 'Standard Delivery'}
-              </p>
-            </div>
-            <div className="col-span-2 sm:col-span-1 px-3 py-2 rounded-lg bg-[#F8FAFC] dark:bg-[#020617]/60 border border-[#E2E8F0]/80 dark:border-[#1E293B]">
-              <p className="text-[#64748B] uppercase tracking-wider text-[10px] font-medium">Payment</p>
-              <p className="font-medium text-[#0F172A] dark:text-[#E2E8F0] mt-0.5">
-                {formatPaymentMethodLabel(order.paymentMethod)}{' '}
-                <span
-                  className={
-                    order.paymentStatus === 'paid'
-                      ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                      : order.paymentStatus === 'failed'
-                      ? 'text-rose-600 dark:text-rose-400 font-semibold'
-                      : order.paymentStatus === 'refunded'
-                      ? 'text-amber-700 dark:text-amber-400 font-semibold'
-                      : 'text-amber-700 dark:text-amber-300 font-semibold'
-                  }
-                >
-                  · {formatPaymentVerificationLabel(order.paymentStatus)}
-                </span>
+              <p className="text-[11px] text-[#1D4ED8] dark:text-[#60A5FA] font-medium inline-flex items-center gap-0.5">
+                View details <ChevronRight className="w-3.5 h-3.5" />
               </p>
             </div>
           </div>
-        </div>
 
-        {!isCancelled && !isReturnFlow ? (
-          <div className="grid grid-cols-7 gap-1.5 text-center pt-1">
-            {TRACKING_STEPS.map((st, idx) => {
-              const done = idx <= currentIdx;
-              const lbl = st === 'out_for_delivery' ? 'Out' : st === 'placed' ? 'Placed' : st.charAt(0).toUpperCase() + st.slice(1);
-              return (
-                <div key={st} className="space-y-1">
-                  <div className={`h-1.5 rounded-full ${done ? 'bg-[#1D4ED8] dark:bg-[#2563EB]' : 'bg-[#E2E8F0] dark:bg-[#1E293B]'}`} />
-                  <p className={`text-[10px] truncate ${done ? 'font-medium text-[#0F172A] dark:text-[#F8FAFC]' : 'text-[#94A3B8]'}`}>{lbl}</p>
-                </div>
-              );
-            })}
+          <div className="text-right shrink-0 space-y-1">
+            <p className="font-mono-num text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+              {formatMoney(order.total, currency)}
+            </p>
+            <p className={`text-xs font-semibold ${isCancelled ? 'text-rose-600' : isReturnFlow ? 'text-amber-600' : 'text-[#1D4ED8] dark:text-[#60A5FA]'}`}>
+              {ORDER_STATUS_LABELS[order.status] || order.status}
+            </p>
           </div>
-        ) : (
-          <p className={`text-xs font-medium ${isCancelled ? 'text-rose-600' : 'text-amber-700 dark:text-amber-400'}`}>
-            {ORDER_STATUS_LABELS[order.status]} — {order.trackingNote || order.returnReason || 'Updated by store desk.'}
-          </p>
-        )}
-
-        {(order.courierPartner || order.trackingNumber) && (
-          <p className="text-[11px] font-mono-num text-[#64748B] inline-flex items-center gap-1.5">
-            <Truck className="w-3.5 h-3.5 text-[#1D4ED8]" />
-            {order.courierPartner} {order.trackingNumber ? `· AWB ${order.trackingNumber}` : ''}
-          </p>
-        )}
-
-        <ul className="text-xs text-[#475569] dark:text-[#94A3B8] space-y-2 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
-          {order.items.map((it, i) => {
-            const visual = resolveOrderItemVisual(it);
-            return (
-              <li
-                key={`${it.productId}_${i}`}
-                onClick={() => setSelectedOrderDetail(order)}
-                className="flex items-center justify-between gap-3 rounded-xl p-1.5 -mx-1.5 hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/50 cursor-pointer transition-colors"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-10 h-12 rounded-lg overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] shrink-0">
-                    <ProductVisual
-                      product={visual.visualProduct}
-                      imageUrlOverride={visual.imageUrlOverride}
-                      colorTintHex={it.selectedColorHex}
-                      forcePhoto
-                      className="w-full h-full"
-                    />
-                  </div>
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="font-medium text-[#0F172A] dark:text-[#F8FAFC] truncate">
-                      {it.qty}× {it.name}
-                    </p>
-                    <div className="flex items-center flex-wrap gap-1.5">
-                      {it.selectedColor && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#334155] dark:text-[#E2E8F0] bg-[#F1F5F9] dark:bg-[#1E293B] px-1.5 py-0.5 rounded-full">
-                          <span
-                            className="w-2 h-2 rounded-full border border-black/20"
-                            style={{ backgroundColor: it.selectedColorHex || '#1D4ED8' }}
-                          />
-                          {it.selectedColor}
-                        </span>
-                      )}
-                      {it.selectedSize && (
-                        <span className="inline-flex items-center text-[10px] font-mono-num font-semibold text-[#1D4ED8] dark:text-[#93C5FD] bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 px-1.5 py-0.5 rounded-full">
-                          Size: {it.selectedSize}
-                        </span>
-                      )}
-                      <span className="font-mono-num text-[10px] text-[#94A3B8]">#{it.barcode}</span>
-                    </div>
-                  </div>
-                </div>
-                <span className="font-mono-num font-semibold text-[#0F172A] dark:text-[#F8FAFC] shrink-0">
-                  {formatMoney(it.price * it.qty, currency)}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B] text-xs">
-          <div className="flex items-center gap-4">
-            <button type="button" onClick={() => onViewInvoice(order)} className="inline-flex items-center gap-1 font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer">
-              <Printer className="w-3.5 h-3.5" /> Invoice
-            </button>
-            <button type="button" onClick={() => onReorder(order)} className="inline-flex items-center gap-1 font-medium text-[#334155] dark:text-[#CBD5E1] hover:underline cursor-pointer">
-              <RefreshCw className="w-3.5 h-3.5" /> Reorder
-            </button>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {!isGuest && order.status === 'placed' && (
-              <button
-                type="button"
-                onClick={async () => {
-                  await cancelOwnOrder(order.id);
-                  onOrdersRefresh();
-                  onNotify('Order cancelled before dispatch.', 'info');
-                }}
-                className="font-medium text-rose-600 hover:underline cursor-pointer"
-              >
-                Cancel Order
-              </button>
-            )}
-            {!isGuest && order.status === 'delivered' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setReturnOrderId(returnOrderId === order.id ? null : order.id);
-                  setReturnReason('');
-                }}
-                className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Return / Exchange
-              </button>
-            )}
-          </div>
-        </div>
-
-        {returnOrderId === order.id && (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              await requestOrderReturn(order.id, returnReason, returnType);
-              setReturnOrderId(null);
-              onOrdersRefresh();
-              onNotify(`${returnType === 'exchange' ? 'Exchange' : 'Return'} request submitted.`, 'success');
-            }}
-            className="pt-2 flex flex-wrap gap-2 text-xs"
-          >
-            <PremiumSelect<'return' | 'exchange'>
-              value={returnType}
-              onChange={(val) => setReturnType(val)}
-              ariaLabel="Return or exchange type"
-              size="sm"
-              options={[
-                { value: 'return', label: 'Return & Refund' },
-                { value: 'exchange', label: 'Size / Item Exchange' },
-              ]}
-            />
-            <input
-              required
-              minLength={5}
-              value={returnReason}
-              onChange={(e) => setReturnReason(e.target.value)}
-              placeholder="Reason for return or exchange…"
-              className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
-            />
-            <button type="submit" className="px-3.5 py-1.5 rounded-full bg-amber-600 text-white font-medium cursor-pointer">
-              Submit
-            </button>
-          </form>
-        )}
-      </article>
+        </button>
+      </motion.article>
     );
   };
 
@@ -584,7 +401,7 @@ export function CustomerAccountView({
       {/* Main Content Area */}
       <div className="lg:col-span-9 space-y-6">
         <div className="pb-4 border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-end justify-between gap-4">
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold uppercase tracking-[0.03em] text-[#0F172A] dark:text-[#F8FAFC]">
             {activeTitle}
           </h1>
           {profile?.status === 'deactivated' && (
@@ -874,7 +691,14 @@ export function CustomerAccountView({
                         <button
                           type="button"
                           disabled={p.stockQty <= 0}
-                          onClick={() => onAddToCart(p)}
+                          onClick={(e) => {
+                            triggerFlyToBag({
+                              sourceEl: e.currentTarget,
+                              imageUrl: p.imageUrl,
+                              label: p.name,
+                            });
+                            onAddToCart(p);
+                          }}
                           className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-[#0F172A] dark:bg-[#2563EB] text-white dark:text-white font-medium disabled:opacity-40 cursor-pointer"
                         >
                           <ShoppingBag className="w-3 h-3" /> Move to Cart
@@ -962,18 +786,29 @@ export function CustomerAccountView({
       </div>
 
       {/* Order Details Modal — view all ordered items with product images */}
-      {selectedOrderDetail && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#020617]/60 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Order ${selectedOrderDetail.orderNumber} Details`}
-          onClick={() => setSelectedOrderDetail(null)}
-        >
-          <div
-            className="w-full max-w-2xl max-h-[88vh] bg-white dark:bg-[#0F172A] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xl flex flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {selectedOrderDetail && (
+          <motion.div
+            key="order-detail-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: SILK_EASE }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#020617]/60 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Order ${selectedOrderDetail.orderNumber} Details`}
+            onClick={() => setSelectedOrderDetail(null)}
           >
+            <motion.div
+              key={selectedOrderDetail.id}
+              initial={{ opacity: 0, scale: 0.94, y: 18 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 14 }}
+              transition={SPRING_SOFT}
+              className="w-full max-w-2xl max-h-[88vh] bg-white dark:bg-[#0F172A] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xl flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
@@ -1000,6 +835,39 @@ export function CustomerAccountView({
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
+              {/* 7-Step Tracking Timeline inside detail modal */}
+              {(() => {
+                const detailIdx = TRACKING_STEPS.indexOf(selectedOrderDetail.status);
+                const detailCancelled = selectedOrderDetail.status === 'cancelled';
+                const detailReturnFlow = ['return_requested', 'return_approved', 'refund_initiated', 'refunded'].includes(selectedOrderDetail.status);
+                if (detailCancelled || detailReturnFlow) {
+                  return (
+                    <div className={`p-3.5 rounded-xl border text-xs font-medium ${detailCancelled ? 'border-rose-200 bg-rose-50/70 text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300' : 'border-amber-200 bg-amber-50/70 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300'}`}>
+                      {ORDER_STATUS_LABELS[selectedOrderDetail.status]} — {selectedOrderDetail.trackingNote || selectedOrderDetail.returnReason || 'Updated by store desk.'}
+                    </div>
+                  );
+                }
+                return (
+                  <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] space-y-3">
+                    <div className="grid grid-cols-7 gap-1.5 text-center">
+                      {TRACKING_STEPS.map((st, idx) => {
+                        const done = idx <= detailIdx;
+                        const lbl = st === 'out_for_delivery' ? 'Out' : st === 'placed' ? 'Placed' : st.charAt(0).toUpperCase() + st.slice(1);
+                        return (
+                          <div key={st} className="space-y-1">
+                            <div className={`h-1.5 rounded-full ${done ? 'bg-[#1D4ED8] dark:bg-[#2563EB]' : 'bg-[#E2E8F0] dark:bg-[#1E293B]'}`} />
+                            <p className={`text-[10px] truncate ${done ? 'font-medium text-[#0F172A] dark:text-[#F8FAFC]' : 'text-[#94A3B8]'}`}>{lbl}</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {selectedOrderDetail.trackingNote && (
+                      <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">{selectedOrderDetail.trackingNote}</p>
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* Ordered Products List with Large Images */}
               <div className="space-y-3">
                 <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#64748B]">
@@ -1009,8 +877,11 @@ export function CustomerAccountView({
                   {selectedOrderDetail.items.map((it, idx) => {
                     const visual = resolveOrderItemVisual(it);
                     return (
-                      <div
+                      <motion.div
                         key={`${it.productId}_${idx}`}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.28, delay: Math.min(idx * 0.05, 0.3), ease: SILK_EASE }}
                         className="p-3.5 flex items-center gap-3.5 bg-white dark:bg-[#0F172A]"
                       >
                         <button
@@ -1077,7 +948,7 @@ export function CustomerAccountView({
                             </button>
                           )}
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })}
                 </div>
@@ -1144,10 +1015,45 @@ export function CustomerAccountView({
                   </p>
                 </div>
               </div>
+              {returnOrderId === selectedOrderDetail.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    await requestOrderReturn(selectedOrderDetail.id, returnReason, returnType);
+                    setReturnOrderId(null);
+                    setSelectedOrderDetail(null);
+                    onOrdersRefresh();
+                    onNotify(`${returnType === 'exchange' ? 'Exchange' : 'Return'} request submitted.`, 'success');
+                  }}
+                  className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20 flex flex-wrap gap-2 text-xs"
+                >
+                  <PremiumSelect<'return' | 'exchange'>
+                    value={returnType}
+                    onChange={(val) => setReturnType(val)}
+                    ariaLabel="Return or exchange type"
+                    size="sm"
+                    options={[
+                      { value: 'return', label: 'Return & Refund' },
+                      { value: 'exchange', label: 'Size / Item Exchange' },
+                    ]}
+                  />
+                  <input
+                    required
+                    minLength={5}
+                    value={returnReason}
+                    onChange={(e) => setReturnReason(e.target.value)}
+                    placeholder="Reason for return or exchange…"
+                    className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg bg-white dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                  />
+                  <button type="submit" className="px-3.5 py-1.5 rounded-full bg-amber-600 text-white font-medium cursor-pointer">
+                    Submit
+                  </button>
+                </form>
+              )}
             </div>
 
             <div className="px-5 py-3.5 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center flex-wrap gap-2.5">
                 <button
                   type="button"
                   onClick={() => onViewInvoice(selectedOrderDetail)}
@@ -1165,6 +1071,32 @@ export function CustomerAccountView({
                 >
                   <RefreshCw className="w-3.5 h-3.5" /> Reorder
                 </button>
+                {selectedOrderDetail.userId !== 'guest' && selectedOrderDetail.status === 'placed' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await cancelOwnOrder(selectedOrderDetail.id);
+                      setSelectedOrderDetail(null);
+                      onOrdersRefresh();
+                      onNotify('Order cancelled before dispatch.', 'info');
+                    }}
+                    className="px-3.5 py-2 rounded-full text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                  >
+                    Cancel Order
+                  </button>
+                )}
+                {selectedOrderDetail.userId !== 'guest' && selectedOrderDetail.status === 'delivered' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReturnOrderId(returnOrderId === selectedOrderDetail.id ? null : selectedOrderDetail.id);
+                      setReturnReason('');
+                    }}
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Return / Exchange
+                  </button>
+                )}
               </div>
               <button
                 type="button"
@@ -1174,9 +1106,10 @@ export function CustomerAccountView({
                 Close
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

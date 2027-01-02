@@ -275,9 +275,9 @@ service cloud.firestore {
 
     function isValidShippingRates(rates) {
       return rates is map
-        && rates.keys().hasAll(['erodeLocal', 'westTn', 'centralNorthTn', 'southTn'])
-        && rates.keys().hasOnly(['erodeLocal', 'westTn', 'centralNorthTn', 'southTn'])
-        && rates.erodeLocal is number && rates.erodeLocal >= 0 && rates.erodeLocal <= 2000
+        && rates.keys().hasAll(['virudhunagarLocal', 'westTn', 'centralNorthTn', 'southTn'])
+        && rates.keys().hasOnly(['virudhunagarLocal', 'westTn', 'centralNorthTn', 'southTn'])
+        && rates.virudhunagarLocal is number && rates.virudhunagarLocal >= 0 && rates.virudhunagarLocal <= 2000
         && rates.westTn is number && rates.westTn >= 0 && rates.westTn <= 2000
         && rates.centralNorthTn is number && rates.centralNorthTn >= 0 && rates.centralNorthTn <= 2000
         && rates.southTn is number && rates.southTn >= 0 && rates.southTn <= 2000;

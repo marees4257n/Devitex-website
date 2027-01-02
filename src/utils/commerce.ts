@@ -263,10 +263,10 @@ export function syncCartWithCatalog(cart: CartItem[], products: Product[]): Cart
 }
 
 export const DEFAULT_SHIPPING_ZONE_RATES: ShippingZoneRates = {
-  erodeLocal: 40,
-  westTn: 60,
-  centralNorthTn: 80,
-  southTn: 100,
+  virudhunagarLocal: 40,
+  southTn: 60,
+  westTn: 80,
+  centralNorthTn: 100,
 };
 
 export const SHIPPING_ZONE_META: ReadonlyArray<{
@@ -276,27 +276,27 @@ export const SHIPPING_ZONE_META: ReadonlyArray<{
   eta: string;
 }> = [
   {
-    id: 'erodeLocal',
-    label: 'Erode Local Hub',
-    districtsHint: 'Erode district (638xxx)',
+    id: 'virudhunagarLocal',
+    label: 'Virudhunagar Local Hub',
+    districtsHint: 'Virudhunagar district (626xxx · VNR, Sivakasi, Rajapalayam)',
     eta: '1–2 days',
+  },
+  {
+    id: 'southTn',
+    label: 'South Tamil Nadu',
+    districtsHint: 'Madurai, Tirunelveli, Thoothukudi, Theni, Sivagangai, Kanniyakumari',
+    eta: '2–3 days',
   },
   {
     id: 'westTn',
     label: 'West Tamil Nadu',
-    districtsHint: 'Coimbatore, Tiruppur, Salem, Namakkal, Karur, Nilgiris',
-    eta: '2–3 days',
+    districtsHint: 'Coimbatore, Erode, Tiruppur, Salem, Namakkal, Karur, Nilgiris',
+    eta: '3–4 days',
   },
   {
     id: 'centralNorthTn',
     label: 'Central & North Tamil Nadu',
     districtsHint: 'Chennai, Trichy, Thanjavur, Vellore, Cuddalore, Villupuram',
-    eta: '3–4 days',
-  },
-  {
-    id: 'southTn',
-    label: 'South Tamil Nadu',
-    districtsHint: 'Madurai, Tirunelveli, Thoothukudi, Theni, Kanniyakumari',
     eta: '4–5 days',
   },
 ];
@@ -311,9 +311,12 @@ export function normalizeShippingRates(raw: unknown): ShippingZoneRates {
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_SHIPPING_ZONE_RATES };
   }
-  const obj = raw as Partial<Record<ShippingZoneId, unknown>>;
+  const obj = raw as Partial<Record<ShippingZoneId | 'erodeLocal', unknown>>;
   return {
-    erodeLocal: sanitizeZoneRate(obj.erodeLocal, DEFAULT_SHIPPING_ZONE_RATES.erodeLocal),
+    virudhunagarLocal: sanitizeZoneRate(
+      obj.virudhunagarLocal ?? obj.erodeLocal,
+      DEFAULT_SHIPPING_ZONE_RATES.virudhunagarLocal
+    ),
     westTn: sanitizeZoneRate(obj.westTn, DEFAULT_SHIPPING_ZONE_RATES.westTn),
     centralNorthTn: sanitizeZoneRate(obj.centralNorthTn, DEFAULT_SHIPPING_ZONE_RATES.centralNorthTn),
     southTn: sanitizeZoneRate(obj.southTn, DEFAULT_SHIPPING_ZONE_RATES.southTn),
@@ -330,7 +333,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   freeShippingThreshold: FREE_DELIVERY_THRESHOLD,
   shippingRates: { ...DEFAULT_SHIPPING_ZONE_RATES },
   gstin: '',
-  address: 'DEVITEX Showroom, Main Textile Road, Erode, Tamil Nadu',
+  address: 'DEVITEX Showroom, Virudhunagar, Tamil Nadu',
   hiddenBarcodes: [],
   heroHoverTitle: "DEVITEX Women's Style Corner",
   instagramId: 'devitex_',
@@ -428,7 +431,7 @@ export function getShopMapUrl(mapUrl?: string, address?: string): string {
     }
   }
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    (address || DEFAULT_STORE_SETTINGS.address || 'DEVITEX Erode').trim()
+    (address || DEFAULT_STORE_SETTINGS.address || 'DEVITEX Virudhunagar').trim()
   )}`;
 }
 
@@ -894,50 +897,50 @@ export function calculateTamilNaduDeliveryDays(
 
   const hasValidPin = pin.length === 6 && Number(pin.slice(0, 3)) >= 600 && Number(pin.slice(0, 3)) <= 643;
   if (hasValidPin) {
-    if (prefix3 === 638) {
-      zoneId = 'erodeLocal';
+    if (prefix3 === 626) {
+      zoneId = 'virudhunagarLocal';
       minDays = 1;
       maxDays = 2;
-      zone = 'Erode Local Hub';
-    } else if ([635, 636, 637, 639, 641, 642, 643].includes(prefix3)) {
-      zoneId = 'westTn';
+      zone = 'Virudhunagar Local Hub';
+    } else if ([623, 625, 627, 628, 629, 630].includes(prefix3)) {
+      zoneId = 'southTn';
       minDays = 2;
       maxDays = 3;
-      zone = 'West Tamil Nadu';
-    } else if ([623, 625, 626, 627, 628, 629, 630].includes(prefix3)) {
-      zoneId = 'southTn';
-      minDays = 4;
-      maxDays = 5;
       zone = 'South Tamil Nadu';
-    } else {
-      zoneId = 'centralNorthTn';
+    } else if ([635, 636, 637, 638, 639, 641, 642, 643].includes(prefix3)) {
+      zoneId = 'westTn';
       minDays = 3;
       maxDays = 4;
+      zone = 'West Tamil Nadu';
+    } else {
+      zoneId = 'centralNorthTn';
+      minDays = 4;
+      maxDays = 5;
       zone = 'Central & North Tamil Nadu';
     }
-  } else if (distLower.includes('erode')) {
-    zoneId = 'erodeLocal';
+  } else if (/virudhunagar|\bvnr\b|sivakasi|rajapalayam|sattur|aruppukottai|srivilliputhur/.test(distLower)) {
+    zoneId = 'virudhunagarLocal';
     minDays = 1;
     maxDays = 2;
-    zone = 'Erode Local Hub';
+    zone = 'Virudhunagar Local Hub';
   } else if (
-    /coimbatore|tiruppur|tirupur|salem|namakkal|karur|nilgiris|dharmapuri|krishnagiri/.test(distLower)
-  ) {
-    zoneId = 'westTn';
-    minDays = 2;
-    maxDays = 3;
-    zone = 'West Tamil Nadu';
-  } else if (
-    /madurai|theni|virudhunagar|sivagangai|ramanathapuram|tirunelveli|tenkasi|thoothukudi|tuticorin|kanniyakumari|kanyakumari/.test(distLower)
+    /madurai|theni|sivagangai|ramanathapuram|tirunelveli|tenkasi|thoothukudi|tuticorin|kanniyakumari|kanyakumari/.test(distLower)
   ) {
     zoneId = 'southTn';
-    minDays = 4;
-    maxDays = 5;
+    minDays = 2;
+    maxDays = 3;
     zone = 'South Tamil Nadu';
-  } else {
-    zoneId = 'centralNorthTn';
+  } else if (
+    /erode|coimbatore|tiruppur|tirupur|salem|namakkal|karur|nilgiris|dharmapuri|krishnagiri/.test(distLower)
+  ) {
+    zoneId = 'westTn';
     minDays = 3;
     maxDays = 4;
+    zone = 'West Tamil Nadu';
+  } else {
+    zoneId = 'centralNorthTn';
+    minDays = 4;
+    maxDays = 5;
     zone = 'Central & North Tamil Nadu';
   }
 
@@ -972,7 +975,7 @@ export function checkPincodeDelivery(
       codAvailable: false,
       expressAvailable: false,
       verifiedLive: false,
-      message: 'Enter a valid 6-digit Tamil Nadu pincode (e.g. 638001, 600001).',
+      message: 'Enter a valid 6-digit Tamil Nadu pincode (e.g. 626001, 600001).',
     };
   }
 

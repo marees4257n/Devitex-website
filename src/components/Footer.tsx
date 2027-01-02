@@ -22,6 +22,7 @@ import {
   SUPPORT_WHATSAPP_NUMBER,
 } from '../utils/commerce';
 import type { ActiveTab } from './Header';
+import { RevealOnScroll } from './MotionPrimitives';
 
 interface FooterProps {
   settings: StoreSettings;
@@ -49,7 +50,10 @@ export function Footer({
 
   const waClean = settings.whatsappNumber.replace(/\D/g, '') || SUPPORT_WHATSAPP_NUMBER;
   const shopAddress =
-    settings.address?.trim() || 'DEVITEX Showroom, Main Textile Road, Erode, Tamil Nadu';
+    settings.address?.trim() &&
+    settings.address.trim() !== 'DEVITEX Showroom, Main Textile Road, Erode, Tamil Nadu'
+      ? settings.address.trim()
+      : 'DEVITEX Showroom, Virudhunagar, Tamil Nadu';
   const mapUrl = getShopMapUrl(settings.mapUrl, shopAddress);
   const instaUrl = getInstagramUrl(settings.instagramId);
   const instaLabel = getInstagramLabel(settings.instagramId);
@@ -87,7 +91,7 @@ export function Footer({
         }`}
       >
         <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-10 space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <RevealOnScroll className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
               <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#1D4ED8] dark:text-[#60A5FA]">
                 Showroom &amp; Connect
@@ -105,9 +109,9 @@ export function Footer({
               <Clock className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
               <span>Mon–Sun, 9:30 AM – 9:00 PM IST</span>
             </div>
-          </div>
+          </RevealOnScroll>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+          <RevealOnScroll delay={0.08} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
             {/* Shop Location */}
             <div className="p-5 rounded-2xl bg-[#FFFFFF] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#93C5FD] hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-16px_rgba(15,23,42,0.17)] transition-all duration-200 space-y-2">
               <div className="flex items-center gap-1.5 text-[#0F172A] dark:text-[#F8FAFC] font-semibold">
@@ -192,7 +196,7 @@ export function Footer({
               )}
               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Festival collections &amp; updates</p>
             </div>
-          </div>
+          </RevealOnScroll>
 
           {settings.gstin && (
             <p className="font-mono-num text-[11px] text-[#64748B] dark:text-[#94A3B8]">
@@ -284,7 +288,7 @@ export function Footer({
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-[11px] uppercase tracking-[0.09em] font-semibold whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.28)] active:scale-[0.97] cursor-pointer"
+              className="btn-silk-shimmer px-5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-[11px] uppercase tracking-[0.09em] font-semibold whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.28)] active:scale-[0.97] cursor-pointer"
             >
               {submitting ? '…' : 'Join'}
             </button>

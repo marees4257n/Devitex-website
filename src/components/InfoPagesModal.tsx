@@ -322,7 +322,7 @@ export function InfoPagesModal({
             <div className="space-y-3">
               <p>Orders placed before 3:00 PM IST are usually packed and handed over to our courier partner the same business day.</p>
               <ul className="list-disc pl-5 space-y-1.5">
-                <li><strong>Standard Delivery (Tamil Nadu Only):</strong> 1–5 business days based on your district from our Erode hub (Free on orders ₹{settings.freeShippingThreshold}+, otherwise ₹60).</li>
+                <li><strong>Standard Delivery (Tamil Nadu Only):</strong> 1–5 business days based on your district from our Virudhunagar (VNR) hub (Free on orders ₹{settings.freeShippingThreshold}+, zone-wise charges below threshold).</li>
                 <li><strong>Outside Tamil Nadu:</strong> Currently not serviceable.</li>
               </ul>
             </div>

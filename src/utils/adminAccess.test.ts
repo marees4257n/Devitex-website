@@ -5,6 +5,7 @@ import {
   evaluateAdminAccessState,
   isValidAdminEmail,
   normalizeAdminEmail,
+  resolveCurrentOwnerEmail,
   validateAdminActionInput,
 } from './adminAccess.ts';
 
@@ -199,5 +200,55 @@ test('validateAdminActionInput enforces owner-only transfer and prevents self/cu
       targetExistingRole: null,
     }).ok,
     true
+  );
+});
+
+test('resolveCurrentOwnerEmail always reflects the real active owner after transfers', () => {
+  const initial = 'maris4257n@gmail.com';
+
+  // Before transfer: returns initial owner email
+  assert.equal(
+    resolveCurrentOwnerEmail({
+      members: [],
+      bootstrapTransferred: false,
+      initialOwnerEmail: initial,
+    }),
+    'maris4257n@gmail.com'
+  );
+
+  // After transfer A -> B: returns B (never stale initial owner A)
+  assert.equal(
+    resolveCurrentOwnerEmail({
+      members: [
+        { email: 'NewOwner@gmail.com', role: 'owner', active: true, updatedAt: '2027-01-01T10:00:00Z' },
+        { email: 'helper@gmail.com', role: 'admin', active: true, updatedAt: '2027-01-01T11:00:00Z' },
+      ],
+      bootstrapTransferred: true,
+      initialOwnerEmail: initial,
+    }),
+    'newowner@gmail.com'
+  );
+
+  // After chained transfer A -> B -> C: returns C (latest active owner)
+  assert.equal(
+    resolveCurrentOwnerEmail({
+      members: [
+        { email: 'second@gmail.com', role: 'owner', active: true, updatedAt: '2027-01-01T10:00:00Z' },
+        { email: 'third@gmail.com', role: 'owner', active: true, updatedAt: '2027-01-01T12:00:00Z' },
+      ],
+      bootstrapTransferred: true,
+      initialOwnerEmail: initial,
+    }),
+    'third@gmail.com'
+  );
+
+  // After transfer with no active owner in snapshot: does NOT leak old initial owner
+  assert.equal(
+    resolveCurrentOwnerEmail({
+      members: [],
+      bootstrapTransferred: true,
+      initialOwnerEmail: initial,
+    }),
+    ''
   );
 });

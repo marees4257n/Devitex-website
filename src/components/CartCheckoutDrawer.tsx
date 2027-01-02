@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowRight,
@@ -20,6 +21,8 @@ import {
 } from 'lucide-react';
 import { UpiPaymentPanel } from './UpiPaymentPanel';
 import { ProductVisual } from './ProductVisual';
+import { SILK_EASE, SPRING_CRISP, SPRING_SOFT } from './MotionPrimitives';
+import { BagPackPreviewStrip, OrderPackIntoBagAnimation } from './ActionEffects';
 import type { User } from 'firebase/auth';
 import type { Translations } from '../data/i18n';
 import {
@@ -117,8 +120,8 @@ export function CartCheckoutDrawer({
   const [shippingAddress, setShippingAddress] = useState(profile?.address || '');
   const [sameBilling, setSameBilling] = useState(true);
   const [billingAddress, setBillingAddress] = useState('');
-  const [district, setDistrict] = useState(profile?.city || 'Erode');
-  const [city, setCity] = useState(profile?.city || 'Erode');
+  const [district, setDistrict] = useState(profile?.city || 'Virudhunagar');
+  const [city, setCity] = useState(profile?.city || 'Virudhunagar');
   const [stateName, setStateName] = useState(profile?.state || 'Tamil Nadu');
   const [pincode, setPincode] = useState(profile?.pincode || '');
   const [pincodeChecking, setPincodeChecking] = useState(false);
@@ -299,8 +302,6 @@ export function CartCheckoutDrawer({
     },
   ];
 
-  if (!open) return null;
-
   const handleApplyCoupon = () => {
     const code = couponInput.trim().toUpperCase();
     if (!code) return;
@@ -409,7 +410,7 @@ export function CartCheckoutDrawer({
     const cleanPin = pincode.replace(/\D/g, '');
     const pinCheck = pincodeResult;
     const finalName = customerName.trim() || user?.displayName || 'Customer';
-    const finalCity = pinCheck?.city || city.trim() || pinCheck?.district || 'Erode';
+    const finalCity = pinCheck?.city || city.trim() || pinCheck?.district || 'Virudhunagar';
     const finalDistrict = pinCheck?.district || district.trim() || finalCity;
     const guestSeqKey = 'devitex_guest_order_seq';
     const nextGuestOrderNum = (() => {
@@ -567,13 +568,29 @@ export function CartCheckoutDrawer({
       : 'Your Order Placed';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#020617]/55 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t.cartTitle}
-    >
-      <div className="relative w-full max-w-lg h-full bg-white dark:bg-[#0F172A] border-l border-[#E2E8F0] dark:border-[#1E293B] flex flex-col shadow-2xl">
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="cart-drawer-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.24, ease: SILK_EASE }}
+          onClick={closeAndReset}
+          className="fixed inset-0 z-50 flex justify-end bg-[#020617]/55 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.cartTitle}
+        >
+          <motion.div
+            key="cart-drawer-panel"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={SPRING_SOFT}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-lg h-full bg-white dark:bg-[#0F172A] border-l border-[#E2E8F0] dark:border-[#1E293B] flex flex-col shadow-2xl"
+          >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] dark:border-[#1E293B]">
           <div>
@@ -599,11 +616,26 @@ export function CartCheckoutDrawer({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 overflow-x-hidden">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={step}
+              initial={{ opacity: 0, x: 18 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -18 }}
+              transition={{ duration: 0.24, ease: SILK_EASE }}
+              className="space-y-5"
+            >
           {step === 'success' && confirmedOrder ? (
-            /* Step 4: Thank You — ONLY shown AFTER UPI payment confirmed! */
-            <div className="text-center py-6 space-y-5">
-              <CheckCircle2 className="w-14 h-14 text-emerald-600 mx-auto" />
+            /* Step 4: Thank You — Order Packed & Sealed into Bag Animation! */
+            <div className="text-center py-4 space-y-4">
+              <div className="flex justify-center">
+                <OrderPackIntoBagAnimation
+                  itemImageUrl={confirmedOrder.items[0]?.imageUrl}
+                  itemCount={confirmedOrder.items.reduce((s, it) => s + it.qty, 0)}
+                  orderNumber={confirmedOrder.orderNumber}
+                />
+              </div>
               <div className="space-y-1.5">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-600 dark:text-emerald-400">
                   Your Order Placed
@@ -828,7 +860,15 @@ export function CartCheckoutDrawer({
               </div>
             ) : (
               <>
+                <BagPackPreviewStrip
+                  itemCount={items.reduce((s, it) => s + it.qty, 0)}
+                  firstImageUrl={
+                    items[0]?.imageUrl ||
+                    products.find((p) => p.id === items[0]?.productId)?.imageUrl
+                  }
+                />
                 <div className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
+                  <AnimatePresence initial={false}>
                   {items.map((item) => {
                     const itemKey = getCartItemKey(item);
                     const catalogProduct = products.find(
@@ -853,7 +893,15 @@ export function CartCheckoutDrawer({
                       active: true,
                     };
                     return (
-                    <div key={itemKey} className="py-4 flex items-start gap-3.5">
+                    <motion.div
+                      key={itemKey}
+                      layout
+                      initial={{ opacity: 0, x: 14 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -24, height: 0, paddingTop: 0, paddingBottom: 0 }}
+                      transition={SPRING_CRISP}
+                      className="py-4 flex items-start gap-3.5 overflow-hidden"
+                    >
                       <div className="w-16 h-20 rounded-xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] shrink-0">
                         <ProductVisual
                           product={visualProduct}
@@ -923,9 +971,10 @@ export function CartCheckoutDrawer({
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
-                    </div>
+                    </motion.div>
                   );
                   })}
+                  </AnimatePresence>
                 </div>
 
                 {/* Coupon Section */}
@@ -1050,7 +1099,7 @@ export function CartCheckoutDrawer({
                     inputMode="numeric"
                     maxLength={6}
                     onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="Pincode (e.g. 638001)"
+                    placeholder="Pincode (e.g. 626001)"
                     aria-label="Tamil Nadu Pincode"
                     className={`px-3 py-2 text-sm font-mono-num rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border ${
                       isPincodeBlocked
@@ -1216,6 +1265,8 @@ export function CartCheckoutDrawer({
               </div>
             </form>
           )}
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         {/* Footer Totals & CTA */}
@@ -1258,13 +1309,16 @@ export function CartCheckoutDrawer({
             </div>
 
             {step === 'cart' ? (
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ scale: 1.015, y: -1 }}
+                whileTap={{ scale: 0.98 }}
+                transition={SPRING_CRISP}
                 onClick={() => setStep('checkout')}
-                className="w-full py-2.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white text-sm font-medium cursor-pointer"
+                className="btn-silk-shimmer w-full py-2.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white text-sm font-medium cursor-pointer"
               >
                 {t.checkout}
-              </button>
+              </motion.button>
             ) : step === 'checkout' ? (
               <div className="flex gap-2">
                 <button
@@ -1274,11 +1328,14 @@ export function CartCheckoutDrawer({
                 >
                   Back
                 </button>
-                <button
+                <motion.button
                   type="submit"
                   form="checkout-form"
+                  whileHover={{ scale: submitting || pincodeChecking || isPincodeBlocked ? 1 : 1.015 }}
+                  whileTap={{ scale: submitting || pincodeChecking || isPincodeBlocked ? 1 : 0.98 }}
+                  transition={SPRING_CRISP}
                   disabled={submitting || pincodeChecking || isPincodeBlocked}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:bg-[#CBD5E1] dark:disabled:bg-[#334155] disabled:text-[#64748B] text-white text-sm font-medium cursor-pointer"
+                  className="btn-silk-shimmer flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:bg-[#CBD5E1] dark:disabled:bg-[#334155] disabled:text-[#64748B] text-white text-sm font-medium cursor-pointer"
                 >
                   {submitting
                     ? 'Verifying Pincode…'
@@ -1290,19 +1347,22 @@ export function CartCheckoutDrawer({
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
-                </button>
+                </motion.button>
               </div>
             ) : (
               <div className="space-y-2">
-                <button
+                <motion.button
                   type="button"
+                  whileHover={{ scale: submitting ? 1 : 1.015, y: submitting ? 0 : -1 }}
+                  whileTap={{ scale: submitting ? 1 : 0.98 }}
+                  transition={SPRING_CRISP}
                   disabled={submitting}
                   onClick={() => setAppPickerOpen(true)}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] disabled:bg-[#CBD5E1] dark:disabled:bg-[#334155] disabled:text-[#64748B] text-white text-sm font-semibold cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="btn-silk-shimmer w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] disabled:bg-[#CBD5E1] dark:disabled:bg-[#334155] disabled:text-[#64748B] text-white text-sm font-semibold cursor-pointer transition-colors"
                 >
                   <Smartphone className="w-4 h-4" />
                   {submitting ? 'Processing…' : `Buy Now · ${formatINR(totals.total)}`}
-                </button>
+                </motion.button>
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -1327,14 +1387,29 @@ export function CartCheckoutDrawer({
         )}
 
         {/* Buy Now -> Select UPI App Picker Overlay */}
-        {appPickerOpen && step === 'payment' && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Select UPI app to pay"
-            className="absolute inset-0 z-20 flex items-end justify-center bg-[#020617]/55 backdrop-blur-[2px]"
-          >
-            <div className="w-full bg-white dark:bg-[#0F172A] border-t border-[#E2E8F0] dark:border-[#1E293B] rounded-t-3xl p-5 space-y-4 shadow-2xl">
+        <AnimatePresence>
+          {appPickerOpen && step === 'payment' && (
+            <motion.div
+              key="upi-picker-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2, ease: SILK_EASE }}
+              onClick={() => setAppPickerOpen(false)}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Select UPI app to pay"
+              className="absolute inset-0 z-20 flex items-end justify-center bg-[#020617]/55 backdrop-blur-[2px]"
+            >
+              <motion.div
+                key="upi-picker-sheet"
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={SPRING_SOFT}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full bg-white dark:bg-[#0F172A] border-t border-[#E2E8F0] dark:border-[#1E293B] rounded-t-3xl p-5 space-y-4 shadow-2xl"
+              >
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-0.5">
                   <h3 className="font-display text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
@@ -1400,10 +1475,13 @@ export function CartCheckoutDrawer({
                   Back to QR Code
                 </button>
               </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

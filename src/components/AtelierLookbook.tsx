@@ -1,6 +1,10 @@
+import { useState } from 'react';
+import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
 import { CATEGORY_IMAGES } from '../data/pdfCatalog';
 import type { CategoryId, LanguageCode } from '../types';
+import { FloralLineArt } from './LuxuryMotionLayer';
+import { AnimatedCounter, RevealOnScroll, SILK_EASE } from './MotionPrimitives';
 
 interface LookbookTile {
   id: CategoryId;
@@ -75,9 +79,9 @@ export function AtelierMarqueeRibbon() {
   return (
     <div
       aria-hidden="true"
-      className="overflow-hidden border-y border-[#E2E8F0] dark:border-[#1E293B] bg-[#F1F5F9]/75 dark:bg-[#0F172A] py-3"
+      className="group overflow-hidden border-y border-[#E2E8F0] dark:border-[#1E293B] bg-[#F1F5F9]/75 dark:bg-[#0F172A] py-3"
     >
-      <div className="atelier-marquee-track flex items-center gap-8 text-[12px] font-medium tracking-[0.14em] text-[#64748B] dark:text-[#94A3B8]">
+      <div className="atelier-marquee-track group-hover:[animation-play-state:paused] flex items-center gap-8 text-[12px] font-medium tracking-[0.14em] text-[#64748B] dark:text-[#94A3B8]">
         {repeated.map((label, idx) => (
           <span key={`${label}-${idx}`} className="inline-flex items-center gap-8 whitespace-nowrap">
             <span>{label}</span>
@@ -113,14 +117,16 @@ export function SignatureCollectionsGrid({
 
   return (
     <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 pt-16 space-y-6">
-      <div className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#EFF6FF]/85 dark:from-[#0F172A] dark:via-[#0F172A] dark:to-[#1E293B]/75 shadow-[0_14px_34px_-22px_rgba(15,23,42,0.22)]">
-        <div className="px-6 py-6 sm:px-8 sm:py-7 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+      <RevealOnScroll className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#EFF6FF]/85 dark:from-[#0F172A] dark:via-[#0F172A] dark:to-[#1E293B]/75 shadow-[0_14px_34px_-22px_rgba(15,23,42,0.22)]">
+        <FloralLineArt variant="corner" className="absolute -top-2 right-0 w-36 h-36 opacity-80" />
+        <div className="relative z-10 px-6 py-6 sm:px-8 sm:py-7 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-2.5 max-w-2xl">
             <div className="flex items-center gap-3 text-[11px] font-semibold tracking-[0.18em] text-[#1D4ED8] dark:text-[#60A5FA]">
               <span aria-hidden="true" className="w-7 h-px bg-[#1D4ED8] dark:bg-[#60A5FA]" />
               <span>{language === 'ta' ? 'தேர்ந்தெடுக்கப்பட்ட தொகுப்புகள்' : 'Curated Textile Lookbook'}</span>
             </div>
             <h2
+              data-cinema-headline
               className="font-display text-3xl sm:text-[2.6rem] font-semibold leading-[1.08] tracking-tight text-[#0F172A] dark:text-[#F8FAFC]"
               style={{ textWrap: 'balance' }}
             >
@@ -137,7 +143,7 @@ export function SignatureCollectionsGrid({
             <div className="flex items-center gap-6 text-left">
               <div>
                 <p className="font-display text-2xl sm:text-3xl font-semibold leading-none tabular-nums text-[#0F172A] dark:text-[#F8FAFC]">
-                  {LOOKBOOK_TILES.length}
+                  <AnimatedCounter value={LOOKBOOK_TILES.length} />
                 </p>
                 <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-1 whitespace-nowrap">
                   {language === 'ta' ? 'சிறப்பு வகைகள்' : 'Curated Edits'}
@@ -146,7 +152,7 @@ export function SignatureCollectionsGrid({
               <span aria-hidden="true" className="h-9 w-px bg-[#CBD5E1] dark:bg-[#334155]" />
               <div>
                 <p className="font-display text-2xl sm:text-3xl font-semibold leading-none tabular-nums text-[#1D4ED8] dark:text-[#60A5FA]">
-                  {curatedTotal}
+                  <AnimatedCounter value={curatedTotal} />
                 </p>
                 <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-1 whitespace-nowrap">
                   {language === 'ta' ? 'நேரடி இருப்பு' : 'Archive Designs'}
@@ -156,7 +162,8 @@ export function SignatureCollectionsGrid({
 
             <a
               href="#catalog"
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold tracking-[0.06em] whitespace-nowrap shrink-0 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
+              data-cinema-magnetic
+              className="btn-silk-shimmer inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold tracking-[0.06em] whitespace-nowrap shrink-0 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
             >
               <span>{language === 'ta' ? 'அனைத்தும் பார்க்க' : 'Explore All'}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -188,55 +195,119 @@ export function SignatureCollectionsGrid({
             );
           })}
         </nav>
-      </div>
+      </RevealOnScroll>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
-        {LOOKBOOK_TILES.map((tile) => {
-          const count = categoryCounts[tile.id] ?? 0;
-          const displayTitle = language === 'ta' ? tile.titleTa : tile.title;
-          return (
-            <button
-              key={tile.id}
-              type="button"
-              onClick={() => {
-                onSelectCategory(tile.id);
-                window.setTimeout(() => {
-                  document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }, 60);
-              }}
-              className={`group relative overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#0F172A] text-left cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-18px_rgba(15,23,42,0.21)] active:scale-[0.99] ${tile.spanClass}`}
-            >
-              <img
-                src={tile.image}
-                alt={displayTitle}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.045]"
-                loading="lazy"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/86 via-[#0F172A]/22 to-transparent transition-opacity duration-300" />
-              <div className="absolute inset-0 p-5 sm:p-6 flex flex-col justify-between text-[#F8FAFC]">
-                <div className="flex items-center justify-between text-[11px] tracking-[0.14em] text-[#BFDBFE]">
-                  <span className="font-mono-num">{tile.index}.</span>
-                  <span className="font-mono-num">{count} items</span>
-                </div>
-                <div className="flex items-end justify-between gap-3">
-                  <div className="space-y-1">
-                    <h3 className="font-display text-2xl sm:text-3xl font-semibold leading-none text-white">
-                      {displayTitle}
-                    </h3>
-                    <p className="text-xs text-[#F1F5F9] line-clamp-1 max-w-sm">
-                      {tile.subtitle}
-                    </p>
-                  </div>
-                  <span className="w-9 h-9 rounded-full border border-[#BFDBFE]/55 bg-white/10 backdrop-blur-xs flex items-center justify-center text-[#F8FAFC] shrink-0 transition-all duration-200 group-hover:bg-[#1D4ED8] group-hover:border-[#1D4ED8] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                    <ArrowUpRight className="w-4 h-4" />
-                  </span>
-                </div>
-              </div>
-            </button>
-          );
-        })}
+        {LOOKBOOK_TILES.map((tile, idx) => (
+          <PortfolioTiltCard
+            key={tile.id}
+            tile={tile}
+            idx={idx}
+            language={language}
+            count={categoryCounts[tile.id] ?? 0}
+            onClick={() => {
+              onSelectCategory(tile.id);
+              window.setTimeout(() => {
+                document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 60);
+            }}
+          />
+        ))}
       </div>
     </section>
+  );
+}
+
+interface PortfolioTiltCardProps {
+  tile: LookbookTile;
+  idx: number;
+  language: LanguageCode;
+  count: number;
+  onClick: () => void;
+}
+
+function PortfolioTiltCard({ tile, idx, language, count, onClick }: PortfolioTiltCardProps) {
+  const rawX = useMotionValue(0);
+  const rawY = useMotionValue(0);
+  const sx = useSpring(rawX, { stiffness: 180, damping: 24, mass: 0.5 });
+  const sy = useSpring(rawY, { stiffness: 180, damping: 24, mass: 0.5 });
+  const rotateY = useTransform(sx, [-0.5, 0.5], [-4.5, 4.5]);
+  const rotateX = useTransform(sy, [-0.5, 0.5], [4.5, -4.5]);
+  const [glintPos, setGlintPos] = useState({ x: 50, y: 50, active: false });
+
+  const displayTitle = language === 'ta' ? tile.titleTa : tile.title;
+
+  return (
+    <motion.button
+      type="button"
+      initial={{ opacity: 0, y: 24, scale: 0.98 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 'some' }}
+      whileHover={{ y: -4 }}
+      whileTap={{ scale: 0.985 }}
+      transition={{ duration: 0.5, delay: idx * 0.06, ease: SILK_EASE }}
+      style={{
+        transformPerspective: 1000,
+        rotateX,
+        rotateY,
+      }}
+      onMouseMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const px = (e.clientX - rect.left) / rect.width;
+        const py = (e.clientY - rect.top) / rect.height;
+        rawX.set(px - 0.5);
+        rawY.set(py - 0.5);
+        setGlintPos({ x: px * 100, y: py * 100, active: true });
+      }}
+      onMouseLeave={() => {
+        rawX.set(0);
+        rawY.set(0);
+        setGlintPos((prev) => ({ ...prev, active: false }));
+      }}
+      onClick={onClick}
+      className={`group relative overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#0F172A] text-left cursor-pointer transition-shadow duration-300 hover:shadow-[0_22px_44px_-18px_rgba(29,78,216,0.28)] will-change-transform ${tile.spanClass}`}
+    >
+      <div data-cinema-silk-mask className="absolute inset-0 overflow-hidden">
+        <img
+          src={tile.image}
+          alt={displayTitle}
+          referrerPolicy="no-referrer"
+          data-cinema-parallax-img
+          className="w-full h-[112%] -mt-[6%] object-cover transition-transform duration-700 ease-out group-hover:scale-[1.07]"
+          loading="lazy"
+        />
+      </div>
+      {/* Subtle cursor-tracking silk specular gleam */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+          glintPos.active ? 'opacity-100' : 'opacity-0'
+        }`}
+        style={{
+          background: `radial-gradient(280px circle at ${glintPos.x}% ${glintPos.y}%, rgba(254, 243, 199, 0.22), transparent 65%)`,
+        }}
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/86 via-[#0F172A]/22 to-transparent transition-opacity duration-300" />
+      <div className="absolute inset-0 p-5 sm:p-6 flex flex-col justify-between text-[#F8FAFC]">
+        <div className="flex items-center justify-between text-[11px] tracking-[0.14em] text-[#BFDBFE]">
+          <span className="font-mono-num">{tile.index}.</span>
+          <span className="font-mono-num">{count} items</span>
+        </div>
+        <div className="flex items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h3 className="font-display text-2xl sm:text-3xl font-semibold leading-none text-white">
+              {displayTitle}
+            </h3>
+            <p className="text-xs text-[#F1F5F9] line-clamp-1 max-w-sm">
+              {tile.subtitle}
+            </p>
+          </div>
+          <span className="w-9 h-9 rounded-full border border-[#BFDBFE]/55 bg-white/10 backdrop-blur-xs flex items-center justify-center text-[#F8FAFC] shrink-0 transition-all duration-200 group-hover:bg-[#1D4ED8] group-hover:border-[#1D4ED8] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+            <ArrowUpRight className="w-4 h-4" />
+          </span>
+        </div>
+      </div>
+    </motion.button>
   );
 }

@@ -673,9 +673,9 @@ export async function updateOrderInvoiceInFirestore(
     customerName: (next.customerName || 'Customer').trim().slice(0, 120),
     customerPhone: (next.customerPhone || '000000').trim().slice(0, 24),
     shippingAddress: (next.shippingAddress || 'Showroom Pickup').trim().slice(0, 320),
-    city: (next.city || 'Erode').trim().slice(0, 80),
+    city: (next.city || 'Virudhunagar').trim().slice(0, 80),
     state: (next.state || 'Tamil Nadu').trim().slice(0, 80),
-    pincode: (next.pincode || '638001').trim().slice(0, 12),
+    pincode: (next.pincode || '626001').trim().slice(0, 12),
     deliveryFee: Math.max(0, Math.min(5000, Number(next.deliveryFee) || 0)),
     paymentMethod: next.paymentMethod,
     paymentStatus: next.paymentStatus,
@@ -1312,7 +1312,12 @@ function mapStoreSettingsDoc(d: Record<string, unknown>): StoreSettings {
         : DEFAULT_STORE_SETTINGS.freeShippingThreshold,
     shippingRates: normalizeShippingRates(d.shippingRates),
     gstin: typeof d.gstin === 'string' ? d.gstin : '',
-    address: typeof d.address === 'string' ? d.address : DEFAULT_STORE_SETTINGS.address,
+    address:
+      typeof d.address === 'string' &&
+      d.address.trim() &&
+      d.address.trim() !== 'DEVITEX Showroom, Main Textile Road, Erode, Tamil Nadu'
+        ? d.address
+        : DEFAULT_STORE_SETTINGS.address,
     hiddenBarcodes: Array.isArray(d.hiddenBarcodes)
       ? d.hiddenBarcodes.map((b) => String(b)).filter(Boolean).slice(0, 500)
       : [],

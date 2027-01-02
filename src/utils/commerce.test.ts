@@ -95,27 +95,33 @@ test('checkPincodeDelivery allows Tamil Nadu only and computes district delivery
   assert.equal(bad.valid, false);
   assert.equal(bad.serviceable, false);
 
-  const erode = checkPincodeDelivery('638001');
-  assert.equal(erode.valid, true);
-  assert.equal(erode.serviceable, true);
-  assert.equal(erode.zone, 'Erode Local Hub');
-  assert.equal(erode.minDays, 1);
-  assert.equal(erode.maxDays, 2);
-
-  const cbe = checkPincodeDelivery('641001');
-  assert.equal(cbe.serviceable, true);
-  assert.equal(cbe.minDays, 2);
-  assert.equal(cbe.maxDays, 3);
-
-  const chennai = checkPincodeDelivery('600001');
-  assert.equal(chennai.serviceable, true);
-  assert.equal(chennai.minDays, 3);
-  assert.equal(chennai.maxDays, 4);
+  const vnr = checkPincodeDelivery('626001');
+  assert.equal(vnr.valid, true);
+  assert.equal(vnr.serviceable, true);
+  assert.equal(vnr.zone, 'Virudhunagar Local Hub');
+  assert.equal(vnr.minDays, 1);
+  assert.equal(vnr.maxDays, 2);
 
   const madurai = checkPincodeDelivery('625001');
   assert.equal(madurai.serviceable, true);
-  assert.equal(madurai.minDays, 4);
-  assert.equal(madurai.maxDays, 5);
+  assert.equal(madurai.minDays, 2);
+  assert.equal(madurai.maxDays, 3);
+
+  const cbe = checkPincodeDelivery('641001');
+  assert.equal(cbe.serviceable, true);
+  assert.equal(cbe.minDays, 3);
+  assert.equal(cbe.maxDays, 4);
+
+  const erode = checkPincodeDelivery('638001');
+  assert.equal(erode.serviceable, true);
+  assert.equal(erode.zone, 'West Tamil Nadu');
+  assert.equal(erode.minDays, 3);
+  assert.equal(erode.maxDays, 4);
+
+  const chennai = checkPincodeDelivery('600001');
+  assert.equal(chennai.serviceable, true);
+  assert.equal(chennai.minDays, 4);
+  assert.equal(chennai.maxDays, 5);
 
   const pondy = checkPincodeDelivery('605001');
   assert.equal(pondy.serviceable, false);
@@ -125,7 +131,8 @@ test('checkPincodeDelivery allows Tamil Nadu only and computes district delivery
   assert.equal(delhi.serviceable, false);
   assert.equal(delhi.zone, 'Outside Tamil Nadu');
 
-  const est = calculateTamilNaduDeliveryDays('638001', 'Erode', new Date('2026-12-30T10:00:00Z'));
+  const est = calculateTamilNaduDeliveryDays('626001', 'Virudhunagar', new Date('2026-12-30T10:00:00Z'));
+  assert.equal(est.zoneId, 'virudhunagarLocal');
   assert.ok(est.expectedDateRange.length > 0);
   assert.equal(SUPPORT_PHONE_RAW, '6382655865');
 });
@@ -550,22 +557,32 @@ test('location-based shipping charges vary by Tamil Nadu zone and respect custom
   const { getShippingChargeForLocation, normalizeShippingRates } = await import('./commerce');
 
   const customRates = normalizeShippingRates({
-    erodeLocal: 35,
+    virudhunagarLocal: 35,
     westTn: 55,
     centralNorthTn: 75,
     southTn: 110,
   });
 
-  // Erode local hub
+  // Backwards compatibility with legacy saved erodeLocal value
+  assert.equal(normalizeShippingRates({ erodeLocal: 42 }).virudhunagarLocal, 42);
+
+  // Virudhunagar local hub
+  const vnr = getShippingChargeForLocation(500, 'standard', 999, {
+    pincode: '626001',
+    shippingRates: customRates,
+  });
+  assert.equal(vnr.fee, 35);
+  assert.equal(vnr.zoneId, 'virudhunagarLocal');
+  assert.equal(vnr.isLocationBased, true);
+
+  // Erode & Coimbatore / West TN
   const erode = getShippingChargeForLocation(500, 'standard', 999, {
     pincode: '638001',
     shippingRates: customRates,
   });
-  assert.equal(erode.fee, 35);
-  assert.equal(erode.zoneId, 'erodeLocal');
-  assert.equal(erode.isLocationBased, true);
+  assert.equal(erode.fee, 55);
+  assert.equal(erode.zoneId, 'westTn');
 
-  // Coimbatore / West TN
   const cbe = getShippingChargeForLocation(500, 'standard', 999, {
     pincode: '641001',
     shippingRates: customRates,
@@ -610,13 +627,13 @@ test('location-based shipping charges vary by Tamil Nadu zone and respect custom
   assert.equal(totals.total, 610);
 
   // Regression: valid 6-digit pincode wins over a stale district from a previous entry
-  const maduraiWithStaleErode = getShippingChargeForLocation(500, 'standard', 999, {
+  const maduraiWithStaleVnr = getShippingChargeForLocation(500, 'standard', 999, {
     pincode: '625001',
-    district: 'Erode',
+    district: 'Virudhunagar',
     shippingRates: customRates,
   });
-  assert.equal(maduraiWithStaleErode.zoneId, 'southTn');
-  assert.equal(maduraiWithStaleErode.fee, 110);
+  assert.equal(maduraiWithStaleVnr.zoneId, 'southTn');
+  assert.equal(maduraiWithStaleVnr.fee, 110);
 
   // Pincode check includes exact shippingFee
   const pinRes = checkPincodeDelivery('625001', new Date('2026-12-30T10:00:00Z'), customRates);

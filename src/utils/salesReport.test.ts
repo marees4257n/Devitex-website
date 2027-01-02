@@ -23,7 +23,7 @@ const sampleSettings: StoreSettings = {
   upiId: 'devitex@upi',
   gstPercent: 5,
   freeShippingThreshold: 1999,
-  address: 'Erode, Tamil Nadu',
+  address: 'Virudhunagar, Tamil Nadu',
   gstin: '33ABCDE1234F1Z5',
 };
 
@@ -40,10 +40,10 @@ const sampleOrders: OrderRecord[] = [
     customerName: 'Kavya',
     customerPhone: '9876543210',
     shippingAddress: '12 Main Rd',
-    district: 'Erode',
-    city: 'Erode',
+    district: 'Virudhunagar',
+    city: 'Virudhunagar',
     state: 'Tamil Nadu',
-    pincode: '638001',
+    pincode: '626001',
     deliveryMethod: 'standard',
     deliveryFee: 40,
     paymentMethod: 'gpay_upi',
@@ -161,7 +161,7 @@ test('daily report separates product sales, cost, shipping charge, expenses, and
   assert.equal(report.totalDiscount, 50);
   assert.equal(report.netProductSales, 950); // 650 + 300
   assert.equal(report.totalCost, 520); // 400 + 120
-  assert.equal(report.totalShipping, 40); // Erode order shipping
+  assert.equal(report.totalShipping, 40); // Virudhunagar order shipping
   assert.equal(report.totalExpenses, 50);
   assert.equal(report.totalReceived, 990); // 690 + 300
   assert.equal(report.grossProfit, 430); // 950 - 520
@@ -187,10 +187,10 @@ test('monthly report groups by date and location zone accurately and generates E
 
   assert.equal(report.orderCount, 2);
   assert.equal(report.dailyBuckets.length, 2);
-  assert.equal(report.totalShipping, 140); // 40 (Erode) + 100 (Madurai)
+  assert.equal(report.totalShipping, 140); // 40 (Virudhunagar) + 100 (Madurai)
   assert.equal(report.netProductSales, 1150); // 650 + 500
   assert.equal(report.totalCost, 640); // 400 + 240
-  assert.equal(report.locationBuckets.find((l) => l.zoneId === 'erodeLocal')?.shippingCharge, 40);
+  assert.equal(report.locationBuckets.find((l) => l.zoneId === 'virudhunagarLocal')?.shippingCharge, 40);
   assert.equal(report.locationBuckets.find((l) => l.zoneId === 'southTn')?.shippingCharge, 100);
 
   const csv = generateSalesProfitCsv(report);

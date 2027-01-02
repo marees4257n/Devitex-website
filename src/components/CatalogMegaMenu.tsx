@@ -83,23 +83,16 @@ const MEGA_COLUMNS: MegaColumn[] = [
     spotlightTitle: 'Chettinad Cotton & Grape Poonam',
     spotlightCta: 'Shop Cotton Edit',
     spotlightPick: { category: 'cotton-poonam' },
-    subColumns: [
-      [
-        { label: 'Fancy Cotton', labelTa: 'ஃபேன்சி காட்டன்', pick: { category: 'cotton-poonam', query: 'FANCY COTTON' } },
-        { label: 'Pure Cotton', labelTa: 'தூய காட்டன்', pick: { category: 'cotton-poonam', query: 'PURE COTTON' } },
-        { label: 'Chettinad Cotton', labelTa: 'செட்டிநாடு காட்டன்', isNew: true, pick: { category: 'cotton-poonam', query: 'Chettinad' } },
-        { label: 'Chungidi Cotton', labelTa: 'சுங்கடி காட்டன்', pick: { category: 'cotton-poonam', query: 'CHUNGIDI' } },
-        { label: 'Mul Mul Cotton', labelTa: 'மல் மல் காட்டன்', pick: { category: 'cotton-poonam', query: 'MUL MUL' } },
-        { label: 'Jute Cotton', labelTa: 'ஜூட் காட்டன்', pick: { category: 'cotton-poonam', query: 'JUET' } },
-      ],
-      [
-        { label: 'Poonam Saree', labelTa: 'பூனம் சேலை', isHot: true, pick: { category: 'cotton-poonam', query: 'POONAM' } },
-        { label: 'Poonam With Blouse', labelTa: 'பூனம் பிளவுஸுடன்', pick: { category: 'cotton-poonam', query: 'WITH BLOUSE' } },
-        { label: 'Grape Saree', labelTa: 'கிரேப் சேலை', isNew: true, pick: { category: 'cotton-poonam', query: 'GRAPE' } },
-        { label: 'Grape Box', labelTa: 'கிரேப் பாக்ஸ்', pick: { category: 'cotton-poonam', query: 'GRAPE BOX' } },
-        { label: 'Putta Cotton', labelTa: 'புட்டா காட்டன்', pick: { category: 'cotton-poonam', query: 'PUTTA' } },
-        { label: 'All Cotton & Poonam', labelTa: 'அனைத்து காட்டன்', pick: { category: 'cotton-poonam' } },
-      ],
+    items: [
+      { label: 'Fancy Cotton', labelTa: 'ஃபேன்சி காட்டன்', pick: { category: 'cotton-poonam', query: 'FANCY COTTON' } },
+      { label: 'Pure Cotton', labelTa: 'தூய காட்டன்', pick: { category: 'cotton-poonam', query: 'PURE COTTON' } },
+      { label: 'Chettinad Cotton', labelTa: 'செட்டிநாடு காட்டன்', isNew: true, pick: { category: 'cotton-poonam', query: 'Chettinad' } },
+      { label: 'Chungidi Cotton', labelTa: 'சுங்கடி காட்டன்', pick: { category: 'cotton-poonam', query: 'CHUNGIDI' } },
+      { label: 'Mul Mul Cotton', labelTa: 'மல் மல் காட்டன்', pick: { category: 'cotton-poonam', query: 'MUL MUL' } },
+      { label: 'Poonam Saree', labelTa: 'பூனம் சேலை', isHot: true, pick: { category: 'cotton-poonam', query: 'POONAM' } },
+      { label: 'Grape Saree', labelTa: 'கிரேப் சேலை', isNew: true, pick: { category: 'cotton-poonam', query: 'GRAPE' } },
+      { label: 'Putta Cotton', labelTa: 'புட்டா காட்டன்', pick: { category: 'cotton-poonam', query: 'PUTTA' } },
+      { label: 'All Cotton & Poonam', labelTa: 'அனைத்து காட்டன்', pick: { category: 'cotton-poonam' } },
     ],
   },
   {
@@ -203,14 +196,8 @@ export function CatalogMegaMenu({
       aria-label="Catalog categories mega menu"
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className="hidden md:block absolute left-0 right-0 top-full z-50 w-full bg-[#FFFFFF]/98 dark:bg-[#0B1120]/98 backdrop-blur-xl border-t border-b border-[#E2E8F0] dark:border-[#1E293B] shadow-[0_32px_64px_-20px_rgba(15,23,42,0.22)] animate-[megaIn_180ms_cubic-bezier(0.16,1,0.3,1)]"
+      className="w-full bg-[#FFFFFF]/98 dark:bg-[#0B1120]/98 backdrop-blur-xl border-t border-b border-[#E2E8F0] dark:border-[#1E293B] shadow-[0_32px_64px_-20px_rgba(15,23,42,0.22)]"
     >
-      <style>{`
-        @keyframes megaIn {
-          from { opacity: 0; transform: translateY(-6px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
       <div className="w-full px-6 lg:px-10 xl:px-14 py-7">
         <div className="grid grid-cols-12 gap-6 items-start">
           {/* 4 Category Columns (col-span-9 or 10 on xl) */}

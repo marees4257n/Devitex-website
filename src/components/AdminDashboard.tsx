@@ -104,6 +104,12 @@ import {
   supportsProductSizes,
 } from '../utils/commerce';
 import {
+  computeInventoryGroupSummaries,
+  getInventoryGroupForProduct,
+  INVENTORY_GROUPS,
+  type InventoryGroupId,
+} from '../utils/inventoryCategories';
+import {
   AdminCsvImportPanel,
   AdminCustomersPanel,
   AdminEnquiriesReviewsPanel,
@@ -113,6 +119,7 @@ import {
   AdminStockLogsPanel,
 } from './AdminPortalParts';
 import { AdminAccessPanel } from './AdminAccessPanel';
+import { fetchCurrentOwnerEmail } from '../lib/adminAccessService';
 import { AdminColorVariantsEditor } from './AdminColorVariantsEditor';
 import { AdminImageUploadField } from './AdminImageUploadField';
 import { AdminOrdersReturnsPanel } from './AdminOrdersReturnsPanel';
@@ -207,6 +214,7 @@ export function AdminDashboard({
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
   const [promoSlides, setPromoSlides] = useState<PromoSlide[]>([]);
+  const [currentOwnerEmail, setCurrentOwnerEmail] = useState<string>('');
 
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [threadMessages, setThreadMessages] = useState<ChatMessage[]>([]);
@@ -216,6 +224,7 @@ export function AdminDashboard({
   // Inventory search & editor state
   const [invSearch, setInvSearch] = useState('');
   const [invLimit, setInvLimit] = useState(100);
+  const [invGroup, setInvGroup] = useState<InventoryGroupId>('all');
   const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out' | 'removed'>('all');
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [creatingProduct, setCreatingProduct] = useState(false);
@@ -251,8 +260,9 @@ export function AdminDashboard({
       fetchAllReviewsForAdmin().catch(() => []),
       fetchAllSupportTicketsForAdmin().catch(() => []),
       fetchAllPromoSlidesForAdmin().catch(() => []),
+      fetchCurrentOwnerEmail().catch(() => ''),
     ])
-      .then(([ord, ev, ch, costs, logs, bills, exps, custs, enqs, subs, revs, tkts, slides]) => {
+      .then(([ord, ev, ch, costs, logs, bills, exps, custs, enqs, subs, revs, tkts, slides, ownerMail]) => {
         setOrders(ord);
         setEvents(ev);
         setThreads(ch);
@@ -266,6 +276,7 @@ export function AdminDashboard({
         setReviews(revs);
         setSupportTickets(tkts);
         setPromoSlides(slides);
+        setCurrentOwnerEmail(ownerMail);
         if (ch.length > 0 && !activeThreadId) {
           setActiveThreadId(ch[0].id);
         }
@@ -360,16 +371,27 @@ export function AdminDashboard({
     return source.filter((p) => hiddenBarcodesSet.has(p.barcode));
   }, [allProductsIncludingHidden, hiddenBarcodesSet]);
 
+  const inventoryGroupSummaries = useMemo(
+    () => computeInventoryGroupSummaries(stockFilter === 'removed' ? removedProducts : products),
+    [products, removedProducts, stockFilter]
+  );
+
+  const activeGroupSummary = useMemo(
+    () => inventoryGroupSummaries.find((s) => s.id === invGroup) || inventoryGroupSummaries[0],
+    [inventoryGroupSummaries, invGroup]
+  );
+
   const matchedProducts = useMemo(() => {
     const q = invSearch.trim().toLowerCase();
     const source = stockFilter === 'removed' ? removedProducts : products;
     return source.filter((p) => {
+      if (invGroup !== 'all' && getInventoryGroupForProduct(p) !== invGroup) return false;
       if (stockFilter === 'low' && !(p.stockQty > 0 && p.stockQty <= 5)) return false;
       if (stockFilter === 'out' && p.stockQty !== 0) return false;
       if (!q) return true;
       return p.name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q);
     });
-  }, [products, removedProducts, invSearch, stockFilter]);
+  }, [products, removedProducts, invSearch, invGroup, stockFilter]);
 
   const filteredProducts = useMemo(
     () => matchedProducts.slice(0, invLimit),
@@ -1052,6 +1074,66 @@ export function AdminDashboard({
                 </button>
               </div>
 
+              {/* Category-wise Inventory Tabs (Saree, Top, Kurta/Kurti, Blouse, Innerwear, etc.) */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                  {inventoryGroupSummaries.map((g) => {
+                    const active = invGroup === g.id;
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => {
+                          setInvGroup(g.id);
+                          setInvLimit(100);
+                        }}
+                        className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[#1D4ED8] dark:bg-[#2563EB] text-white border-[#1D4ED8] dark:border-[#2563EB] shadow-sm'
+                            : 'bg-white dark:bg-[#0F172A] text-[#334155] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#1D4ED8]/50'
+                        }`}
+                      >
+                        <span>{g.shortLabel}</span>
+                        <span
+                          className={`font-mono-num text-[10px] px-1.5 py-0.5 rounded-md ${
+                            active
+                              ? 'bg-white/20 text-white'
+                              : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#64748B] dark:text-[#94A3B8]'
+                          }`}
+                        >
+                          {g.skuCount}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeGroupSummary && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="px-4 py-3 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+                      <p className="text-[11px] text-[#64748B]">{activeGroupSummary.label} SKUs</p>
+                      <p className="font-mono-num text-lg font-semibold">{activeGroupSummary.skuCount}</p>
+                    </div>
+                    <div className="px-4 py-3 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+                      <p className="text-[11px] text-[#64748B]">Total Units</p>
+                      <p className="font-mono-num text-lg font-semibold">
+                        {activeGroupSummary.totalUnits.toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                    <div className="px-4 py-3 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+                      <p className="text-[11px] text-[#64748B]">Stock Value</p>
+                      <p className="font-mono-num text-lg font-semibold">{formatINR(activeGroupSummary.stockValue)}</p>
+                    </div>
+                    <div className="px-4 py-3 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+                      <p className="text-[11px] text-[#64748B]">Low / Out Alerts</p>
+                      <p className="font-mono-num text-lg font-semibold text-amber-600">
+                        {activeGroupSummary.lowStockCount} / {activeGroupSummary.outOfStockCount}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-[#F8FAFC] dark:bg-[#020617] border-b border-[#E2E8F0] dark:border-[#1E293B] text-xs text-[#64748B]">
@@ -1103,7 +1185,12 @@ export function AdminDashboard({
                             </div>
                           )}
                         </td>
-                        <td className="py-2.5 px-4 text-xs text-[#64748B]">{CATEGORY_MAP.get(p.category)?.label}</td>
+                        <td className="py-2.5 px-4 text-xs">
+                          <span className="inline-block px-2 py-0.5 rounded-md bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1D4ED8] dark:text-[#60A5FA] font-medium mb-0.5">
+                            {INVENTORY_GROUPS.find((g) => g.id === getInventoryGroupForProduct(p))?.shortLabel}
+                          </span>
+                          <p className="text-[11px] text-[#64748B]">{CATEGORY_MAP.get(p.category)?.label}</p>
+                        </td>
                         <td className="py-2.5 px-4 font-mono-num text-right">{formatINR(p.price)}</td>
                         <td className={`py-2.5 px-4 font-mono-num text-right font-medium ${p.stockQty === 0 ? 'text-rose-600' : p.stockQty <= 5 ? 'text-amber-600' : ''}`}>
                           {p.stockQty}
@@ -1411,6 +1498,7 @@ export function AdminDashboard({
               reviews={reviews}
               currentAdminUid={user?.uid}
               actorIsOwner={Boolean(adminAccess?.isOwner)}
+              ownerEmail={currentOwnerEmail}
               onCustomerUpdated={(upd) =>
                 setCustomers((prev) => prev.map((c) => (c.userId === upd.userId ? upd : c)))
               }
