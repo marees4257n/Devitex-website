@@ -7,6 +7,8 @@ import {
   MapPin,
   Minus,
   Plus,
+  RefreshCw,
+  Rotate3d,
   Share2,
   ShieldCheck,
   ShoppingBag,
@@ -16,10 +18,11 @@ import {
   Zap,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { CATEGORY_MAP } from '../data/pdfCatalog';
+import { CATEGORY_MAP, resolveProductModelImage } from '../data/pdfCatalog';
 import type { Translations } from '../data/i18n';
 import { fetchReviewsForProduct, submitReviewInFirestore } from '../lib/storeService';
 import type { Product, ProductColorVariant, ReviewRecord, StoreSettings } from '../types';
+import { resolveVariantTintOverlay } from '../utils/saree360';
 import {
   checkPincodeDelivery,
   formatINR,
@@ -32,9 +35,11 @@ import {
   verifyPincodeRealTime,
 } from '../utils/commerce';
 import { ProductVisual } from './ProductVisual';
+import { Saree360Viewer } from './Saree360Viewer';
 
 interface ProductDetailModalProps {
   product: Product | null;
+  initialMediaView?: 'photo' | '360';
   allProducts: Product[];
   settings: StoreSettings;
   onClose: () => void;
@@ -63,6 +68,7 @@ const SAREE_CATEGORIES = new Set(['silk-pattu', 'cotton-poonam', 'designer-saree
 
 export function ProductDetailModal({
   product,
+  initialMediaView = 'photo',
   allProducts,
   settings,
   onClose,
@@ -80,6 +86,8 @@ export function ProductDetailModal({
   const [qty, setQty] = useState(1);
   const [selectedColorName, setSelectedColorName] = useState<string>('');
   const [selectedSize, setSelectedSize] = useState<string>('');
+  const [mediaView, setMediaView] = useState<'photo' | '360'>('photo');
+  const [photoSide, setPhotoSide] = useState<'item' | 'model'>('item');
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
   const [rating, setRating] = useState(5);
@@ -95,6 +103,10 @@ export function ProductDetailModal({
     if (!product) return;
     setQty(1);
     setPincodeResult(null);
+    setMediaView(
+      product && SAREE_CATEGORIES.has(product.category) ? initialMediaView : 'photo'
+    );
+    setPhotoSide('item');
     const variants = product.colorVariants || [];
     const firstVariant =
       variants.length > 0 ? variants.find(isColorVariantAvailable) || variants[0] : undefined;
@@ -105,7 +117,16 @@ export function ProductDetailModal({
     fetchReviewsForProduct(product.id)
       .then((res) => setReviews(res))
       .finally(() => setLoadingReviews(false));
-  }, [product]);
+  }, [product, initialMediaView]);
+
+  useEffect(() => {
+    if (!product) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [product, onClose]);
 
   const activeVariantForSizes = useMemo(() => {
     if (!product?.colorVariants?.length) return undefined;
@@ -234,7 +255,7 @@ export function ProductDetailModal({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.22, ease: SILK_EASE }}
               onClick={onClose}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#020617]/60 backdrop-blur-sm"
+              className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#020617]/60 backdrop-blur-sm"
               role="dialog"
               aria-modal="true"
               aria-labelledby="pdp-title"
@@ -246,9 +267,9 @@ export function ProductDetailModal({
                 exit={{ opacity: 0, scale: 0.95, y: 14 }}
                 transition={SPRING_SOFT}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-white dark:bg-[#0F172A] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xl"
+                className="devitex-modal-sheet no-scrollbar w-full max-w-4xl max-h-[92dvh] overflow-y-auto bg-white dark:bg-[#0F172A] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xl"
               >
-        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#1E293B]">
+        <div className="sticky top-0 z-10 flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#1E293B]">
           <div className="text-xs text-[#64748B] dark:text-[#94A3B8] flex items-center gap-2">
             <span>{cat?.label}</span>
             <span aria-hidden="true">·</span>
@@ -274,17 +295,194 @@ export function ProductDetailModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 p-6">
-          {/* Left: Product visual + specifications */}
-          <div className="space-y-4">
-            <ProductVisual
-              product={product}
-              forcePhoto={true}
-              imageUrlOverride={selectedVariant?.imageUrl}
-              transitionKey={selectedVariant ? `${product.id}_${selectedVariant.name}` : undefined}
-              colorTintHex={selectedVariant && !selectedVariant.imageUrl ? selectedVariant.hex : undefined}
-              className="aspect-[4/3] rounded-lg"
-            />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 p-4 sm:p-6">
+          {/* Left: Product visual / 360° Model View + specifications */}
+          <div className="space-y-3.5 sm:space-y-4">
+            {isSaree && (
+              <div
+                role="tablist"
+                aria-label="Saree preview mode"
+                className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F1F5F9] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B]"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mediaView === 'photo'}
+                  onClick={() => setMediaView('photo')}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    mediaView === 'photo'
+                      ? 'bg-white dark:bg-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] shadow-sm'
+                      : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
+                  }`}
+                >
+                  Product Photo
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mediaView === '360'}
+                  onClick={() => setMediaView('360')}
+                  className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    mediaView === '360'
+                      ? 'bg-[#6E1020] text-white shadow-sm'
+                      : 'text-[#6E1020] dark:text-[#DFB15B] hover:bg-white/60 dark:hover:bg-[#1E293B]/60'
+                  }`}
+                >
+                  <Rotate3d className="w-3.5 h-3.5" />
+                  <span>360° Model View</span>
+                </button>
+              </div>
+            )}
+
+            {isSaree && mediaView === '360' ? (
+              <Saree360Viewer product={product} selectedVariant={selectedVariant} />
+            ) : (
+              (() => {
+                const modalModelImg = resolveProductModelImage(
+                  product.name,
+                  product.category,
+                  selectedVariant?.name
+                );
+                const modalTint = resolveVariantTintOverlay(
+                  selectedVariant?.name,
+                  selectedVariant?.hex
+                );
+                return (
+                  <div className="space-y-2.5">
+                    <div
+                      style={{ perspective: '1100px' }}
+                      className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-[#F4F3F0] dark:bg-[#0F172A]"
+                    >
+                      <div
+                        style={{
+                          transformStyle: 'preserve-3d',
+                          transform: photoSide === 'model' ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                          transition: 'transform 640ms cubic-bezier(0.22, 1, 0.36, 1)',
+                        }}
+                        className="relative w-full h-full will-change-transform"
+                      >
+                        <div
+                          style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
+                          className="absolute inset-0 w-full h-full"
+                        >
+                          <ProductVisual
+                            product={product}
+                            forcePhoto={true}
+                            imageUrlOverride={selectedVariant?.imageUrl}
+                            transitionKey={selectedVariant ? `${product.id}_${selectedVariant.name}` : undefined}
+                            colorTintHex={selectedVariant && !selectedVariant.imageUrl ? selectedVariant.hex : undefined}
+                            className="w-full h-full rounded-xl"
+                          />
+                        </div>
+                        <div
+                          style={{
+                            backfaceVisibility: 'hidden',
+                            WebkitBackfaceVisibility: 'hidden',
+                            transform: 'rotateY(180deg)',
+                          }}
+                          className="absolute inset-0 w-full h-full overflow-hidden rounded-xl"
+                        >
+                          <img
+                            src={modalModelImg}
+                            alt={`${product.name} model view`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover object-top"
+                          />
+                          {modalTint.tintHex && (
+                            <div
+                              aria-hidden="true"
+                              style={{
+                                backgroundColor: modalTint.tintHex,
+                                opacity: modalTint.opacity,
+                              }}
+                              className="pointer-events-none absolute inset-0 mix-blend-color transition-all duration-300"
+                            />
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setPhotoSide((s) => (s === 'item' ? 'model' : 'item'))}
+                        className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0F172A]/84 hover:bg-[#6E1020] text-white text-[11px] font-semibold backdrop-blur-sm border border-white/25 shadow-md transition-colors cursor-pointer"
+                      >
+                        <RefreshCw
+                          className={`w-3 h-3 transition-transform duration-500 ${
+                            photoSide === 'model' ? 'rotate-180' : ''
+                          }`}
+                        />
+                        <span>{photoSide === 'item' ? '3D Flip to Model' : '3D Flip to Item'}</span>
+                      </button>
+                    </div>
+
+                    {/* Dual Saree + Model mini gallery switcher */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPhotoSide('item')}
+                        className={`flex items-center gap-2 p-1.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          photoSide === 'item'
+                            ? 'border-[#6E1020] bg-[#FAF5EE] dark:bg-[#3B0A13]/30 ring-1 ring-[#6E1020]/25'
+                            : 'border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#020617] hover:border-[#C4933F]'
+                        }`}
+                      >
+                        <img
+                          src={selectedVariant?.imageUrl?.trim() || product.imageUrl?.trim() || modalModelImg}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          className="w-11 h-11 rounded-lg object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                            Product / Saree
+                          </p>
+                          <p className="text-[10px] text-[#64748B] truncate">
+                            {selectedVariant?.name || 'Studio photo'}
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setPhotoSide('model')}
+                        className={`flex items-center gap-2 p-1.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          photoSide === 'model'
+                            ? 'border-[#6E1020] bg-[#FAF5EE] dark:bg-[#3B0A13]/30 ring-1 ring-[#6E1020]/25'
+                            : 'border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#020617] hover:border-[#C4933F]'
+                        }`}
+                      >
+                        <span className="relative w-11 h-11 rounded-lg overflow-hidden shrink-0">
+                          <img
+                            src={modalModelImg}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover object-top"
+                          />
+                          {modalTint.tintHex && (
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                backgroundColor: modalTint.tintHex,
+                                opacity: modalTint.opacity,
+                              }}
+                              className="absolute inset-0 mix-blend-color"
+                            />
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                            Model Look
+                          </p>
+                          <p className="text-[10px] text-[#64748B] truncate">
+                            3D Flip Preview
+                          </p>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
             <div className="grid grid-cols-3 gap-3 text-xs text-[#475569] dark:text-[#94A3B8] pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
               <div>
                 <p className="font-medium text-[#0F172A] dark:text-[#F8FAFC]">Barcode</p>
@@ -343,7 +541,7 @@ export function ProductDetailModal({
                     </span>
                   </>
                 )}
-                <span className={`text-xs font-medium ${inStock ? 'text-[#1D4ED8] dark:text-[#60A5FA]' : 'text-rose-600 dark:text-rose-400'}`}>
+                <span className={`text-xs font-medium ${inStock ? 'text-[#6E1020] dark:text-[#DFB15B]' : 'text-rose-600 dark:text-rose-400'}`}>
                   {selectedVariant
                     ? inStock
                       ? availableStock <= 5
@@ -368,7 +566,7 @@ export function ProductDetailModal({
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
                       Select Color:{' '}
-                      <span className={inStock ? 'text-[#1D4ED8] dark:text-[#60A5FA]' : 'text-rose-600 dark:text-rose-400'}>
+                      <span className={inStock ? 'text-[#6E1020] dark:text-[#DFB15B]' : 'text-rose-600 dark:text-rose-400'}>
                         {selectedVariant?.name}
                       </span>
                     </p>
@@ -392,10 +590,10 @@ export function ProductDetailModal({
                           className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs transition-all cursor-pointer ${
                             isSelected
                               ? avail
-                                ? 'border-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 ring-2 ring-[#1D4ED8]/20'
+                                ? 'border-[#6E1020] bg-[#FAF5EE] dark:bg-[#3B0A13]/30 ring-2 ring-[#6E1020]/20'
                                 : 'border-rose-500 bg-rose-50 dark:bg-rose-950/35 ring-2 ring-rose-500/20'
                               : avail
-                              ? 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] hover:border-[#1D4ED8]/60'
+                              ? 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] hover:border-[#6E1020]/60'
                               : 'border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617]/60 opacity-75'
                           }`}
                         >
@@ -438,7 +636,7 @@ export function ProductDetailModal({
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
                       Select Size:{' '}
-                      <span className="text-[#1D4ED8] dark:text-[#60A5FA] font-mono-num">
+                      <span className="text-[#6E1020] dark:text-[#DFB15B] font-mono-num">
                         {selectedSize || selectableSizes[0]}
                       </span>
                     </p>
@@ -457,8 +655,8 @@ export function ProductDetailModal({
                           aria-pressed={active}
                           className={`min-w-[44px] h-10 px-3 rounded-lg border text-xs font-mono-num font-semibold transition-all cursor-pointer ${
                             active
-                              ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-[#3B82F6] dark:bg-[#2563EB] dark:text-white shadow-sm'
-                              : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#1D4ED8] dark:hover:border-[#60A5FA]'
+                              ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-[#B83349] dark:bg-[#9E2438] dark:text-white shadow-sm'
+                              : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#6E1020] dark:hover:border-[#DFB15B]'
                           }`}
                         >
                           {size}
@@ -472,7 +670,7 @@ export function ProductDetailModal({
               {/* Delivery Pincode Check */}
               <div className="pt-3 border-t border-[#F1F5F9] dark:border-[#1E293B] space-y-2">
                 <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                  <MapPin className="w-3.5 h-3.5 text-[#6E1020] dark:text-[#DFB15B]" />
                   Check Delivery Availability
                 </p>
                 <form onSubmit={handlePincodeCheck} className="flex gap-2">
@@ -503,7 +701,7 @@ export function ProductDetailModal({
               {/* Delivery Options Summary */}
               <div className="pt-2 space-y-1.5">
                 <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] flex items-center gap-1.5">
-                  <Truck className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                  <Truck className="w-3.5 h-3.5 text-[#6E1020] dark:text-[#DFB15B]" />
                   {t.deliveryOptions} (Tamil Nadu Only)
                 </p>
                 <ul className="space-y-1 text-xs text-[#475569] dark:text-[#94A3B8]">
@@ -560,7 +758,7 @@ export function ProductDetailModal({
                       sourceEl: e.currentTarget,
                       imageUrl: selectedVariant?.imageUrl?.trim() || product.imageUrl,
                       label: product.name,
-                      accentColor: selectedVariant?.hex || '#1D4ED8',
+                      accentColor: selectedVariant?.hex || '#6E1020',
                     });
                     onAddToCart(
                       product,
@@ -617,7 +815,7 @@ export function ProductDetailModal({
                   );
                   onClose();
                 }}
-                className="btn-silk-shimmer w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:bg-[#E2E8F0] disabled:text-[#64748B] text-white text-sm font-medium transition-colors cursor-pointer"
+                className="btn-silk-shimmer w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] disabled:bg-[#E2E8F0] disabled:text-[#64748B] text-white text-sm font-medium transition-colors cursor-pointer"
               >
                 <Zap className="w-4 h-4" />
                 {inStock
@@ -628,7 +826,7 @@ export function ProductDetailModal({
               </motion.button>
 
               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#6E1020] dark:text-[#DFB15B] shrink-0" />
                 7-day return eligible · GST {settings.gstPercent}% invoice · UPI Only (QR &amp; App)
               </p>
             </div>
@@ -645,12 +843,12 @@ export function ProductDetailModal({
                   key={rel.id}
                   type="button"
                   onClick={() => onSelectProduct(rel)}
-                  className="text-left rounded-lg border border-[#E2E8F0] dark:border-[#1E293B] overflow-hidden hover:border-[#1D4ED8] transition-colors cursor-pointer"
+                  className="text-left rounded-lg border border-[#E2E8F0] dark:border-[#1E293B] overflow-hidden hover:border-[#6E1020] transition-colors cursor-pointer"
                 >
                   <ProductVisual product={rel} className="aspect-[4/3] w-full" />
                   <div className="p-2.5">
                     <p className="text-xs font-medium truncate text-[#0F172A] dark:text-[#F8FAFC]">{rel.name}</p>
-                    <p className="font-mono-num text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] mt-0.5">
+                    <p className="font-mono-num text-xs font-semibold text-[#6E1020] dark:text-[#DFB15B] mt-0.5">
                       {formatINR(rel.price)}
                     </p>
                   </div>
@@ -673,7 +871,7 @@ export function ProductDetailModal({
                 No reviews yet for this barcode. Be the first to share your experience.
               </p>
             ) : (
-              <div className="space-y-4 max-h-60 overflow-y-auto pr-2">
+              <div className="no-scrollbar space-y-4 max-h-60 overflow-y-auto pr-2">
                 {reviews.map((rev) => (
                   <div key={rev.id} className="pb-4 border-b border-[#E2E8F0] dark:border-[#1E293B] last:border-b-0 space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#94A3B8]">
@@ -689,7 +887,7 @@ export function ProductDetailModal({
                     )}
                     <p className="text-xs text-[#475569] dark:text-[#CBD5E1] leading-relaxed">{rev.comment}</p>
                     {rev.adminReply && (
-                      <p className="text-[11px] text-[#1D4ED8] dark:text-[#60A5FA] pl-2.5 border-l-2 border-[#1D4ED8] mt-1">
+                      <p className="text-[11px] text-[#6E1020] dark:text-[#DFB15B] pl-2.5 border-l-2 border-[#6E1020] mt-1">
                         <strong>DEVITEX:</strong> {rev.adminReply}
                       </p>
                     )}

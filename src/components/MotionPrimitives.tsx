@@ -39,7 +39,7 @@ export function ScrollProgressRail() {
     <motion.div
       aria-hidden="true"
       style={{ scaleX }}
-      className="fixed top-0 left-0 right-0 h-[2.5px] origin-left z-[90] pointer-events-none bg-gradient-to-r from-[#1D4ED8] via-[#60A5FA] to-[#1D4ED8]"
+      className="fixed top-0 left-0 right-0 h-[2.5px] origin-left z-[90] pointer-events-none bg-gradient-to-r from-[#6E1020] via-[#DFB15B] to-[#6E1020]"
     />
   );
 }
@@ -50,8 +50,8 @@ export function ScrollProgressRail() {
 export function AmbientSilkBackdrop() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden -z-0">
-      <div className="silk-orb-a absolute -top-24 -left-24 w-[420px] h-[420px] rounded-full bg-[#3B82F6]/[0.08] dark:bg-[#3B82F6]/[0.14] blur-3xl" />
-      <div className="silk-orb-b absolute top-1/3 -right-28 w-[380px] h-[380px] rounded-full bg-[#60A5FA]/[0.07] dark:bg-[#1D4ED8]/[0.14] blur-3xl" />
+      <div className="silk-orb-a absolute -top-24 -left-24 w-[420px] h-[420px] rounded-full bg-[#B83349]/[0.08] dark:bg-[#B83349]/[0.14] blur-3xl" />
+      <div className="silk-orb-b absolute top-1/3 -right-28 w-[380px] h-[380px] rounded-full bg-[#DFB15B]/[0.07] dark:bg-[#6E1020]/[0.14] blur-3xl" />
     </div>
   );
 }

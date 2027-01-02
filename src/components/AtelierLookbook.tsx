@@ -85,7 +85,7 @@ export function AtelierMarqueeRibbon() {
         {repeated.map((label, idx) => (
           <span key={`${label}-${idx}`} className="inline-flex items-center gap-8 whitespace-nowrap">
             <span>{label}</span>
-            <span className="text-[#2563EB] dark:text-[#60A5FA]">·</span>
+            <span className="text-[#9E2438] dark:text-[#DFB15B]">·</span>
           </span>
         ))}
       </div>
@@ -117,12 +117,12 @@ export function SignatureCollectionsGrid({
 
   return (
     <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 pt-16 space-y-6">
-      <RevealOnScroll className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#EFF6FF]/85 dark:from-[#0F172A] dark:via-[#0F172A] dark:to-[#1E293B]/75 shadow-[0_14px_34px_-22px_rgba(15,23,42,0.22)]">
+      <RevealOnScroll className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#FAF5EE]/85 dark:from-[#0F172A] dark:via-[#0F172A] dark:to-[#1E293B]/75 shadow-[0_14px_34px_-22px_rgba(15,23,42,0.22)]">
         <FloralLineArt variant="corner" className="absolute -top-2 right-0 w-36 h-36 opacity-80" />
         <div className="relative z-10 px-6 py-6 sm:px-8 sm:py-7 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-2.5 max-w-2xl">
-            <div className="flex items-center gap-3 text-[11px] font-semibold tracking-[0.18em] text-[#1D4ED8] dark:text-[#60A5FA]">
-              <span aria-hidden="true" className="w-7 h-px bg-[#1D4ED8] dark:bg-[#60A5FA]" />
+            <div className="flex items-center gap-3 text-[11px] font-semibold tracking-[0.18em] text-[#6E1020] dark:text-[#DFB15B]">
+              <span aria-hidden="true" className="w-7 h-px bg-[#6E1020] dark:bg-[#DFB15B]" />
               <span>{language === 'ta' ? 'தேர்ந்தெடுக்கப்பட்ட தொகுப்புகள்' : 'Curated Textile Lookbook'}</span>
             </div>
             <h2
@@ -151,7 +151,7 @@ export function SignatureCollectionsGrid({
               </div>
               <span aria-hidden="true" className="h-9 w-px bg-[#CBD5E1] dark:bg-[#334155]" />
               <div>
-                <p className="font-display text-2xl sm:text-3xl font-semibold leading-none tabular-nums text-[#1D4ED8] dark:text-[#60A5FA]">
+                <p className="font-display text-2xl sm:text-3xl font-semibold leading-none tabular-nums text-[#6E1020] dark:text-[#DFB15B]">
                   <AnimatedCounter value={curatedTotal} />
                 </p>
                 <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-1 whitespace-nowrap">
@@ -163,7 +163,7 @@ export function SignatureCollectionsGrid({
             <a
               href="#catalog"
               data-cinema-magnetic
-              className="btn-silk-shimmer inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold tracking-[0.06em] whitespace-nowrap shrink-0 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
+              className="btn-silk-shimmer inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#6E1020] dark:bg-[#9E2438] dark:hover:bg-[#B83349] text-white text-xs font-semibold tracking-[0.06em] whitespace-nowrap shrink-0 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
             >
               <span>{language === 'ta' ? 'அனைத்தும் பார்க்க' : 'Explore All'}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -186,9 +186,9 @@ export function SignatureCollectionsGrid({
                   onSelectCategory(tile.id);
                   jumpToCatalog();
                 }}
-                className="group inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-[#CBD5E1] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                className="group inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-[#CBD5E1] hover:text-[#6E1020] dark:hover:text-[#DFB15B] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
-                <span className="font-mono-num text-[11px] text-[#1D4ED8] dark:text-[#60A5FA]">{tile.index}.</span>
+                <span className="font-mono-num text-[11px] text-[#6E1020] dark:text-[#DFB15B]">{tile.index}.</span>
                 <span className="group-hover:underline underline-offset-4">{displayTitle}</span>
                 <span className="font-mono-num text-[11px] text-[#94A3B8] dark:text-[#64748B]">({count})</span>
               </button>
@@ -303,7 +303,7 @@ function PortfolioTiltCard({ tile, idx, language, count, onClick }: PortfolioTil
               {tile.subtitle}
             </p>
           </div>
-          <span className="w-9 h-9 rounded-full border border-[#BFDBFE]/55 bg-white/10 backdrop-blur-xs flex items-center justify-center text-[#F8FAFC] shrink-0 transition-all duration-200 group-hover:bg-[#1D4ED8] group-hover:border-[#1D4ED8] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+          <span className="w-9 h-9 rounded-full border border-[#BFDBFE]/55 bg-white/10 backdrop-blur-xs flex items-center justify-center text-[#F8FAFC] shrink-0 transition-all duration-200 group-hover:bg-[#6E1020] group-hover:border-[#6E1020] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
             <ArrowUpRight className="w-4 h-4" />
           </span>
         </div>

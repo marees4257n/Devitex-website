@@ -297,7 +297,7 @@ export function CartCheckoutDrawer({
       shortLabel: 'UPI App',
       subtitle: 'BHIM, Amazon Pay, Cred & more',
       badge: '₹',
-      badgeClass: 'bg-[#0F172A] text-white dark:bg-[#2563EB]',
+      badgeClass: 'bg-[#0F172A] text-white dark:bg-[#9E2438]',
       href: upiAppLinks.universal,
     },
   ];
@@ -616,7 +616,7 @@ export function CartCheckoutDrawer({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 overflow-x-hidden">
+        <div className="no-scrollbar flex-1 overflow-y-auto px-6 py-5 space-y-5 overflow-x-hidden">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={step}
@@ -700,7 +700,7 @@ export function CartCheckoutDrawer({
                 <button
                   type="button"
                   onClick={closeAndReset}
-                  className="px-6 py-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] cursor-pointer"
+                  className="px-6 py-2.5 rounded-full bg-[#6E1020] dark:bg-[#9E2438] text-white text-sm font-medium hover:bg-[#520B17] dark:hover:bg-[#B83349] cursor-pointer"
                 >
                   Continue Shopping
                 </button>
@@ -730,7 +730,7 @@ export function CartCheckoutDrawer({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#64748B]">UPI ID</span>
-                  <span className="font-mono-num font-medium text-[#1D4ED8] dark:text-[#60A5FA]">
+                  <span className="font-mono-num font-medium text-[#6E1020] dark:text-[#DFB15B]">
                     {merchantUpi}
                   </span>
                 </div>
@@ -746,7 +746,7 @@ export function CartCheckoutDrawer({
                 <button
                   type="button"
                   onClick={handlePayAgain}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-[#6E1020] hover:bg-[#520B17] dark:bg-[#9E2438] dark:hover:bg-[#B83349] text-white text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                   Pay Again · {formatINR(totals.total)}
@@ -779,7 +779,7 @@ export function CartCheckoutDrawer({
                   className={`p-4 rounded-2xl border-2 space-y-3 ${
                     showReturnPrompt
                       ? 'border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40'
-                      : 'border-[#93C5FD] dark:border-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#1E3A8A]/25'
+                      : 'border-[#C4933F] dark:border-[#6E1020] bg-[#FAF5EE] dark:bg-[#3B0A13]/25'
                   }`}
                 >
                   <div className="space-y-0.5">
@@ -853,7 +853,7 @@ export function CartCheckoutDrawer({
                 <button
                   type="button"
                   onClick={closeAndReset}
-                  className="text-sm font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
+                  className="text-sm font-medium text-[#6E1020] dark:text-[#DFB15B] hover:underline cursor-pointer"
                 >
                   Browse DEVITEX catalog
                 </button>
@@ -922,13 +922,13 @@ export function CartCheckoutDrawer({
                               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[11px] font-medium text-[#334155] dark:text-[#E2E8F0]">
                                 <span
                                   className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                                  style={{ backgroundColor: item.selectedColorHex || '#1D4ED8' }}
+                                  style={{ backgroundColor: item.selectedColorHex || '#6E1020' }}
                                 />
                                 {item.selectedColor}
                               </span>
                             )}
                             {item.selectedSize && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 border border-[#BFDBFE] dark:border-[#1E40AF] text-[11px] font-mono-num font-semibold text-[#1D4ED8] dark:text-[#93C5FD]">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FAF5EE] dark:bg-[#3B0A13]/40 border border-[#BFDBFE] dark:border-[#520B17] text-[11px] font-mono-num font-semibold text-[#6E1020] dark:text-[#C4933F]">
                                 Size: {item.selectedSize}
                               </span>
                             )}
@@ -1010,7 +1010,7 @@ export function CartCheckoutDrawer({
                         key={c.id}
                         type="button"
                         onClick={() => setCouponInput(c.code)}
-                        className="hover:text-[#1E40AF] underline underline-offset-2 cursor-pointer font-mono-num"
+                        className="hover:text-[#520B17] underline underline-offset-2 cursor-pointer font-mono-num"
                       >
                         {c.code} ({c.type === 'percent' ? `${c.value}%` : formatINR(c.value)} off)
                       </button>
@@ -1030,7 +1030,7 @@ export function CartCheckoutDrawer({
                     <button
                       type="button"
                       onClick={onSignIn}
-                      className="px-3 py-1.5 rounded-md bg-[#1D4ED8] dark:bg-[#2563EB] text-white font-medium cursor-pointer"
+                      className="px-3 py-1.5 rounded-md bg-[#6E1020] dark:bg-[#9E2438] text-white font-medium cursor-pointer"
                     >
                       Sign In with Google
                     </button>
@@ -1039,7 +1039,7 @@ export function CartCheckoutDrawer({
                       onClick={() => setGuestMode((v) => !v)}
                       className={`px-3 py-1.5 rounded-md border font-medium cursor-pointer ${
                         guestMode
-                          ? 'border-[#1D4ED8] bg-white dark:bg-[#0F172A] text-[#1D4ED8] dark:text-[#60A5FA]'
+                          ? 'border-[#6E1020] bg-white dark:bg-[#0F172A] text-[#6E1020] dark:text-[#DFB15B]'
                           : 'border-[#CBD5E1] dark:border-[#334155] text-[#334155] dark:text-[#CBD5E1]'
                       }`}
                     >
@@ -1055,7 +1055,7 @@ export function CartCheckoutDrawer({
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
                     Delivery Address
                   </h3>
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#1D4ED8] dark:text-[#60A5FA]">
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#6E1020] dark:text-[#DFB15B]">
                     Tamil Nadu Only
                   </span>
                 </div>
@@ -1180,7 +1180,7 @@ export function CartCheckoutDrawer({
                     type="checkbox"
                     checked={sameBilling}
                     onChange={(e) => setSameBilling(e.target.checked)}
-                    className="accent-[#1D4ED8]"
+                    className="accent-[#6E1020]"
                   />
                   Billing address same as delivery address
                 </label>
@@ -1201,20 +1201,20 @@ export function CartCheckoutDrawer({
                   <Truck className="w-3.5 h-3.5" />
                   {t.deliveryOptions}
                 </h3>
-                <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#1D4ED8] bg-[#EFF6FF]/60 dark:bg-[#1E3A8A]/20">
+                <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#6E1020] bg-[#FAF5EE]/60 dark:bg-[#3B0A13]/20">
                   <div className="flex items-center gap-2.5">
                     <input
                       type="radio"
                       name="deliveryMethod"
                       checked
                       readOnly
-                      className="accent-[#1D4ED8]"
+                      className="accent-[#6E1020]"
                     />
                     <div>
                       <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
                         {DELIVERY_OPTIONS.standard.label}
                         {totals.shippingZoneLabel ? (
-                          <span className="ml-1.5 text-[11px] font-medium text-[#1D4ED8] dark:text-[#93C5FD]">
+                          <span className="ml-1.5 text-[11px] font-medium text-[#6E1020] dark:text-[#C4933F]">
                             · {totals.shippingZoneLabel}
                           </span>
                         ) : null}
@@ -1226,7 +1226,7 @@ export function CartCheckoutDrawer({
                       </p>
                     </div>
                   </div>
-                  <span className="text-xs font-mono-num font-semibold text-[#1D4ED8] dark:text-[#60A5FA] whitespace-nowrap">
+                  <span className="text-xs font-mono-num font-semibold text-[#6E1020] dark:text-[#DFB15B] whitespace-nowrap">
                     {totals.deliveryFee === 0 ? t.free : formatINR(totals.deliveryFee)}
                   </span>
                 </div>
@@ -1239,7 +1239,7 @@ export function CartCheckoutDrawer({
                         key={z.id}
                         className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${
                           active
-                            ? 'border-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 text-[#1D4ED8] dark:text-[#93C5FD] font-semibold'
+                            ? 'border-[#6E1020] bg-[#FAF5EE] dark:bg-[#3B0A13]/30 text-[#6E1020] dark:text-[#C4933F] font-semibold'
                             : 'border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617]'
                         }`}
                       >
@@ -1252,11 +1252,11 @@ export function CartCheckoutDrawer({
               </div>
 
               {/* Payment Note */}
-              <div className="p-3.5 rounded-xl border border-[#BFDBFE] dark:border-[#1E3A8A] bg-[#F8FAFC] dark:bg-[#020617] flex items-start gap-2.5 text-xs">
-                <QrCode className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 mt-0.5" />
+              <div className="p-3.5 rounded-xl border border-[#BFDBFE] dark:border-[#3B0A13] bg-[#F8FAFC] dark:bg-[#020617] flex items-start gap-2.5 text-xs">
+                <QrCode className="w-4 h-4 text-[#6E1020] dark:text-[#DFB15B] shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
                   <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                    UPI Payment Only · <span className="font-mono-num text-[#1D4ED8] dark:text-[#60A5FA]">{merchantUpi}</span>
+                    UPI Payment Only · <span className="font-mono-num text-[#6E1020] dark:text-[#DFB15B]">{merchantUpi}</span>
                   </p>
                   <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
                     Your order will be placed only after you scan the QR / pay via GPay, PhonePe, or Paytm on the next screen.
@@ -1315,7 +1315,7 @@ export function CartCheckoutDrawer({
                 whileTap={{ scale: 0.98 }}
                 transition={SPRING_CRISP}
                 onClick={() => setStep('checkout')}
-                className="btn-silk-shimmer w-full py-2.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white text-sm font-medium cursor-pointer"
+                className="btn-silk-shimmer w-full py-2.5 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white text-sm font-medium cursor-pointer"
               >
                 {t.checkout}
               </motion.button>
@@ -1335,7 +1335,7 @@ export function CartCheckoutDrawer({
                   whileTap={{ scale: submitting || pincodeChecking || isPincodeBlocked ? 1 : 0.98 }}
                   transition={SPRING_CRISP}
                   disabled={submitting || pincodeChecking || isPincodeBlocked}
-                  className="btn-silk-shimmer flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:bg-[#CBD5E1] dark:disabled:bg-[#334155] disabled:text-[#64748B] text-white text-sm font-medium cursor-pointer"
+                  className="btn-silk-shimmer flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] disabled:bg-[#CBD5E1] dark:disabled:bg-[#334155] disabled:text-[#64748B] text-white text-sm font-medium cursor-pointer"
                 >
                   {submitting
                     ? 'Verifying Pincode…'
@@ -1358,7 +1358,7 @@ export function CartCheckoutDrawer({
                   transition={SPRING_CRISP}
                   disabled={submitting}
                   onClick={() => setAppPickerOpen(true)}
-                  className="btn-silk-shimmer w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] disabled:bg-[#CBD5E1] dark:disabled:bg-[#334155] disabled:text-[#64748B] text-white text-sm font-semibold cursor-pointer transition-colors"
+                  className="btn-silk-shimmer w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#6E1020] hover:bg-[#520B17] dark:bg-[#9E2438] dark:hover:bg-[#B83349] disabled:bg-[#CBD5E1] dark:disabled:bg-[#334155] disabled:text-[#64748B] text-white text-sm font-semibold cursor-pointer transition-colors"
                 >
                   <Smartphone className="w-4 h-4" />
                   {submitting ? 'Processing…' : `Buy Now · ${formatINR(totals.total)}`}
@@ -1416,7 +1416,7 @@ export function CartCheckoutDrawer({
                     Select UPI App
                   </h3>
                   <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                    Pay <strong className="font-mono-num text-[#1D4ED8] dark:text-[#60A5FA]">{formatINR(totals.total)}</strong> to <span className="font-mono-num">{merchantUpi}</span>
+                    Pay <strong className="font-mono-num text-[#6E1020] dark:text-[#DFB15B]">{formatINR(totals.total)}</strong> to <span className="font-mono-num">{merchantUpi}</span>
                   </p>
                 </div>
                 <button
@@ -1435,7 +1435,7 @@ export function CartCheckoutDrawer({
                     key={app.id}
                     href={app.href}
                     onClick={() => handleSelectUpiApp(app.shortLabel)}
-                    className="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] hover:border-[#1D4ED8] hover:bg-[#EFF6FF]/60 dark:hover:bg-[#1E3A8A]/20 transition-all"
+                    className="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617] hover:border-[#6E1020] hover:bg-[#FAF5EE]/60 dark:hover:bg-[#3B0A13]/20 transition-all"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${app.badgeClass}`}>
@@ -1450,7 +1450,7 @@ export function CartCheckoutDrawer({
                         </p>
                       </div>
                     </div>
-                    <ExternalLink className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
+                    <ExternalLink className="w-4 h-4 text-[#6E1020] dark:text-[#DFB15B] shrink-0" />
                   </a>
                 ))}
               </div>

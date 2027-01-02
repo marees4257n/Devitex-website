@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { PremiumSelect } from './PremiumSelect';
+import { SILK_EASE } from './MotionPrimitives';
+import { SilkPageBanner } from './noolam/SilkReveal';
 import {
   ArrowLeft,
   BarChart3,
@@ -171,7 +174,7 @@ interface AdminDashboardProps {
   onNotify: (msg: string, tone?: 'info' | 'success' | 'error') => void;
 }
 
-const CHART_COLORS = ['#1d4ed8', '#0284c7', '#334155', '#4f46e5', '#0f766e', '#64748b'];
+const CHART_COLORS = ['#6E1020', '#C4933F', '#157A42', '#9E2438', '#5B1D91', '#8C6239'];
 
 export function AdminDashboard({
   products,
@@ -423,62 +426,81 @@ export function AdminDashboard({
     });
   }, [orders, orderFilter]);
 
-  // SEPARATE ADMIN LOGIN GATE (Completely isolated from Customer storefront)
+  // SEPARATE ADMIN LOGIN GATE (Completely isolated from Customer storefront, unified silk theme)
   if (!isAdmin) {
     return (
-      <div className="min-h-screen bg-[#F1F5F9] dark:bg-[#020617] flex flex-col items-center justify-center p-4">
-        <div className="w-full max-w-md bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] rounded-2xl shadow-xl p-8 space-y-6">
-          <div className="text-center space-y-3">
+      <div className="relative min-h-screen bg-[#FAF7F2] dark:bg-[#100608] flex flex-col items-center justify-center p-4 overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-28 -right-24 w-96 h-96 rounded-full bg-[#DFB15B]/16 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-28 -left-24 w-96 h-96 rounded-full bg-[#6E1020]/14 blur-3xl"
+        />
+
+        <motion.div
+          initial={{ opacity: 0, y: 20, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.5, ease: SILK_EASE }}
+          className="relative w-full max-w-md overflow-hidden bg-white dark:bg-[#1B0C0F] border border-[#C4933F]/40 rounded-[28px] shadow-[0_24px_60px_-20px_rgba(43,7,14,0.3)] p-8 space-y-6"
+        >
+          <div
+            aria-hidden="true"
+            className="silk-sheen-sweep pointer-events-none absolute -inset-y-10 -left-1/3 w-1/3 -skew-x-[20deg] bg-gradient-to-r from-transparent via-[#DFB15B]/18 to-transparent"
+          />
+
+          <div className="relative z-10 text-center space-y-3">
             <img
               src="/assets/aistudio/df_logo_rb_5025c004.png"
               alt="DEVITEX Admin"
-              className="w-12 h-12 mx-auto object-contain"
+              className="w-14 h-14 mx-auto object-contain rounded-full border border-[#DFB15B]/60 p-1 bg-[#FAF7F2]"
             />
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-[#1D4ED8] dark:text-[#60A5FA]">
-              <Crown className="w-3.5 h-3.5 text-amber-500 fill-amber-400/30" />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#6E1020]/10 dark:bg-[#DFB15B]/15 border border-[#C4933F]/35 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#6E1020] dark:text-[#DFB15B]">
+              <Crown className="w-3.5 h-3.5 text-[#C4933F] fill-[#DFB15B]/30" />
               Admin Portal
             </div>
-            <h1 className="font-display text-3xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+            <h1 className="font-display text-3xl font-bold tracking-[-0.02em] text-[#1A0D10] dark:text-[#FAF5EE]">
               {settings.storeName} Control Desk
             </h1>
-            <p className="text-xs text-[#475569] dark:text-[#94A3B8] leading-relaxed">
+            <p className="text-xs text-[#6C5A5E] dark:text-[#C7B3B6] leading-relaxed">
               This portal is restricted to verified store administrators. Customer accounts cannot access purchase costs, POS billing, or inventory controls.
             </p>
           </div>
 
           {user && (
-            <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300 space-y-2">
+            <div className="relative z-10 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-[#DFB15B]/45 text-xs text-amber-900 dark:text-amber-200 space-y-2">
               <p>
                 Signed in as customer account <strong>{user.email}</strong>. Sign out and log in with the Admin Google ID.
               </p>
               <button
                 type="button"
                 onClick={onSignOut}
-                className="underline font-medium cursor-pointer"
+                className="underline font-semibold cursor-pointer"
               >
                 Sign out current account
               </button>
             </div>
           )}
 
-          <div className="space-y-2.5">
+          <div className="relative z-10 space-y-2.5">
             <button
               type="button"
               onClick={onSignIn}
-              className="w-full py-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-sm font-medium cursor-pointer"
+              className="btn-silk-shimmer w-full py-3 rounded-full bg-gradient-to-r from-[#7C1425] to-[#5E0D1B] hover:from-[#8E182C] hover:to-[#6E1020] text-white text-sm font-semibold border border-[#E0B764]/65 shadow-md transition-all hover:-translate-y-0.5 cursor-pointer"
             >
               Sign in with Admin Google ID
             </button>
             <button
               type="button"
               onClick={onExitPortal}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full border border-[#CBD5E1] dark:border-[#334155] text-xs font-medium text-[#334155] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full border border-[#EAE1D6] dark:border-[#3D2227] text-xs font-medium text-[#5A4549] dark:text-[#E5D5D7] hover:bg-[#FAF7F2] dark:hover:bg-[#2A1318] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Return to Customer Storefront
             </button>
           </div>
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -801,24 +823,39 @@ export function AdminDashboard({
   const activeTitle = navItems.find((n) => n.id === subTab)?.label || 'Admin Studio';
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#020617] flex text-[#0F172A] dark:text-[#F8FAFC]">
-      {/* Dedicated Admin Sidebar */}
+    <div className="h-screen overflow-hidden bg-[#FAF7F2] dark:bg-[#100608] flex text-[#1A0D10] dark:text-[#FAF5EE]">
+      {/* Mobile Sidebar Backdrop */}
+      <AnimatePresence>
+        {sidebarOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-30 bg-[#140407]/60 backdrop-blur-[2px] lg:hidden"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Dedicated Maroon Admin Sidebar (fixed height, scrolls independently) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#0F172A] text-[#F8FAFC] flex flex-col transition-transform lg:translate-x-0 lg:static ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 h-full bg-gradient-to-b from-[#23070D] via-[#1B0509] to-[#120306] border-r border-[#C4933F]/25 text-[#FAF5EE] flex flex-col transition-transform duration-300 lg:translate-x-0 lg:static lg:shrink-0 overflow-hidden ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-16 px-5 flex items-center justify-between border-b border-[#1E293B]">
+        <div className="h-16 px-5 flex items-center justify-between border-b border-[#C4933F]/20">
           <div className="flex items-center gap-2.5">
             <img
               src="/assets/aistudio/df_logo_rb_5025c004.png"
               alt={settings.storeName}
-              className="w-7 h-7 object-contain"
+              className="w-8 h-8 rounded-full object-contain bg-white/95 p-0.5 border border-[#DFB15B]/70"
             />
             <div>
-              <p className="font-display text-lg font-bold leading-none">{settings.storeName}</p>
-              <p className="inline-flex items-center gap-1 text-[10px] text-[#60A5FA] uppercase tracking-widest mt-0.5 font-semibold">
-                <Crown className="w-3 h-3 text-amber-400 fill-amber-400/30" />
+              <p className="font-display text-base font-bold tracking-[0.12em] leading-none text-white">
+                {settings.storeName.toUpperCase()}
+              </p>
+              <p className="inline-flex items-center gap-1 text-[9px] text-[#E8C882] uppercase tracking-[0.2em] mt-1 font-semibold">
+                <Crown className="w-2.5 h-2.5 text-[#DFB15B] fill-[#DFB15B]/30" />
                 Admin Console
               </p>
             </div>
@@ -826,47 +863,59 @@ export function AdminDashboard({
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-1.5 text-[#94A3B8] hover:text-white"
+            className="lg:hidden p-1.5 rounded-full text-[#E5D2C6] hover:bg-white/10 hover:text-white cursor-pointer"
             aria-label="Close sidebar"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto text-xs font-medium">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setSubTab(item.id);
-                setSidebarOpen(false);
-              }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg transition-colors cursor-pointer ${
-                subTab === item.id
-                  ? 'bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white'
-                  : 'text-[#94A3B8] hover:bg-[#1E293B] hover:text-white'
-              }`}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
-          ))}
+        <nav className="no-scrollbar flex-1 p-3 space-y-1 overflow-y-auto text-xs font-medium">
+          {navItems.map((item) => {
+            const isActive = subTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setSubTab(item.id);
+                  setSidebarOpen(false);
+                }}
+                className={`relative w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-full transition-colors cursor-pointer ${
+                  isActive
+                    ? 'text-[#26070C] font-semibold'
+                    : 'text-[#EBDCD4]/82 hover:text-[#FDECC4] hover:bg-white/8'
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="adminActiveTabPill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    className="absolute inset-0 rounded-full bg-gradient-to-r from-[#E6C275] to-[#C8933C] shadow-sm"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-2.5">
+                  {item.icon}
+                  <span className="truncate">{item.label}</span>
+                </span>
+              </button>
+            );
+          })}
         </nav>
 
-        <div className="p-3 border-t border-[#1E293B] space-y-2 text-xs">
+        <div className="p-3 border-t border-[#C4933F]/20 space-y-1.5 text-xs">
           <button
             type="button"
             onClick={onExitPortal}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-full text-[#94A3B8] hover:bg-[#1E293B] cursor-pointer"
+            className="w-full flex items-center gap-2 px-3.5 py-2 rounded-full text-[#EBDCD4]/90 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 text-[#DFB15B]" />
             Customer Storefront
           </button>
           <button
             type="button"
             onClick={onSignOut}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-full text-rose-400 hover:bg-[#1E293B] cursor-pointer"
+            className="w-full flex items-center gap-2 px-3.5 py-2 rounded-full text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             Sign Out Admin
@@ -874,86 +923,118 @@ export function AdminDashboard({
         </div>
       </aside>
 
-      {/* Main Admin Workspace */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 px-4 sm:px-6 bg-white dark:bg-[#0F172A] border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between gap-4 sticky top-0 z-30">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-lg text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]"
-              aria-label="Open menu"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <h1 className="font-display text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-              {activeTitle}
-            </h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onToggleDarkMode}
-              aria-label="Toggle theme"
-              className="p-2 rounded-full text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer"
-            >
-              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <span className="hidden sm:inline text-xs text-[#64748B] font-mono-num">
-              {user?.email}
-              {adminAccess?.isAdmin && (
-                <span className="ml-1.5 font-sans text-[10px] font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-[#60A5FA]">
-                  · {adminAccess.isOwner ? 'Owner' : 'Co-Admin'}
-                </span>
-              )}
-            </span>
+      {/* Main Admin Workspace (ONLY inner main area scrolls) */}
+      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+        {/* Floating Glass Maroon-Gold Top Header Pill matching StoreGlassNavbar */}
+        <header className="shrink-0 z-30 px-3 sm:px-6 pt-3 pb-1">
+          <div className="mx-auto flex items-center justify-between gap-3 rounded-full px-4 sm:px-5 py-2.5 bg-[#2B0A10]/94 backdrop-blur-xl border border-[#D4A44D]/45 text-white shadow-[0_14px_38px_-14px_rgba(24,4,8,0.5)]">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                className="lg:hidden w-9 h-9 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer"
+                aria-label="Open menu"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <div className="min-w-0">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-[#E8C882] leading-none">
+                  Virudhunagar Hub · Live
+                </p>
+                <h2 className="font-display text-lg sm:text-xl font-semibold text-white truncate leading-tight">
+                  {activeTitle}
+                </h2>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={onExitPortal}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Storefront
+              </button>
+              <button
+                type="button"
+                onClick={onToggleDarkMode}
+                aria-label="Toggle theme"
+                className="w-9 h-9 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+              >
+                {darkMode ? <Sun className="w-4 h-4 text-[#F3D186]" /> : <Moon className="w-4 h-4" />}
+              </button>
+              <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-[#DFB15B]/35 text-[11px] text-[#F5EDE8] font-mono-num">
+                <span className="truncate max-w-[180px]">{user?.email}</span>
+                {adminAccess?.isAdmin && (
+                  <span className="font-sans text-[9px] font-bold uppercase tracking-wider text-[#F0CA7B]">
+                    · {adminAccess.isOwner ? 'Owner' : 'Co-Admin'}
+                  </span>
+                )}
+              </span>
+            </div>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full space-y-6">
-          {loadingAdmin && <p className="text-xs text-[#64748B]">Syncing live store records…</p>}
+        <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:p-8 w-full">
+          <div className="max-w-[1440px] mx-auto space-y-6 pb-8">
+          <SilkPageBanner
+            eyebrow={`${settings.storeName} · Showroom Control`}
+            title={activeTitle}
+            subtitle="Same heritage maroon & gold command desk synced live with your storefront inventory, orders, invoices, and Virudhunagar dispatch hub."
+            badgeText={loadingAdmin ? 'Syncing…' : 'Live Sync'}
+          />
+
+          <AnimatePresence mode="wait">
+          <motion.div
+            key={subTab}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.28, ease: SILK_EASE }}
+            className="space-y-6"
+          >
 
           {/* ANALYTICS */}
           {subTab === 'analytics' && (
             <div className="space-y-6">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-                  <p className="text-xs text-[#64748B]">Online Order Revenue</p>
-                  <p className="font-mono-num text-2xl font-semibold mt-1">{formatINR(salesAnalytics.totalRevenue)}</p>
-                  <p className="text-[11px] text-[#64748B] mt-1 tabular-nums">{salesAnalytics.orderCount} active orders</p>
+                <div className="p-5 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#C4933F]/60 shadow-[0_10px_28px_-20px_rgba(43,7,14,0.28)]">
+                  <p className="text-xs text-[#6C5A5E] dark:text-[#C7B3B6]">Online Order Revenue</p>
+                  <p className="font-mono-num text-2xl font-semibold mt-1 text-[#6E1020] dark:text-[#F0CA7B]">{formatINR(salesAnalytics.totalRevenue)}</p>
+                  <p className="text-[11px] text-[#7A6367] dark:text-[#BFA9AD] mt-1 tabular-nums">{salesAnalytics.orderCount} active orders</p>
                 </div>
-                <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-                  <p className="text-xs text-[#64748B]">POS Counter Bills</p>
-                  <p className="font-mono-num text-2xl font-semibold mt-1">
+                <div className="p-5 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#C4933F]/60 shadow-[0_10px_28px_-20px_rgba(43,7,14,0.28)]">
+                  <p className="text-xs text-[#6C5A5E] dark:text-[#C7B3B6]">POS Counter Bills</p>
+                  <p className="font-mono-num text-2xl font-semibold mt-1 text-[#6E1020] dark:text-[#F0CA7B]">
                     {formatINR(posBills.reduce((s, b) => s + b.total, 0))}
                   </p>
-                  <p className="text-[11px] text-[#64748B] mt-1 tabular-nums">{posBills.length} bills generated</p>
+                  <p className="text-[11px] text-[#7A6367] dark:text-[#BFA9AD] mt-1 tabular-nums">{posBills.length} bills generated</p>
                 </div>
-                <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-                  <p className="text-xs text-[#64748B]">Catalog Stock Value</p>
-                  <p className="font-mono-num text-2xl font-semibold mt-1">{formatINR(invStats.inventoryValue)}</p>
-                  <p className="text-[11px] text-[#64748B] mt-1 tabular-nums">
+                <div className="p-5 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#C4933F]/60 shadow-[0_10px_28px_-20px_rgba(43,7,14,0.28)]">
+                  <p className="text-xs text-[#6C5A5E] dark:text-[#C7B3B6]">Catalog Stock Value</p>
+                  <p className="font-mono-num text-2xl font-semibold mt-1 text-[#6E1020] dark:text-[#F0CA7B]">{formatINR(invStats.inventoryValue)}</p>
+                  <p className="text-[11px] text-[#7A6367] dark:text-[#BFA9AD] mt-1 tabular-nums">
                     {invStats.totalUnits.toLocaleString('en-IN')} units · {invStats.totalSkus} SKUs
                   </p>
                 </div>
-                <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-                  <p className="text-xs text-[#64748B]">Restock Alerts</p>
-                  <p className="font-mono-num text-2xl font-semibold mt-1 text-amber-600">
+                <div className="p-5 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#C4933F]/60 shadow-[0_10px_28px_-20px_rgba(43,7,14,0.28)]">
+                  <p className="text-xs text-[#6C5A5E] dark:text-[#C7B3B6]">Restock Alerts</p>
+                  <p className="font-mono-num text-2xl font-semibold mt-1 text-[#C4933F] dark:text-[#DFB15B]">
                     {invStats.lowStockCount + invStats.outOfStockCount}
                   </p>
-                  <p className="text-[11px] text-[#64748B] mt-1 tabular-nums">
+                  <p className="text-[11px] text-[#7A6367] dark:text-[#BFA9AD] mt-1 tabular-nums">
                     {invStats.lowStockCount} low · {invStats.outOfStockCount} out
                   </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4">
-                  <h2 className="text-sm font-semibold">Inventory Value by Collection (₹ INR)</h2>
+                <div className="p-5 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] space-y-4 transition-colors hover:border-[#C4933F]/50">
+                  <h2 className="font-display text-lg font-semibold text-[#1A0D10] dark:text-[#FAF5EE]">Inventory Value by Collection (₹ INR)</h2>
                   <div className="h-64 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={inventoryCategoryChart}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e8dfd3" vertical={false} />
                         <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                         <YAxis tick={{ fontSize: 11 }} />
                         <Tooltip formatter={(val) => formatINR(Number(val))} />
@@ -967,16 +1048,16 @@ export function AdminDashboard({
                   </div>
                 </div>
 
-                <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4">
-                  <h2 className="text-sm font-semibold">Customer Behavior Events</h2>
+                <div className="p-5 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] space-y-4 transition-colors hover:border-[#C4933F]/50">
+                  <h2 className="font-display text-lg font-semibold text-[#1A0D10] dark:text-[#FAF5EE]">Customer Behavior Events</h2>
                   <div className="h-64 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={behaviorChartData}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e8dfd3" vertical={false} />
                         <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                         <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                         <Tooltip />
-                        <Bar dataKey="count" fill="#1d4ed8" radius={[6, 6, 0, 0]} />
+                        <Bar dataKey="count" fill="#6E1020" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1021,9 +1102,9 @@ export function AdminDashboard({
                     value={invSearch}
                     onChange={(e) => setInvSearch(e.target.value)}
                     placeholder="Search barcode or name…"
-                    className="px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] w-64"
+                    className="px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#1B0C0F] border border-[#EAE1D6] dark:border-[#3B2228] w-64"
                   />
-                  <div className="inline-flex p-1 bg-[#F1F5F9] dark:bg-[#0F172A] rounded-lg text-xs">
+                  <div className="inline-flex p-1 bg-[#F3ECE2] dark:bg-[#1B0C0F] rounded-lg text-xs">
                     {(['all', 'low', 'out', 'removed'] as const).map((f) => (
                       <button
                         key={f}
@@ -1031,8 +1112,8 @@ export function AdminDashboard({
                         onClick={() => setStockFilter(f)}
                         className={`px-3 py-1 rounded-md cursor-pointer ${
                           stockFilter === f
-                            ? 'bg-white dark:bg-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] shadow-sm'
-                            : 'text-[#475569] dark:text-[#94A3B8]'
+                            ? 'bg-white dark:bg-[#2E1A1E] text-[#1B0C0F] dark:text-[#FAF7F2] shadow-sm'
+                            : 'text-[#544045] dark:text-[#B8A2A6]'
                         }`}
                       >
                         {f === 'all'
@@ -1067,7 +1148,7 @@ export function AdminDashboard({
                       active: true,
                     });
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-xs font-medium cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   Add Product
@@ -1089,8 +1170,8 @@ export function AdminDashboard({
                         }}
                         className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
                           active
-                            ? 'bg-[#1D4ED8] dark:bg-[#2563EB] text-white border-[#1D4ED8] dark:border-[#2563EB] shadow-sm'
-                            : 'bg-white dark:bg-[#0F172A] text-[#334155] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#1D4ED8]/50'
+                            ? 'bg-[#6E1020] dark:bg-[#9E2438] text-white border-[#6E1020] dark:border-[#9E2438] shadow-sm'
+                            : 'bg-white dark:bg-[#1B0C0F] text-[#3B2228] dark:text-[#D8C8B8] border-[#EAE1D6] dark:border-[#2E1A1E] hover:border-[#6E1020]/50'
                         }`}
                       >
                         <span>{g.shortLabel}</span>
@@ -1098,7 +1179,7 @@ export function AdminDashboard({
                           className={`font-mono-num text-[10px] px-1.5 py-0.5 rounded-md ${
                             active
                               ? 'bg-white/20 text-white'
-                              : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#64748B] dark:text-[#94A3B8]'
+                              : 'bg-[#F3ECE2] dark:bg-[#2E1A1E] text-[#6C5A5E] dark:text-[#B8A2A6]'
                           }`}
                         >
                           {g.skuCount}
@@ -1110,22 +1191,22 @@ export function AdminDashboard({
 
                 {activeGroupSummary && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="px-4 py-3 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-                      <p className="text-[11px] text-[#64748B]">{activeGroupSummary.label} SKUs</p>
+                    <div className="px-4 py-3 rounded-xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F]">
+                      <p className="text-[11px] text-[#6C5A5E]">{activeGroupSummary.label} SKUs</p>
                       <p className="font-mono-num text-lg font-semibold">{activeGroupSummary.skuCount}</p>
                     </div>
-                    <div className="px-4 py-3 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-                      <p className="text-[11px] text-[#64748B]">Total Units</p>
+                    <div className="px-4 py-3 rounded-xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F]">
+                      <p className="text-[11px] text-[#6C5A5E]">Total Units</p>
                       <p className="font-mono-num text-lg font-semibold">
                         {activeGroupSummary.totalUnits.toLocaleString('en-IN')}
                       </p>
                     </div>
-                    <div className="px-4 py-3 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-                      <p className="text-[11px] text-[#64748B]">Stock Value</p>
+                    <div className="px-4 py-3 rounded-xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F]">
+                      <p className="text-[11px] text-[#6C5A5E]">Stock Value</p>
                       <p className="font-mono-num text-lg font-semibold">{formatINR(activeGroupSummary.stockValue)}</p>
                     </div>
-                    <div className="px-4 py-3 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-                      <p className="text-[11px] text-[#64748B]">Low / Out Alerts</p>
+                    <div className="px-4 py-3 rounded-xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F]">
+                      <p className="text-[11px] text-[#6C5A5E]">Low / Out Alerts</p>
                       <p className="font-mono-num text-lg font-semibold text-amber-600">
                         {activeGroupSummary.lowStockCount} / {activeGroupSummary.outOfStockCount}
                       </p>
@@ -1134,9 +1215,9 @@ export function AdminDashboard({
                 )}
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
+              <div className="overflow-x-auto rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F]">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-[#F8FAFC] dark:bg-[#020617] border-b border-[#E2E8F0] dark:border-[#1E293B] text-xs text-[#64748B]">
+                  <thead className="bg-[#FAF7F2] dark:bg-[#100608] border-b border-[#EAE1D6] dark:border-[#2E1A1E] text-xs text-[#6C5A5E]">
                     <tr>
                       <th className="py-3 px-4 font-medium w-16">Photo</th>
                       <th className="py-3 px-4 font-medium">Barcode</th>
@@ -1147,9 +1228,9 @@ export function AdminDashboard({
                       <th className="py-3 px-4 font-medium text-right">Quick Stock / Edit</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+                  <tbody className="divide-y divide-[#F3ECE2] dark:divide-[#2E1A1E]">
                     {filteredProducts.map((p) => (
-                      <tr key={p.id} className="hover:bg-[#F8FAFC]/70 dark:hover:bg-[#1E293B]/40">
+                      <tr key={p.id} className="hover:bg-[#FAF7F2]/70 dark:hover:bg-[#2E1A1E]/40">
                         <td className="py-2 px-4">
                           <button
                             type="button"
@@ -1158,12 +1239,12 @@ export function AdminDashboard({
                               setEditingProduct({ ...p });
                             }}
                             title="Click to edit & change product photo"
-                            className="block w-12 h-9 rounded-md overflow-hidden border border-[#E2E8F0] dark:border-[#334155] cursor-pointer hover:ring-2 hover:ring-[#1D4ED8]/50 transition"
+                            className="block w-12 h-9 rounded-md overflow-hidden border border-[#EAE1D6] dark:border-[#3B2228] cursor-pointer hover:ring-2 hover:ring-[#6E1020]/50 transition"
                           >
                             <ProductVisual product={p} className="w-full h-full" />
                           </button>
                         </td>
-                        <td className="py-2.5 px-4 font-mono-num text-xs text-[#64748B]">{p.barcode}</td>
+                        <td className="py-2.5 px-4 font-mono-num text-xs text-[#6C5A5E]">{p.barcode}</td>
                         <td className="py-2.5 px-4 font-medium">
                           <p>{p.name}</p>
                           {p.colorVariants && p.colorVariants.length > 0 && (
@@ -1179,17 +1260,17 @@ export function AdminDashboard({
                                   />
                                 );
                               })}
-                              <span className="text-[10px] text-[#64748B] font-mono-num">
+                              <span className="text-[10px] text-[#6C5A5E] font-mono-num">
                                 {p.colorVariants.length} colors
                               </span>
                             </div>
                           )}
                         </td>
                         <td className="py-2.5 px-4 text-xs">
-                          <span className="inline-block px-2 py-0.5 rounded-md bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1D4ED8] dark:text-[#60A5FA] font-medium mb-0.5">
+                          <span className="inline-block px-2 py-0.5 rounded-md bg-[#F3ECE2] dark:bg-[#2E1A1E] text-[#6E1020] dark:text-[#DFB15B] font-medium mb-0.5">
                             {INVENTORY_GROUPS.find((g) => g.id === getInventoryGroupForProduct(p))?.shortLabel}
                           </span>
-                          <p className="text-[11px] text-[#64748B]">{CATEGORY_MAP.get(p.category)?.label}</p>
+                          <p className="text-[11px] text-[#6C5A5E]">{CATEGORY_MAP.get(p.category)?.label}</p>
                         </td>
                         <td className="py-2.5 px-4 font-mono-num text-right">{formatINR(p.price)}</td>
                         <td className={`py-2.5 px-4 font-mono-num text-right font-medium ${p.stockQty === 0 ? 'text-rose-600' : p.stockQty <= 5 ? 'text-amber-600' : ''}`}>
@@ -1216,7 +1297,7 @@ export function AdminDashboard({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteBarcode(null)}
-                                className="text-[#64748B] hover:underline cursor-pointer"
+                                className="text-[#6C5A5E] hover:underline cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -1231,7 +1312,7 @@ export function AdminDashboard({
                                   setCreatingProduct(false);
                                   setEditingProduct({ ...p });
                                 }}
-                                className="font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
+                                className="font-medium text-[#6E1020] dark:text-[#DFB15B] hover:underline cursor-pointer"
                               >
                                 Edit
                               </button>
@@ -1252,22 +1333,22 @@ export function AdminDashboard({
                   </tbody>
                 </table>
                 {matchedProducts.length > invLimit && (
-                  <div className="p-4 border-t border-[#F1F5F9] dark:border-[#1E293B] flex items-center justify-between gap-3 text-xs bg-[#F8FAFC]/60 dark:bg-[#020617]/60">
-                    <span className="text-[#64748B] tabular-nums">
+                  <div className="p-4 border-t border-[#F3ECE2] dark:border-[#2E1A1E] flex items-center justify-between gap-3 text-xs bg-[#FAF7F2]/60 dark:bg-[#100608]/60">
+                    <span className="text-[#6C5A5E] tabular-nums">
                       Showing {filteredProducts.length} of {matchedProducts.length} products
                     </span>
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => setInvLimit((n) => n + 100)}
-                        className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] font-medium cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-[#D8C8B8] dark:border-[#3B2228] bg-white dark:bg-[#1B0C0F] font-medium cursor-pointer"
                       >
                         Load 100 More
                       </button>
                       <button
                         type="button"
                         onClick={() => setInvLimit(matchedProducts.length)}
-                        className="px-3 py-1.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white font-medium cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white font-medium cursor-pointer"
                       >
                         Show All ({matchedProducts.length})
                       </button>
@@ -1387,7 +1468,7 @@ export function AdminDashboard({
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <form
                 onSubmit={handleAddCoupon}
-                className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-3 h-fit"
+                className="p-5 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] space-y-3 h-fit"
               >
                 <h2 className="text-sm font-semibold">Create Coupon</h2>
                 <input
@@ -1395,7 +1476,7 @@ export function AdminDashboard({
                   value={newCouponCode}
                   onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
                   placeholder="Code (e.g. PONGAL15)"
-                  className="w-full px-3 py-2 text-sm font-mono-num uppercase rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                  className="w-full px-3 py-2 text-sm font-mono-num uppercase rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <PremiumSelect<'percent' | 'flat'>
@@ -1415,7 +1496,7 @@ export function AdminDashboard({
                     value={newCouponValue}
                     onChange={(e) => setNewCouponValue(e.target.value)}
                     placeholder="Value"
-                    className="px-3 py-2 text-sm font-mono-num rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                    className="px-3 py-2 text-sm font-mono-num rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                   />
                 </div>
                 <input
@@ -1425,28 +1506,28 @@ export function AdminDashboard({
                   value={newCouponMin}
                   onChange={(e) => setNewCouponMin(e.target.value)}
                   placeholder="Min order (₹)"
-                  className="w-full px-3 py-2 text-sm font-mono-num rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                  className="w-full px-3 py-2 text-sm font-mono-num rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                 />
                 <input
                   value={newCouponDesc}
                   onChange={(e) => setNewCouponDesc(e.target.value)}
                   placeholder="Short description"
-                  className="w-full px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                  className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                 />
-                <button type="submit" className="w-full py-2 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white text-xs font-medium cursor-pointer">
+                <button type="submit" className="w-full py-2 rounded-full bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white text-xs font-medium cursor-pointer">
                   Save Coupon
                 </button>
               </form>
 
               <div className="lg:col-span-2 space-y-3">
                 {coupons.length === 0 ? (
-                  <div className="p-8 rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-center space-y-3">
-                    <Tag className="w-6 h-6 text-[#94A3B8] mx-auto" />
+                  <div className="p-8 rounded-2xl border border-dashed border-[#D8C8B8] dark:border-[#3B2228] bg-white dark:bg-[#1B0C0F] text-center space-y-3">
+                    <Tag className="w-6 h-6 text-[#B8A2A6] mx-auto" />
                     <div className="space-y-1">
-                      <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                      <p className="text-sm font-semibold text-[#1B0C0F] dark:text-[#FAF7F2]">
                         No active coupons yet
                       </p>
-                      <p className="text-xs text-[#64748B]">
+                      <p className="text-xs text-[#6C5A5E]">
                         Create a custom coupon on the left, or load starter offers anytime.
                       </p>
                     </div>
@@ -1454,7 +1535,7 @@ export function AdminDashboard({
                       type="button"
                       disabled={seedingCoupons}
                       onClick={handleSeedStarterCoupons}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#1E293B] hover:border-[#1D4ED8] text-xs font-medium cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#D8C8B8] dark:border-[#3B2228] bg-[#FAF7F2] dark:bg-[#2E1A1E] hover:border-[#6E1020] text-xs font-medium cursor-pointer disabled:opacity-50"
                     >
                       {seedingCoupons ? 'Loading…' : 'Load Starter Coupons'}
                     </button>
@@ -1463,14 +1544,14 @@ export function AdminDashboard({
                   coupons.map((c) => (
                     <div
                       key={c.id}
-                      className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex items-center justify-between gap-4"
+                      className="p-4 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] flex items-center justify-between gap-4"
                     >
                       <div>
                         <p className="font-mono-num text-sm font-semibold">{c.code}</p>
-                        <p className="text-xs text-[#64748B]">
+                        <p className="text-xs text-[#6C5A5E]">
                           {c.type === 'percent' ? `${c.value}% off` : `${formatINR(c.value)} flat off`} · Min order {formatINR(c.minOrder)}
                         </p>
-                        {c.description && <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-0.5">{c.description}</p>}
+                        {c.description && <p className="text-xs text-[#544045] dark:text-[#B8A2A6] mt-0.5">{c.description}</p>}
                       </div>
                       <button
                         type="button"
@@ -1478,7 +1559,7 @@ export function AdminDashboard({
                         onClick={() => handleDeleteCoupon(c)}
                         aria-label={`Delete coupon ${c.code}`}
                         title={`Delete coupon ${c.code}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-transparent text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:border-rose-200 dark:hover:border-rose-900 cursor-pointer disabled:opacity-40 transition-colors text-xs font-medium"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-transparent text-[#B8A2A6] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:border-rose-200 dark:hover:border-rose-900 cursor-pointer disabled:opacity-40 transition-colors text-xs font-medium"
                       >
                         <Trash2 className="w-4 h-4" />
                         <span>{deletingCouponId === c.id ? 'Deleting…' : 'Delete'}</span>
@@ -1527,9 +1608,9 @@ export function AdminDashboard({
             const activeThread = threads.find((t) => t.id === activeThreadId) || null;
             return (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-h-[420px]">
-                <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] divide-y divide-[#F1F5F9] dark:divide-[#1E293B] overflow-y-auto max-h-[500px]">
+                <div className="rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] divide-y divide-[#F3ECE2] dark:divide-[#2E1A1E] overflow-y-auto max-h-[500px]">
                   {threads.length === 0 ? (
-                    <p className="p-6 text-xs text-[#64748B] text-center">No customer chat threads yet.</p>
+                    <p className="p-6 text-xs text-[#6C5A5E] text-center">No customer chat threads yet.</p>
                   ) : (
                     threads.map((th) => (
                       <button
@@ -1541,16 +1622,16 @@ export function AdminDashboard({
                         }}
                         className={`w-full text-left p-4 transition-colors cursor-pointer ${
                           activeThreadId === th.id
-                            ? 'bg-[#EFF6FF] dark:bg-[#1E293B]/70'
-                            : 'hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/40'
+                            ? 'bg-[#FAF5EE] dark:bg-[#2E1A1E]/70'
+                            : 'hover:bg-[#FAF7F2] dark:hover:bg-[#2E1A1E]/40'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-medium truncate text-[#0F172A] dark:text-[#F8FAFC]">
+                          <span className="text-sm font-medium truncate text-[#1B0C0F] dark:text-[#FAF7F2]">
                             {th.userName}
                           </span>
                           {th.unreadByAdmin ? (
-                            <span className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] shrink-0">
+                            <span className="text-[11px] font-semibold text-[#6E1020] dark:text-[#DFB15B] shrink-0">
                               New
                             </span>
                           ) : th.status === 'resolved' ? (
@@ -1560,22 +1641,22 @@ export function AdminDashboard({
                           ) : null}
                         </div>
                         {th.userEmail && (
-                          <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">{th.userEmail}</p>
+                          <p className="text-[11px] text-[#6C5A5E] dark:text-[#B8A2A6] truncate">{th.userEmail}</p>
                         )}
-                        <p className="text-xs text-[#475569] dark:text-[#CBD5E1] truncate mt-1">{th.lastMessage}</p>
+                        <p className="text-xs text-[#544045] dark:text-[#D8C8B8] truncate mt-1">{th.lastMessage}</p>
                       </button>
                     ))
                   )}
                 </div>
 
-                <div className="md:col-span-2 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex flex-col overflow-hidden">
+                <div className="md:col-span-2 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] flex flex-col overflow-hidden">
                   {activeThread && (
-                    <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#020617]/60 flex flex-wrap items-center justify-between gap-2">
+                    <div className="px-4 py-3 border-b border-[#EAE1D6] dark:border-[#2E1A1E] bg-[#FAF7F2] dark:bg-[#100608]/60 flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                        <p className="text-sm font-semibold text-[#1B0C0F] dark:text-[#FAF7F2] truncate">
                           {activeThread.userName}
                         </p>
-                        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                        <p className="text-[11px] text-[#6C5A5E] dark:text-[#B8A2A6] truncate">
                           {activeThread.userEmail || 'Customer account'} ·{' '}
                           {activeThread.status === 'resolved' ? 'Resolved' : 'Open'}
                         </p>
@@ -1583,7 +1664,7 @@ export function AdminDashboard({
                       <button
                         type="button"
                         onClick={() => handleToggleThreadStatus(activeThread)}
-                        className="px-3.5 py-1.5 rounded-full border border-[#CBD5E1] dark:border-[#334155] text-xs font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#1D4ED8] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-full border border-[#D8C8B8] dark:border-[#3B2228] text-xs font-medium text-[#1B0C0F] dark:text-[#FAF7F2] hover:border-[#6E1020] hover:text-[#6E1020] dark:hover:text-[#DFB15B] transition-colors cursor-pointer"
                       >
                         {activeThread.status === 'resolved' ? 'Reopen Chat' : 'Mark Resolved'}
                       </button>
@@ -1592,11 +1673,11 @@ export function AdminDashboard({
 
                   <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-80 min-h-[260px]">
                     {!activeThread ? (
-                      <p className="text-xs text-[#64748B] text-center py-12">
+                      <p className="text-xs text-[#6C5A5E] text-center py-12">
                         Select a customer conversation from the left to read and reply.
                       </p>
                     ) : threadMessages.length === 0 ? (
-                      <p className="text-xs text-[#64748B] text-center py-12">
+                      <p className="text-xs text-[#6C5A5E] text-center py-12">
                         No messages in this conversation yet.
                       </p>
                     ) : (
@@ -1605,8 +1686,8 @@ export function AdminDashboard({
                           key={m.id}
                           className={`max-w-[80%] p-3 rounded-xl text-xs break-words ${
                             m.senderRole === 'admin'
-                              ? 'ml-auto bg-[#1D4ED8] dark:bg-[#2563EB] text-white'
-                              : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1E293B] dark:text-[#F8FAFC]'
+                              ? 'ml-auto bg-[#6E1020] dark:bg-[#9E2438] text-white'
+                              : 'bg-[#F3ECE2] dark:bg-[#2E1A1E] text-[#2E1A1E] dark:text-[#FAF7F2]'
                           }`}
                         >
                           <p className="font-medium text-[10px] opacity-75 mb-0.5">{m.senderName}</p>
@@ -1616,18 +1697,18 @@ export function AdminDashboard({
                     )}
                   </div>
 
-                  <form onSubmit={handleSendReply} className="p-3 border-t border-[#E2E8F0] dark:border-[#1E293B] flex gap-2">
+                  <form onSubmit={handleSendReply} className="p-3 border-t border-[#EAE1D6] dark:border-[#2E1A1E] flex gap-2">
                     <input
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
                       placeholder="Type support reply…"
                       aria-label="Admin support reply"
-                      className="flex-1 px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                      className="flex-1 px-3 py-2 text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                     />
                     <button
                       type="submit"
                       disabled={!activeThreadId || !replyText.trim()}
-                      className="px-4 py-2 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                      className="px-4 py-2 rounded-full bg-[#6E1020] dark:bg-[#9E2438] text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
                     >
                       <Send className="w-3.5 h-3.5" />
                       Send
@@ -1669,6 +1750,9 @@ export function AdminDashboard({
               onNotify={onNotify}
             />
           )}
+          </motion.div>
+          </AnimatePresence>
+          </div>
         </main>
       </div>
 
@@ -1682,19 +1766,19 @@ export function AdminDashboard({
             setEditingProduct(null);
             setCreatingProduct(false);
           }}
-          className="fixed inset-0 z-50 bg-[#020617]/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-[#100608]/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
         >
           <form
             onSubmit={handleSaveProduct}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] shadow-2xl overflow-hidden my-auto"
+            className="w-full max-w-2xl rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] shadow-2xl overflow-hidden my-auto"
           >
-            <div className="px-6 py-4 border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between gap-3">
+            <div className="px-6 py-4 border-b border-[#EAE1D6] dark:border-[#2E1A1E] flex items-center justify-between gap-3">
               <div>
                 <h2 id="edit-product-modal-title" className="font-display text-xl font-semibold">
                   {creatingProduct ? 'Add New Product' : `Edit Product · ${editingProduct.barcode}`}
                 </h2>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#6C5A5E]">
                   Update details, pricing, stock, or upload a fresh product photo.
                 </p>
               </div>
@@ -1705,7 +1789,7 @@ export function AdminDashboard({
                   setEditingProduct(null);
                   setCreatingProduct(false);
                 }}
-                className="p-2 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer"
+                className="p-2 rounded-lg text-[#6C5A5E] hover:bg-[#F3ECE2] dark:hover:bg-[#2E1A1E] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1725,19 +1809,19 @@ export function AdminDashboard({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
                 <label className="space-y-1 text-xs">
-                  <span className="font-medium text-[#475569] dark:text-[#94A3B8]">Barcode *</span>
+                  <span className="font-medium text-[#544045] dark:text-[#B8A2A6]">Barcode *</span>
                   <input
                     required
                     disabled={!creatingProduct}
                     value={editingProduct.barcode}
                     onChange={(e) => setEditingProduct({ ...editingProduct, barcode: e.target.value })}
                     placeholder="e.g. 5472"
-                    className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155] disabled:opacity-60"
+                    className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228] disabled:opacity-60"
                   />
                 </label>
 
                 <label className="space-y-1 text-xs">
-                  <span className="font-medium text-[#475569] dark:text-[#94A3B8]">Category *</span>
+                  <span className="font-medium text-[#544045] dark:text-[#B8A2A6]">Category *</span>
                   <PremiumSelect<CategoryId>
                     value={editingProduct.category}
                     onChange={(val) => setEditingProduct({ ...editingProduct, category: val })}
@@ -1748,44 +1832,44 @@ export function AdminDashboard({
                 </label>
 
                 <label className="space-y-1 text-xs sm:col-span-2">
-                  <span className="font-medium text-[#475569] dark:text-[#94A3B8]">Product Name *</span>
+                  <span className="font-medium text-[#544045] dark:text-[#B8A2A6]">Product Name *</span>
                   <input
                     required
                     value={editingProduct.name}
                     onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
                     placeholder="Product Name"
-                    className="w-full px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                    className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                   />
                 </label>
 
                 <label className="space-y-1 text-xs">
-                  <span className="font-medium text-[#475569] dark:text-[#94A3B8]">Sale Price (₹) *</span>
+                  <span className="font-medium text-[#544045] dark:text-[#B8A2A6]">Sale Price (₹) *</span>
                   <input
                     type="number"
                     min={0}
                     required
                     value={editingProduct.price}
                     onChange={(e) => setEditingProduct({ ...editingProduct, price: Number(e.target.value) })}
-                    className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                    className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                   />
                 </label>
 
                 <label className="space-y-1 text-xs">
-                  <span className="font-medium text-[#475569] dark:text-[#94A3B8]">MRP (₹)</span>
+                  <span className="font-medium text-[#544045] dark:text-[#B8A2A6]">MRP (₹)</span>
                   <input
                     type="number"
                     min={0}
                     value={editingProduct.mrp || 0}
                     onChange={(e) => setEditingProduct({ ...editingProduct, mrp: Number(e.target.value) })}
-                    className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                    className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                   />
                 </label>
 
                 <label className="space-y-1 text-xs">
-                  <span className="font-medium text-[#475569] dark:text-[#94A3B8]">
+                  <span className="font-medium text-[#544045] dark:text-[#B8A2A6]">
                     Stock Quantity *{' '}
                     {editingProduct.colorVariants && editingProduct.colorVariants.length > 0 && (
-                      <span className="text-[10px] text-[#1D4ED8] dark:text-[#60A5FA]">(auto-synced from colors)</span>
+                      <span className="text-[10px] text-[#6E1020] dark:text-[#DFB15B]">(auto-synced from colors)</span>
                     )}
                   </span>
                   <input
@@ -1795,28 +1879,28 @@ export function AdminDashboard({
                     readOnly={Boolean(editingProduct.colorVariants && editingProduct.colorVariants.length > 0)}
                     value={editingProduct.stockQty}
                     onChange={(e) => setEditingProduct({ ...editingProduct, stockQty: Number(e.target.value) })}
-                    className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155] read-only:opacity-75"
+                    className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228] read-only:opacity-75"
                   />
                 </label>
 
                 <label className="space-y-1 text-xs">
-                  <span className="font-medium text-[#475569] dark:text-[#94A3B8]">Unit</span>
+                  <span className="font-medium text-[#544045] dark:text-[#B8A2A6]">Unit</span>
                   <input
                     value={editingProduct.unit || 'unit'}
                     onChange={(e) => setEditingProduct({ ...editingProduct, unit: e.target.value })}
                     placeholder="unit / piece / mtr"
-                    className="w-full px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                    className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                   />
                 </label>
 
                 <label className="space-y-1 text-xs sm:col-span-2">
-                  <span className="font-medium text-[#475569] dark:text-[#94A3B8]">Description</span>
+                  <span className="font-medium text-[#544045] dark:text-[#B8A2A6]">Description</span>
                   <textarea
                     rows={2}
                     value={editingProduct.description || ''}
                     onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
                     placeholder="Fabric details, border, blouse piece, care notes…"
-                    className="w-full px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                    className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                   />
                 </label>
               </div>
@@ -1848,28 +1932,28 @@ export function AdminDashboard({
                 onNotify={onNotify}
               />
 
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
-                <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" className="accent-[#1D4ED8]" checked={Boolean(editingProduct.featured)} onChange={(e) => setEditingProduct({ ...editingProduct, featured: e.target.checked })} />Featured</label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" className="accent-[#1D4ED8]" checked={Boolean(editingProduct.isNewArrival)} onChange={(e) => setEditingProduct({ ...editingProduct, isNewArrival: e.target.checked })} />New Arrival</label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" className="accent-[#1D4ED8]" checked={Boolean(editingProduct.isBestSeller)} onChange={(e) => setEditingProduct({ ...editingProduct, isBestSeller: e.target.checked })} />Best Seller</label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" className="accent-[#1D4ED8]" checked={editingProduct.active} onChange={(e) => setEditingProduct({ ...editingProduct, active: e.target.checked })} />Active (visible in store)</label>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs pt-2 border-t border-[#F3ECE2] dark:border-[#2E1A1E]">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" className="accent-[#6E1020]" checked={Boolean(editingProduct.featured)} onChange={(e) => setEditingProduct({ ...editingProduct, featured: e.target.checked })} />Featured</label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" className="accent-[#6E1020]" checked={Boolean(editingProduct.isNewArrival)} onChange={(e) => setEditingProduct({ ...editingProduct, isNewArrival: e.target.checked })} />New Arrival</label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" className="accent-[#6E1020]" checked={Boolean(editingProduct.isBestSeller)} onChange={(e) => setEditingProduct({ ...editingProduct, isBestSeller: e.target.checked })} />Best Seller</label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" className="accent-[#6E1020]" checked={editingProduct.active} onChange={(e) => setEditingProduct({ ...editingProduct, active: e.target.checked })} />Active (visible in store)</label>
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-[#F8FAFC] dark:bg-[#020617] border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-end gap-2.5">
+            <div className="px-6 py-4 bg-[#FAF7F2] dark:bg-[#100608] border-t border-[#EAE1D6] dark:border-[#2E1A1E] flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => {
                   setEditingProduct(null);
                   setCreatingProduct(false);
                 }}
-                className="px-4 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#334155] text-xs font-medium cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-[#D8C8B8] dark:border-[#3B2228] text-xs font-medium cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-medium cursor-pointer"
+                className="px-5 py-2 rounded-full bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-xs font-medium cursor-pointer"
               >
                 {creatingProduct ? 'Create Product' : 'Save Changes'}
               </button>

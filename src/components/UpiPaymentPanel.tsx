@@ -120,12 +120,12 @@ export function UpiPaymentPanel({
   const waMessage = `Hi ${storeName}, I paid for order ${orderNumber} (${formatINR(amount)}) via UPI (${normalizedUpi}). Sharing my payment screenshot here.`;
 
   return (
-    <div className="p-4 rounded-2xl border border-[#BFDBFE] dark:border-[#1E3A8A] bg-[#F8FAFC] dark:bg-[#020617] space-y-4 text-xs text-left">
+    <div className="p-4 rounded-2xl border border-[#BFDBFE] dark:border-[#3B0A13] bg-[#F8FAFC] dark:bg-[#020617] space-y-4 text-xs text-left">
       {/* Header row */}
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-0.5">
           <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] flex items-center gap-1.5">
-            <QrCode className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
+            <QrCode className="w-4 h-4 text-[#6E1020] dark:text-[#DFB15B]" />
             Scan QR or Tap Buy Now
           </p>
           <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
@@ -134,7 +134,7 @@ export function UpiPaymentPanel({
         </div>
         <div className="text-right shrink-0">
           <span className="text-[10px] uppercase tracking-wider text-[#64748B] block">Amount</span>
-          <span className="font-mono-num text-base font-bold text-[#1D4ED8] dark:text-[#60A5FA]">
+          <span className="font-mono-num text-base font-bold text-[#6E1020] dark:text-[#DFB15B]">
             {formatINR(safeAmount)}
           </span>
         </div>
@@ -172,13 +172,13 @@ export function UpiPaymentPanel({
             {storeName} · <span className="font-mono-num">{orderNumber}</span>
           </p>
           <div className="flex items-center justify-center gap-1.5 flex-wrap">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8]">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF5EE] border border-[#BFDBFE] text-[#6E1020]">
               <span className="font-mono-num font-semibold text-[11px]">{normalizedUpi}</span>
               <button
                 type="button"
                 onClick={handleCopyUpi}
                 aria-label="Copy UPI ID"
-                className="p-0.5 hover:text-[#1E40AF] cursor-pointer"
+                className="p-0.5 hover:text-[#520B17] cursor-pointer"
               >
                 {copiedUpi ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
               </button>

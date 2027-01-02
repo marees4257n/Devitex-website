@@ -30,7 +30,7 @@ export function BrandLoader({ visible }: BrandLoaderProps) {
               aria-hidden="true"
               animate={{ scale: [1, 1.18, 1], opacity: [0.35, 0.12, 0.35] }}
               transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-              className="absolute inset-0 rounded-full border border-[#1D4ED8]/40 dark:border-[#60A5FA]/40"
+              className="absolute inset-0 rounded-full border border-[#6E1020]/40 dark:border-[#DFB15B]/40"
             />
             <span
               aria-hidden="true"

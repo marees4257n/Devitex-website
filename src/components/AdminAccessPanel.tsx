@@ -410,21 +410,21 @@ export function AdminAccessPanel({
   return (
     <div className="space-y-6">
       {/* Summary Header */}
-      <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex flex-wrap items-center justify-between gap-4">
+      <div className="p-5 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-lg bg-[#F1F5F9] dark:bg-[#1E293B]/60 text-[#1D4ED8] dark:text-[#60A5FA]">
+          <div className="p-2.5 rounded-lg bg-[#F3ECE2] dark:bg-[#2E1A1E]/60 text-[#6E1020] dark:text-[#DFB15B]">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-base font-semibold">Admin Access & Ownership Control</h2>
-            <p className="text-xs text-[#64748B] mt-0.5">
+            <p className="text-xs text-[#6C5A5E] mt-0.5">
               Grant co-admin access or transfer store ownership to another email ID. Every change requires login password verification.
             </p>
           </div>
         </div>
         <div className="text-right text-xs">
           <p className="font-mono-num font-medium">{actorEmail}</p>
-          <p className="text-[11px] text-[#1D4ED8] dark:text-[#60A5FA] font-semibold uppercase tracking-wider mt-0.5">
+          <p className="text-[11px] text-[#6E1020] dark:text-[#DFB15B] font-semibold uppercase tracking-wider mt-0.5">
             {adminAccess.isOwner ? 'Owner Admin' : 'Co-Admin'}
           </p>
         </div>
@@ -435,40 +435,40 @@ export function AdminAccessPanel({
         {/* Grant Co-Admin */}
         <form
           onSubmit={handleGrantSubmit}
-          className="p-6 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4 text-sm"
+          className="p-6 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] space-y-4 text-sm"
         >
           <div className="flex items-center gap-2">
-            <UserPlus className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
+            <UserPlus className="w-4 h-4 text-[#6E1020] dark:text-[#DFB15B]" />
             <h3 className="text-sm font-semibold">Give Admin Access to Another ID</h3>
           </div>
-          <p className="text-xs text-[#64748B] leading-relaxed">
+          <p className="text-xs text-[#6C5A5E] leading-relaxed">
             The selected email will get full Co-Admin access to the Admin Dashboard (products, inventory, orders, invoices, coupons, customers &amp; chats) once they sign in with a verified account. Co-Admins cannot remove or modify the current Owner Admin.
           </p>
           <label className="block space-y-1 text-xs">
-            <span className="font-medium text-[#475569] dark:text-[#94A3B8]">New Admin Email ID *</span>
+            <span className="font-medium text-[#544045] dark:text-[#B8A2A6]">New Admin Email ID *</span>
             <input
               type="email"
               required
               value={grantEmail}
               onChange={(e) => setGrantEmail(e.target.value)}
               placeholder="e.g. manager@gmail.com"
-              className="w-full px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+              className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
             />
           </label>
           <label className="block space-y-1 text-xs">
-            <span className="font-medium text-[#475569] dark:text-[#94A3B8]">Role Note (optional)</span>
+            <span className="font-medium text-[#544045] dark:text-[#B8A2A6]">Role Note (optional)</span>
             <input
               type="text"
               maxLength={160}
               value={grantNote}
               onChange={(e) => setGrantNote(e.target.value)}
               placeholder="e.g. Showroom manager"
-              className="w-full px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+              className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
             />
           </label>
           <button
             type="submit"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-medium cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-xs font-medium cursor-pointer"
           >
             <Lock className="w-3.5 h-3.5" />
             Grant Admin Access
@@ -499,31 +499,31 @@ export function AdminAccessPanel({
           </p>
 
           {!adminAccess.isOwner ? (
-            <div className="p-3 rounded-lg bg-white/80 dark:bg-[#0F172A]/80 border border-amber-200 dark:border-amber-900 text-xs text-[#475569] dark:text-[#94A3B8]">
+            <div className="p-3 rounded-lg bg-white/80 dark:bg-[#1B0C0F]/80 border border-amber-200 dark:border-amber-900 text-xs text-[#544045] dark:text-[#B8A2A6]">
               Only the current <strong>Owner Admin</strong> can transfer ownership and step down.
             </div>
           ) : (
             <>
               <label className="block space-y-1 text-xs">
-                <span className="font-medium text-[#334155] dark:text-[#CBD5E1]">New Owner Email ID *</span>
+                <span className="font-medium text-[#3B2228] dark:text-[#D8C8B8]">New Owner Email ID *</span>
                 <input
                   type="email"
                   required
                   value={transferEmail}
                   onChange={(e) => setTransferEmail(e.target.value)}
                   placeholder="e.g. newowner@gmail.com"
-                  className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#020617] border border-amber-300 dark:border-amber-800"
+                  className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#100608] border border-amber-300 dark:border-amber-800"
                 />
               </label>
               <label className="block space-y-1 text-xs">
-                <span className="font-medium text-[#334155] dark:text-[#CBD5E1]">Handover Note (optional)</span>
+                <span className="font-medium text-[#3B2228] dark:text-[#D8C8B8]">Handover Note (optional)</span>
                 <input
                   type="text"
                   maxLength={160}
                   value={transferNote}
                   onChange={(e) => setTransferNote(e.target.value)}
                   placeholder="e.g. Business ownership handover"
-                  className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#020617] border border-amber-300 dark:border-amber-800"
+                  className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#100608] border border-amber-300 dark:border-amber-800"
                 />
               </label>
               <label className="flex items-start gap-2 text-xs text-amber-950 dark:text-amber-200 cursor-pointer">
@@ -550,13 +550,13 @@ export function AdminAccessPanel({
       </div>
 
       {/* Active Admin List */}
-      <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
+      <div className="rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#EAE1D6] dark:border-[#2E1A1E] flex items-center justify-between">
           <h3 className="text-sm font-semibold flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
+            <Shield className="w-4 h-4 text-[#6E1020] dark:text-[#DFB15B]" />
             Active Admins
           </h3>
-          <span className="text-[11px] text-[#64748B]">
+          <span className="text-[11px] text-[#6C5A5E]">
             {loading
               ? 'Loading…'
               : `${
@@ -571,7 +571,7 @@ export function AdminAccessPanel({
                 } total`}
           </span>
         </div>
-        <div className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B] text-xs">
+        <div className="divide-y divide-[#F3ECE2] dark:divide-[#2E1A1E] text-xs">
           {!bootstrapOwner.transferred &&
             bootstrapOwner.initialOwnerEmail &&
             !activeMembers.some(
@@ -579,19 +579,19 @@ export function AdminAccessPanel({
             ) && (
               <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="font-mono-num font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                  <p className="font-mono-num font-medium text-[#1B0C0F] dark:text-[#FAF7F2]">
                     {bootstrapOwner.initialOwnerEmail}{' '}
                     {normalizeAdminEmail(bootstrapOwner.initialOwnerEmail) === actorEmail && (
-                      <span className="text-[#94A3B8] font-sans">(You)</span>
+                      <span className="text-[#B8A2A6] font-sans">(You)</span>
                     )}
                   </p>
-                  <p className="text-[11px] text-[#64748B]">Current Owner Admin · Cannot be removed by Co-Admins</p>
+                  <p className="text-[11px] text-[#6C5A5E]">Current Owner Admin · Cannot be removed by Co-Admins</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-1 rounded bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1D4ED8] dark:text-[#93C5FD] font-semibold uppercase tracking-wide text-[10px]">
+                  <span className="px-2.5 py-1 rounded bg-[#FAF5EE] dark:bg-[#3B0A13]/40 text-[#6E1020] dark:text-[#C4933F] font-semibold uppercase tracking-wide text-[10px]">
                     Owner Admin
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#E2E8F0] dark:border-[#334155] text-[#64748B] text-[10px] font-medium">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#EAE1D6] dark:border-[#3B2228] text-[#6C5A5E] text-[10px] font-medium">
                     <Lock className="w-3 h-3" />
                     Protected
                   </span>
@@ -609,10 +609,10 @@ export function AdminAccessPanel({
             return (
               <div key={m.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="font-mono-num font-medium text-[#0F172A] dark:text-[#F8FAFC]">
-                    {m.email} {isSelf && <span className="text-[#94A3B8] font-sans">(You)</span>}
+                  <p className="font-mono-num font-medium text-[#1B0C0F] dark:text-[#FAF7F2]">
+                    {m.email} {isSelf && <span className="text-[#B8A2A6] font-sans">(You)</span>}
                   </p>
-                  <p className="text-[11px] text-[#64748B]">
+                  <p className="text-[11px] text-[#6C5A5E]">
                     {isProtectedOwner
                       ? 'Current Owner Admin · Protected from Co-Admin removal'
                       : `${m.note ? `${m.note} · ` : ''}Added ${formatDateTime(m.updatedAt)}`}
@@ -622,8 +622,8 @@ export function AdminAccessPanel({
                   <span
                     className={`px-2.5 py-1 rounded font-semibold uppercase tracking-wide text-[10px] ${
                       isProtectedOwner
-                        ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1D4ED8] dark:text-[#93C5FD]'
-                        : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1]'
+                        ? 'bg-[#FAF5EE] dark:bg-[#3B0A13]/40 text-[#6E1020] dark:text-[#C4933F]'
+                        : 'bg-[#F3ECE2] dark:bg-[#2E1A1E] text-[#3B2228] dark:text-[#D8C8B8]'
                     }`}
                   >
                     {isProtectedOwner ? 'Owner' : 'Co-Admin'}
@@ -638,7 +638,7 @@ export function AdminAccessPanel({
                       Revoke
                     </button>
                   ) : isProtectedOwner && !isSelf ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#E2E8F0] dark:border-[#334155] text-[#64748B] text-[10px] font-medium">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#EAE1D6] dark:border-[#3B2228] text-[#6C5A5E] text-[10px] font-medium">
                       <Lock className="w-3 h-3" />
                       Protected
                     </span>
@@ -649,22 +649,22 @@ export function AdminAccessPanel({
           })}
 
           {!loading && activeMembers.length === 0 && bootstrapOwner.transferred && (
-            <p className="px-5 py-6 text-center text-[#64748B]">No delegated admin accounts yet.</p>
+            <p className="px-5 py-6 text-center text-[#6C5A5E]">No delegated admin accounts yet.</p>
           )}
         </div>
       </div>
 
       {/* Audit Log */}
-      <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-[#1E293B]">
+      <div className="rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#EAE1D6] dark:border-[#2E1A1E]">
           <h3 className="text-sm font-semibold flex items-center gap-2">
-            <History className="w-4 h-4 text-[#64748B]" />
+            <History className="w-4 h-4 text-[#6C5A5E]" />
             Admin Role History
           </h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8FAFC] dark:bg-[#020617] border-b border-[#E2E8F0] dark:border-[#1E293B] text-[#64748B]">
+            <thead className="bg-[#FAF7F2] dark:bg-[#100608] border-b border-[#EAE1D6] dark:border-[#2E1A1E] text-[#6C5A5E]">
               <tr>
                 <th className="py-2.5 px-4">Action</th>
                 <th className="py-2.5 px-4">Target Email</th>
@@ -673,10 +673,10 @@ export function AdminAccessPanel({
                 <th className="py-2.5 px-4">Date</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+            <tbody className="divide-y divide-[#F3ECE2] dark:divide-[#2E1A1E]">
               {auditLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-[#64748B]">
+                  <td colSpan={5} className="py-6 text-center text-[#6C5A5E]">
                     No admin role changes recorded yet.
                   </td>
                 </tr>
@@ -691,11 +691,11 @@ export function AdminAccessPanel({
                         : 'Transferred Ownership'}
                     </td>
                     <td className="py-2.5 px-4 font-mono-num">{log.targetEmail}</td>
-                    <td className="py-2.5 px-4 font-mono-num text-[#64748B]">{log.actorEmail}</td>
-                    <td className="py-2.5 px-4 whitespace-nowrap text-[#64748B]">
+                    <td className="py-2.5 px-4 font-mono-num text-[#6C5A5E]">{log.actorEmail}</td>
+                    <td className="py-2.5 px-4 whitespace-nowrap text-[#6C5A5E]">
                       {log.verificationMethod === 'password' ? 'Login Password' : 'Google Re-Auth'}
                     </td>
-                    <td className="py-2.5 px-4 whitespace-nowrap text-[#64748B]">
+                    <td className="py-2.5 px-4 whitespace-nowrap text-[#6C5A5E]">
                       {formatDateTime(log.createdAt)}
                     </td>
                   </tr>
@@ -713,18 +713,18 @@ export function AdminAccessPanel({
           aria-modal="true"
           aria-labelledby="admin-verify-title"
           onClick={() => !busy && setPending(null)}
-          className="fixed inset-0 z-50 bg-[#020617]/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-[#100608]/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] shadow-2xl overflow-hidden my-auto"
+            className="w-full max-w-md rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] shadow-2xl overflow-hidden my-auto"
           >
-            <div className="px-6 py-4 border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between gap-3">
+            <div className="px-6 py-4 border-b border-[#EAE1D6] dark:border-[#2E1A1E] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 {pending.destructive ? (
                   <AlertTriangle className="w-5 h-5 text-amber-600" />
                 ) : (
-                  <KeyRound className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                  <KeyRound className="w-5 h-5 text-[#6E1020] dark:text-[#DFB15B]" />
                 )}
                 <h2 id="admin-verify-title" className="text-base font-semibold">
                   {pending.title}
@@ -735,18 +735,18 @@ export function AdminAccessPanel({
                 disabled={busy}
                 aria-label="Close verification dialog"
                 onClick={() => setPending(null)}
-                className="p-1.5 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer disabled:opacity-40"
+                className="p-1.5 rounded-lg text-[#6C5A5E] hover:bg-[#F3ECE2] dark:hover:bg-[#2E1A1E] cursor-pointer disabled:opacity-40"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-6 space-y-4 text-xs">
-              <p className="text-[#475569] dark:text-[#94A3B8] leading-relaxed">{pending.description}</p>
+              <p className="text-[#544045] dark:text-[#B8A2A6] leading-relaxed">{pending.description}</p>
 
               {pending.action === 'transfer_owner' && (
                 <label className="block space-y-1">
-                  <span className="font-medium text-[#334155] dark:text-[#CBD5E1]">
+                  <span className="font-medium text-[#3B2228] dark:text-[#D8C8B8]">
                     Type <strong className="font-mono-num">TRANSFER</strong> to confirm
                   </span>
                   <input
@@ -754,7 +754,7 @@ export function AdminAccessPanel({
                     value={transferWord}
                     onChange={(e) => setTransferWord(e.target.value)}
                     placeholder="TRANSFER"
-                    className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#CBD5E1] dark:border-[#334155]"
+                    className="w-full px-3 py-2 font-mono-num text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#D8C8B8] dark:border-[#3B2228]"
                   />
                 </label>
               )}
@@ -768,7 +768,7 @@ export function AdminAccessPanel({
               {hasPasswordState ? (
                 <form onSubmit={handleConfirmWithPassword} className="space-y-3">
                   <label className="block space-y-1">
-                    <span className="font-medium text-[#334155] dark:text-[#CBD5E1]">
+                    <span className="font-medium text-[#3B2228] dark:text-[#D8C8B8]">
                       Current Admin Login Password ({actorEmail})
                     </span>
                     <div className="relative">
@@ -779,13 +779,13 @@ export function AdminAccessPanel({
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Enter your login password"
-                        className="w-full pl-3 pr-10 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#CBD5E1] dark:border-[#334155]"
+                        className="w-full pl-3 pr-10 py-2 text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#D8C8B8] dark:border-[#3B2228]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#1E293B] cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#B8A2A6] hover:text-[#2E1A1E] cursor-pointer"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -797,7 +797,7 @@ export function AdminAccessPanel({
                     className={`w-full py-2.5 rounded-full text-white text-xs font-medium cursor-pointer disabled:opacity-50 ${
                       pending.destructive
                         ? 'bg-amber-700 hover:bg-amber-800'
-                        : 'bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6]'
+                        : 'bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349]'
                     }`}
                   >
                     {busy ? 'Verifying…' : pending.confirmLabel}
@@ -805,7 +805,7 @@ export function AdminAccessPanel({
                 </form>
               ) : (
                 <div className="space-y-3">
-                  <div className="p-3 rounded-lg bg-[#F1F5F9] dark:bg-[#1E293B]/40 border border-[#E2E8F0] dark:border-[#334155] text-[#1E3A8A] dark:text-[#F1F5F9] space-y-1">
+                  <div className="p-3 rounded-lg bg-[#F3ECE2] dark:bg-[#2E1A1E]/40 border border-[#EAE1D6] dark:border-[#3B2228] text-[#3B0A13] dark:text-[#F3ECE2] space-y-1">
                     <p className="font-medium flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       Signed in with Google ({actorEmail})
@@ -823,18 +823,18 @@ export function AdminAccessPanel({
                       className={`w-full py-2.5 rounded-full text-white text-xs font-medium cursor-pointer disabled:opacity-50 ${
                         pending.destructive
                           ? 'bg-amber-700 hover:bg-amber-800'
-                          : 'bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6]'
+                          : 'bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349]'
                       }`}
                     >
                       {busy ? 'Verifying…' : `Verify with Google & ${pending.confirmLabel.replace('Verify & ', '')}`}
                     </button>
                   )}
 
-                  <div className="pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
+                  <div className="pt-2 border-t border-[#F3ECE2] dark:border-[#2E1A1E]">
                     <button
                       type="button"
                       onClick={() => setShowLinkPassword((v) => !v)}
-                      className="text-[#1D4ED8] dark:text-[#60A5FA] font-medium underline cursor-pointer"
+                      className="text-[#6E1020] dark:text-[#DFB15B] font-medium underline cursor-pointer"
                     >
                       {showLinkPassword ? 'Hide password setup' : 'Or set an app login password for this admin ID'}
                     </button>
@@ -845,20 +845,20 @@ export function AdminAccessPanel({
                           value={newAppPassword}
                           onChange={(e) => setNewAppPassword(e.target.value)}
                           placeholder="New password (8+ chars, A-Z, a-z, 0-9)"
-                          className="w-full px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#CBD5E1] dark:border-[#334155]"
+                          className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#D8C8B8] dark:border-[#3B2228]"
                         />
                         <input
                           type="password"
                           value={newAppPasswordConfirm}
                           onChange={(e) => setNewAppPasswordConfirm(e.target.value)}
                           placeholder="Confirm new password"
-                          className="w-full px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#CBD5E1] dark:border-[#334155]"
+                          className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#D8C8B8] dark:border-[#3B2228]"
                         />
                         <button
                           type="button"
                           disabled={linkingPw}
                           onClick={handleSetAppPassword}
-                          className="w-full py-2 rounded-full bg-[#0F172A] dark:bg-[#F1F5F9] text-white dark:text-[#0F172A] font-medium cursor-pointer disabled:opacity-50"
+                          className="w-full py-2 rounded-full bg-[#1B0C0F] dark:bg-[#F3ECE2] text-white dark:text-[#1B0C0F] font-medium cursor-pointer disabled:opacity-50"
                         >
                           {linkingPw ? 'Saving…' : 'Save Login Password'}
                         </button>
@@ -872,7 +872,7 @@ export function AdminAccessPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => setPending(null)}
-                className="w-full py-2 rounded-lg border border-[#CBD5E1] dark:border-[#334155] text-[#334155] dark:text-[#CBD5E1] font-medium cursor-pointer disabled:opacity-40"
+                className="w-full py-2 rounded-lg border border-[#D8C8B8] dark:border-[#3B2228] text-[#3B2228] dark:text-[#D8C8B8] font-medium cursor-pointer disabled:opacity-40"
               >
                 Cancel
               </button>

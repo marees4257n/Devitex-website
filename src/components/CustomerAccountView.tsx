@@ -209,12 +209,12 @@ export function CustomerAccountView({
         animate={{ opacity: 1, y: 0 }}
         whileHover={{ y: -2 }}
         transition={SPRING_CRISP}
-        className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] transition-colors hover:border-[#93C5FD] dark:hover:border-[#334155] hover:shadow-[0_14px_30px_-20px_rgba(15,23,42,0.22)]"
+        className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] transition-colors hover:border-[#C4933F] dark:hover:border-[#334155] hover:shadow-[0_14px_30px_-20px_rgba(15,23,42,0.22)]"
       >
         <button
           type="button"
           onClick={() => setSelectedOrderDetail(order)}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3.5 cursor-pointer text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40"
+          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3.5 cursor-pointer text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1020]/40"
         >
           <div className="flex items-center gap-3.5 min-w-0 flex-1">
             {firstVisual ? (
@@ -253,7 +253,7 @@ export function CustomerAccountView({
                 #{order.orderNumber} · {totalQty} {totalQty === 1 ? 'item' : 'items'} ·{' '}
                 {new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
               </p>
-              <p className="text-[11px] text-[#1D4ED8] dark:text-[#60A5FA] font-medium inline-flex items-center gap-0.5">
+              <p className="text-[11px] text-[#6E1020] dark:text-[#DFB15B] font-medium inline-flex items-center gap-0.5">
                 View details <ChevronRight className="w-3.5 h-3.5" />
               </p>
             </div>
@@ -263,7 +263,7 @@ export function CustomerAccountView({
             <p className="font-mono-num text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]">
               {formatMoney(order.total, currency)}
             </p>
-            <p className={`text-xs font-semibold ${isCancelled ? 'text-rose-600' : isReturnFlow ? 'text-amber-600' : 'text-[#1D4ED8] dark:text-[#60A5FA]'}`}>
+            <p className={`text-xs font-semibold ${isCancelled ? 'text-rose-600' : isReturnFlow ? 'text-amber-600' : 'text-[#6E1020] dark:text-[#DFB15B]'}`}>
               {ORDER_STATUS_LABELS[order.status] || order.status}
             </p>
           </div>
@@ -287,7 +287,7 @@ export function CustomerAccountView({
             <button
               type="button"
               onClick={() => onOpenAuth('login')}
-              className="px-6 py-3 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-sm font-medium cursor-pointer"
+              className="px-6 py-3 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-sm font-medium cursor-pointer"
             >
               Sign In
             </button>
@@ -348,7 +348,7 @@ export function CustomerAccountView({
       {/* Left Account Navigation */}
       <aside className="lg:col-span-3 space-y-4">
         <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full overflow-hidden bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white flex items-center justify-center font-semibold shrink-0">
+          <div className="w-11 h-11 rounded-full overflow-hidden bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white flex items-center justify-center font-semibold shrink-0">
             {avatarDataUrl || profile?.photoUrl || user.photoURL ? (
               <img src={avatarDataUrl || profile?.photoUrl || user.photoURL || ''} alt="" className="w-full h-full object-cover" />
             ) : (
@@ -366,7 +366,7 @@ export function CustomerAccountView({
             <button
               type="button"
               onClick={onOpenAdminPortal}
-              className="flex items-center gap-2.5 px-3 py-2.5 rounded-full whitespace-nowrap shrink-0 bg-[#F1F5F9] dark:bg-[#1E293B]/50 text-[#1D4ED8] dark:text-[#60A5FA] border border-[#E2E8F0] dark:border-[#334155] font-semibold hover:bg-[#DBEAFE] dark:hover:bg-[#1E293B]/80 transition-colors cursor-pointer"
+              className="flex items-center gap-2.5 px-3 py-2.5 rounded-full whitespace-nowrap shrink-0 bg-[#F1F5F9] dark:bg-[#1E293B]/50 text-[#6E1020] dark:text-[#DFB15B] border border-[#E2E8F0] dark:border-[#334155] font-semibold hover:bg-[#F5EEE6] dark:hover:bg-[#1E293B]/80 transition-colors cursor-pointer"
             >
               <Crown className="w-4 h-4 text-amber-500 fill-amber-400/30 shrink-0" />
               <span>Admin Dashboard</span>
@@ -379,7 +379,7 @@ export function CustomerAccountView({
               onClick={() => onSelectSection(it.id)}
               className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 section === it.id
-                  ? 'bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white'
+                  ? 'bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white'
                   : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
               }`}
             >
@@ -425,7 +425,7 @@ export function CustomerAccountView({
               <button
                 type="button"
                 onClick={() => onSelectSection('profile')}
-                className="px-4 py-2 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white text-xs font-medium cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white text-xs font-medium cursor-pointer"
               >
                 {completion.percent < 100 ? 'Complete Profile' : 'View Profile'}
               </button>
@@ -438,7 +438,7 @@ export function CustomerAccountView({
               </div>
               <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
                 <p className="text-xs text-[#64748B]">Pending / Active</p>
-                <p className="font-mono-num text-2xl font-semibold mt-1 text-[#1D4ED8] dark:text-[#60A5FA]">{orderCounts.pending}</p>
+                <p className="font-mono-num text-2xl font-semibold mt-1 text-[#6E1020] dark:text-[#DFB15B]">{orderCounts.pending}</p>
               </div>
               <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
                 <p className="text-xs text-[#64748B]">Delivered</p>
@@ -466,7 +466,7 @@ export function CustomerAccountView({
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-semibold">Recent Orders</h2>
-                  <button type="button" onClick={() => onSelectSection('orders')} className="text-xs text-[#1D4ED8] hover:underline cursor-pointer">
+                  <button type="button" onClick={() => onSelectSection('orders')} className="text-xs text-[#6E1020] hover:underline cursor-pointer">
                     View all
                   </button>
                 </div>
@@ -488,7 +488,7 @@ export function CustomerAccountView({
                       <ProductVisual product={p} className="aspect-[4/3]" />
                       <div className="p-2.5">
                         <p className="text-xs font-medium truncate">{p.name}</p>
-                        <p className="font-mono-num text-xs font-semibold text-[#1D4ED8]">{formatMoney(p.price, currency)}</p>
+                        <p className="font-mono-num text-xs font-semibold text-[#6E1020]">{formatMoney(p.price, currency)}</p>
                       </div>
                     </button>
                   ))}
@@ -556,7 +556,7 @@ export function CustomerAccountView({
                 <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">Help &amp; Support Helpline</p>
                 <a
                   href={`tel:+91${SUPPORT_PHONE_RAW}`}
-                  className="font-mono-num text-base font-bold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1.5"
+                  className="font-mono-num text-base font-bold text-[#6E1020] dark:text-[#DFB15B] hover:underline inline-flex items-center gap-1.5"
                 >
                   <Phone className="w-4 h-4" />
                   {SUPPORT_PHONE_DISPLAY}
@@ -570,7 +570,7 @@ export function CustomerAccountView({
                   href={getShopMapUrl(settings.mapUrl, settings.address)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[#1D4ED8] dark:text-[#60A5FA] font-medium hover:underline pt-0.5"
+                  className="inline-flex items-center gap-1 text-[#6E1020] dark:text-[#DFB15B] font-medium hover:underline pt-0.5"
                 >
                   <span>Open in Maps</span>
                   <ExternalLink className="w-3 h-3" />
@@ -599,7 +599,7 @@ export function CustomerAccountView({
               </div>
               <div className="p-4 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
                 <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] inline-flex items-center gap-1.5">
-                  <Facebook className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                  <Facebook className="w-3.5 h-3.5 text-[#6E1020] dark:text-[#DFB15B]" />
                   Facebook ID
                 </p>
                 {getFacebookUrl(settings.facebookId) ? (
@@ -607,7 +607,7 @@ export function CustomerAccountView({
                     href={getFacebookUrl(settings.facebookId)!}
                     target="_blank"
                     rel="noreferrer"
-                    className="block text-sm font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline break-all"
+                    className="block text-sm font-semibold text-[#6E1020] dark:text-[#DFB15B] hover:underline break-all"
                   >
                     {getFacebookLabel(settings.facebookId)}
                   </a>
@@ -619,7 +619,7 @@ export function CustomerAccountView({
             <div className="flex flex-wrap items-center gap-2.5 pt-2 text-xs">
               <a
                 href={`tel:+91${SUPPORT_PHONE_RAW}`}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white font-medium"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white font-medium"
               >
                 <Phone className="w-3.5 h-3.5" />
                 Call {SUPPORT_PHONE_RAW}
@@ -683,7 +683,7 @@ export function CustomerAccountView({
                     <div className="p-3.5 space-y-2 text-xs flex-1 flex flex-col justify-between">
                       <div>
                         <p className="font-semibold truncate">{p.name}</p>
-                        <p className="font-mono-num text-[#1D4ED8] font-semibold mt-0.5">
+                        <p className="font-mono-num text-[#6E1020] font-semibold mt-0.5">
                           {formatMoney(p.price, currency)} · {p.stockQty > 0 ? 'In Stock' : 'Out of Stock'}
                         </p>
                       </div>
@@ -699,7 +699,7 @@ export function CustomerAccountView({
                             });
                             onAddToCart(p);
                           }}
-                          className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-[#0F172A] dark:bg-[#2563EB] text-white dark:text-white font-medium disabled:opacity-40 cursor-pointer"
+                          className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-[#0F172A] dark:bg-[#9E2438] text-white dark:text-white font-medium disabled:opacity-40 cursor-pointer"
                         >
                           <ShoppingBag className="w-3 h-3" /> Move to Cart
                         </button>
@@ -733,7 +733,7 @@ export function CustomerAccountView({
             {coupons.filter((c) => c.active).map((c) => (
               <div key={c.id} className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex items-center justify-between gap-4">
                 <div className="space-y-1 text-xs">
-                  <p className="font-mono-num text-base font-bold text-[#1D4ED8] dark:text-[#60A5FA]">{c.code}</p>
+                  <p className="font-mono-num text-base font-bold text-[#6E1020] dark:text-[#DFB15B]">{c.code}</p>
                   <p className="font-medium">{c.type === 'percent' ? `${c.value}% OFF` : `${formatMoney(c.value, currency)} OFF`} on min {formatMoney(c.minOrder, currency)}</p>
                   <p className="text-[#64748B]">{c.description || 'Apply at checkout bag'}</p>
                 </div>
@@ -834,7 +834,7 @@ export function CustomerAccountView({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-5">
+            <div className="no-scrollbar flex-1 overflow-y-auto p-5 space-y-5">
               {/* 7-Step Tracking Timeline inside detail modal */}
               {(() => {
                 const detailIdx = TRACKING_STEPS.indexOf(selectedOrderDetail.status);
@@ -855,7 +855,7 @@ export function CustomerAccountView({
                         const lbl = st === 'out_for_delivery' ? 'Out' : st === 'placed' ? 'Placed' : st.charAt(0).toUpperCase() + st.slice(1);
                         return (
                           <div key={st} className="space-y-1">
-                            <div className={`h-1.5 rounded-full ${done ? 'bg-[#1D4ED8] dark:bg-[#2563EB]' : 'bg-[#E2E8F0] dark:bg-[#1E293B]'}`} />
+                            <div className={`h-1.5 rounded-full ${done ? 'bg-[#6E1020] dark:bg-[#9E2438]' : 'bg-[#E2E8F0] dark:bg-[#1E293B]'}`} />
                             <p className={`text-[10px] truncate ${done ? 'font-medium text-[#0F172A] dark:text-[#F8FAFC]' : 'text-[#94A3B8]'}`}>{lbl}</p>
                           </div>
                         );
@@ -916,13 +916,13 @@ export function CustomerAccountView({
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#E2E8F0] font-medium">
                                 <span
                                   className="w-2.5 h-2.5 rounded-full border border-black/20"
-                                  style={{ backgroundColor: it.selectedColorHex || '#1D4ED8' }}
+                                  style={{ backgroundColor: it.selectedColorHex || '#6E1020' }}
                                 />
                                 {it.selectedColor}
                               </span>
                             )}
                             {it.selectedSize && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1D4ED8] dark:text-[#93C5FD] font-mono-num font-semibold">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FAF5EE] dark:bg-[#3B0A13]/40 text-[#6E1020] dark:text-[#C4933F] font-mono-num font-semibold">
                                 Size: {it.selectedSize}
                               </span>
                             )}
@@ -942,7 +942,7 @@ export function CustomerAccountView({
                                 setSelectedOrderDetail(null);
                                 onOpenProduct(visual.catalogProduct!);
                               }}
-                              className="text-[11px] font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline mt-1 cursor-pointer"
+                              className="text-[11px] font-medium text-[#6E1020] dark:text-[#DFB15B] hover:underline mt-1 cursor-pointer"
                             >
                               View Product
                             </button>
@@ -990,7 +990,7 @@ export function CustomerAccountView({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div className="p-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
                   <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] inline-flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#1D4ED8]" /> Delivery Address
+                    <MapPin className="w-3.5 h-3.5 text-[#6E1020]" /> Delivery Address
                   </p>
                   <p className="text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
                     {selectedOrderDetail.shippingAddress}, {selectedOrderDetail.city}, {selectedOrderDetail.state} - {selectedOrderDetail.pincode}
@@ -1004,7 +1004,7 @@ export function CustomerAccountView({
                 </div>
                 <div className="p-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
                   <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] inline-flex items-center gap-1.5">
-                    <Truck className="w-3.5 h-3.5 text-[#1D4ED8]" /> Payment &amp; Delivery
+                    <Truck className="w-3.5 h-3.5 text-[#6E1020]" /> Payment &amp; Delivery
                   </p>
                   <p className="text-[#475569] dark:text-[#CBD5E1]">
                     {formatPaymentMethodLabel(selectedOrderDetail.paymentMethod)} ·{' '}
@@ -1067,7 +1067,7 @@ export function CustomerAccountView({
                     onReorder(selectedOrderDetail);
                     setSelectedOrderDetail(null);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#6E1020] hover:bg-[#520B17] text-white text-xs font-semibold cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" /> Reorder
                 </button>

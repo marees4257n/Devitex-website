@@ -207,34 +207,34 @@ export function AdminOrdersReturnsPanel({
       {/* KPI Strip */}
       {mode === 'orders' ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-            <p className="text-[#64748B]">Filtered Invoices</p>
+          <div className="p-4 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F]">
+            <p className="text-[#6C5A5E]">Filtered Invoices</p>
             <p className="font-mono-num text-xl font-semibold mt-1">{summary.count}</p>
-            <p className="text-[11px] text-[#94A3B8] mt-0.5 truncate">{dateRangeLabel}</p>
+            <p className="text-[11px] text-[#B8A2A6] mt-0.5 truncate">{dateRangeLabel}</p>
           </div>
-          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-            <p className="text-[#64748B]">Paid Revenue</p>
+          <div className="p-4 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F]">
+            <p className="text-[#6C5A5E]">Paid Revenue</p>
             <p className="font-mono-num text-xl font-semibold mt-1 text-emerald-700 dark:text-emerald-400">
               {formatINR(summary.paid)}
             </p>
           </div>
-          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-            <p className="text-[#64748B]">Pending Payment</p>
+          <div className="p-4 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F]">
+            <p className="text-[#6C5A5E]">Pending Payment</p>
             <p className="font-mono-num text-xl font-semibold mt-1 text-amber-600">
               {formatINR(summary.due)}
             </p>
           </div>
-          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-            <p className="text-[#64748B]">Refunded</p>
-            <p className="font-mono-num text-xl font-semibold mt-1 text-[#334155] dark:text-[#CBD5E1]">
+          <div className="p-4 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F]">
+            <p className="text-[#6C5A5E]">Refunded</p>
+            <p className="font-mono-num text-xl font-semibold mt-1 text-[#3B2228] dark:text-[#D8C8B8]">
               {formatINR(summary.refunded)}
             </p>
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-            <p className="text-[#64748B]">Total Return Orders</p>
+          <div className="p-4 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F]">
+            <p className="text-[#6C5A5E]">Total Return Orders</p>
             <p className="font-mono-num text-xl font-semibold mt-1">{baseList.length}</p>
           </div>
           <div className="p-4 rounded-2xl border border-amber-200 dark:border-amber-900 bg-amber-50/50 dark:bg-amber-950/20">
@@ -243,25 +243,25 @@ export function AdminOrdersReturnsPanel({
               {summary.requestedCount}
             </p>
           </div>
-          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-            <p className="text-[#64748B]">Approved / Refunding</p>
-            <p className="font-mono-num text-xl font-semibold mt-1 text-[#1D4ED8] dark:text-[#60A5FA]">
+          <div className="p-4 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F]">
+            <p className="text-[#6C5A5E]">Approved / Refunding</p>
+            <p className="font-mono-num text-xl font-semibold mt-1 text-[#6E1020] dark:text-[#DFB15B]">
               {summary.activeReturnsCount}
             </p>
           </div>
-          <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A]">
-            <p className="text-[#64748B]">Refunded Value</p>
+          <div className="p-4 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F]">
+            <p className="text-[#6C5A5E]">Refunded Value</p>
             <p className="font-mono-num text-xl font-semibold mt-1">{formatINR(summary.refunded)}</p>
           </div>
         </div>
       )}
 
       {/* Date-wise Filter & Bulk Invoice Export Bar */}
-      <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-3 text-xs">
+      <div className="p-4 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] space-y-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#334155] dark:text-[#CBD5E1]">
-              <Calendar className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#3B2228] dark:text-[#D8C8B8]">
+              <Calendar className="w-3.5 h-3.5 text-[#6E1020] dark:text-[#DFB15B]" />
               Date Filter
             </span>
             <input
@@ -269,15 +269,15 @@ export function AdminOrdersReturnsPanel({
               aria-label="From date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155] font-mono-num"
+              className="px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228] font-mono-num"
             />
-            <span className="text-[#94A3B8]">to</span>
+            <span className="text-[#B8A2A6]">to</span>
             <input
               type="date"
               aria-label="To date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155] font-mono-num"
+              className="px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228] font-mono-num"
             />
             <div className="flex items-center gap-1 flex-wrap">
               {(
@@ -292,7 +292,7 @@ export function AdminOrdersReturnsPanel({
                   key={p.id}
                   type="button"
                   onClick={() => applyPreset(p.id)}
-                  className="px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-[#334155] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer"
+                  className="px-2.5 py-1 rounded-md border border-[#EAE1D6] dark:border-[#3B2228] hover:bg-[#F3ECE2] dark:hover:bg-[#2E1A1E] cursor-pointer"
                 >
                   {p.label}
                 </button>
@@ -305,7 +305,7 @@ export function AdminOrdersReturnsPanel({
               <button
                 type="button"
                 onClick={() => setShowSummaryInvoice(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 dark:border-[#2563EB]/60 text-[#1D4ED8] dark:text-[#93C5FD] hover:bg-[#DBEAFE] dark:hover:bg-[#1E3A8A]/60 font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#BFDBFE] bg-[#FAF5EE] dark:bg-[#3B0A13]/40 dark:border-[#9E2438]/60 text-[#6E1020] dark:text-[#C4933F] hover:bg-[#F5EEE6] dark:hover:bg-[#3B0A13]/60 font-semibold cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5" />
                 Sales Summary Invoice
@@ -314,7 +314,7 @@ export function AdminOrdersReturnsPanel({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#020617] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#D8C8B8] dark:border-[#3B2228] bg-white dark:bg-[#100608] hover:bg-[#FAF7F2] dark:hover:bg-[#2E1A1E] font-medium cursor-pointer"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
               Export CSV Ledger
@@ -322,7 +322,7 @@ export function AdminOrdersReturnsPanel({
             <button
               type="button"
               onClick={handleExportHtmlInvoices}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white font-medium cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Download Invoices ({filteredOrders.length})
@@ -356,7 +356,7 @@ export function AdminOrdersReturnsPanel({
                 type="button"
                 disabled={erasingAll}
                 onClick={() => setConfirmEraseAll(false)}
-                className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#334155] dark:text-[#E2E8F0] font-medium cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-[#D8C8B8] dark:border-[#3B2228] bg-white dark:bg-[#1B0C0F] text-[#3B2228] dark:text-[#EAE1D6] font-medium cursor-pointer"
               >
                 Cancel
               </button>
@@ -380,7 +380,7 @@ export function AdminOrdersReturnsPanel({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F3ECE2] dark:border-[#2E1A1E]">
           <div className="flex items-center gap-1.5 flex-wrap">
             {mode === 'orders'
               ? (['all', 'pending', 'delivered', 'cancelled', 'returns'] as const).map((f) => (
@@ -390,8 +390,8 @@ export function AdminOrdersReturnsPanel({
                     onClick={() => setOrderFilter(f)}
                     className={`px-3 py-1.5 rounded-lg capitalize font-medium cursor-pointer ${
                       orderFilter === f
-                        ? 'bg-[#0F172A] dark:bg-[#2563EB] text-white'
-                        : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]'
+                        ? 'bg-[#1B0C0F] dark:bg-[#9E2438] text-white'
+                        : 'bg-[#F3ECE2] dark:bg-[#2E1A1E] text-[#544045] dark:text-[#D8C8B8]'
                     }`}
                   >
                     {f === 'returns' ? 'Returns & Refunds' : f}
@@ -412,8 +412,8 @@ export function AdminOrdersReturnsPanel({
                     onClick={() => setReturnFilter(f.id)}
                     className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer ${
                       returnFilter === f.id
-                        ? 'bg-[#0F172A] dark:bg-[#2563EB] text-white'
-                        : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]'
+                        ? 'bg-[#1B0C0F] dark:bg-[#9E2438] text-white'
+                        : 'bg-[#F3ECE2] dark:bg-[#2E1A1E] text-[#544045] dark:text-[#D8C8B8]'
                     }`}
                   >
                     {f.label}
@@ -426,16 +426,16 @@ export function AdminOrdersReturnsPanel({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search order #, phone, barcode, ref…"
-            className="px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155] w-full sm:w-64"
+            className="px-3 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228] w-full sm:w-64"
           />
         </div>
       </div>
 
       {/* Orders / Returns Cards */}
       {filteredOrders.length === 0 ? (
-        <div className="p-10 text-center rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-2">
-          <RotateCcw className="w-6 h-6 text-[#94A3B8] mx-auto" />
-          <p className="text-sm font-medium text-[#334155] dark:text-[#CBD5E1]">
+        <div className="p-10 text-center rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] space-y-2">
+          <RotateCcw className="w-6 h-6 text-[#B8A2A6] mx-auto" />
+          <p className="text-sm font-medium text-[#3B2228] dark:text-[#D8C8B8]">
             {mode === 'returns'
               ? 'No return or exchange requests found.'
               : orders.length === 0
@@ -450,7 +450,7 @@ export function AdminOrdersReturnsPanel({
                 setToDate('');
                 setSearch('');
               }}
-              className="text-xs font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+              className="text-xs font-medium text-[#6E1020] hover:underline cursor-pointer"
             >
               Clear filters
             </button>
@@ -469,7 +469,7 @@ export function AdminOrdersReturnsPanel({
           return (
             <article
               key={order.id}
-              className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] shadow-xs space-y-4"
+              className="p-5 rounded-2xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] shadow-xs space-y-4"
             >
               <div className="space-y-4">
                 {/* Customer Profile Name & Primary Actions */}
@@ -493,30 +493,30 @@ export function AdminOrdersReturnsPanel({
                       <img
                         src={matchedProfile.photoUrl}
                         alt={profileName}
-                        className="w-11 h-11 rounded-full object-cover border border-[#BFDBFE] dark:border-[#1E40AF] shrink-0 mt-0.5"
+                        className="w-11 h-11 rounded-full object-cover border border-[#BFDBFE] dark:border-[#520B17] shrink-0 mt-0.5"
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="w-11 h-11 rounded-full bg-[#DBEAFE] dark:bg-[#1E3A8A]/50 text-[#1D4ED8] dark:text-[#93C5FD] font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                      <div className="w-11 h-11 rounded-full bg-[#F5EEE6] dark:bg-[#3B0A13]/50 text-[#6E1020] dark:text-[#C4933F] font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
                         {initials}
                       </div>
                     )}
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-base font-semibold text-[#0F172A] dark:text-[#F8FAFC] leading-tight">
+                        <h3 className="text-base font-semibold text-[#1B0C0F] dark:text-[#FAF7F2] leading-tight">
                           {profileName}
                         </h3>
                         {matchedProfile?.verifiedByAdmin && (
-                          <span title="Verified Customer" className="text-[#1D4ED8] dark:text-[#60A5FA]">
+                          <span title="Verified Customer" className="text-[#6E1020] dark:text-[#DFB15B]">
                             <ShieldCheck className="w-3.5 h-3.5" />
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 border border-[#BFDBFE] dark:border-[#1E40AF] text-[#1D4ED8] dark:text-[#93C5FD]">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FAF5EE] dark:bg-[#3B0A13]/30 border border-[#BFDBFE] dark:border-[#520B17] text-[#6E1020] dark:text-[#C4933F]">
                           <User className="w-3 h-3" />
                           {!isGuest ? 'Customer Profile' : 'Guest Order'}
                         </span>
                         {matchedProfile && (
-                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]">
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F3ECE2] dark:bg-[#2E1A1E] text-[#544045] dark:text-[#D8C8B8]">
                             {matchedProfile.loyaltyPoints || 0} pts
                           </span>
                         )}
@@ -526,19 +526,19 @@ export function AdminOrdersReturnsPanel({
                           </span>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#475569] dark:text-[#94A3B8]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#544045] dark:text-[#B8A2A6]">
                         <span className="inline-flex items-center gap-1 font-mono-num">
-                          <Phone className="w-3 h-3 text-[#64748B]" />
+                          <Phone className="w-3 h-3 text-[#6C5A5E]" />
                           {profilePhone}
                         </span>
                         {profileEmail && (
                           <span className="inline-flex items-center gap-1 truncate max-w-[240px]">
-                            <Mail className="w-3 h-3 text-[#64748B]" />
+                            <Mail className="w-3 h-3 text-[#6C5A5E]" />
                             {profileEmail}
                           </span>
                         )}
                         <span className="inline-flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-[#64748B]" />
+                          <MapPin className="w-3 h-3 text-[#6C5A5E]" />
                           {order.shippingAddress ? `${order.shippingAddress}, ` : ''}
                           {order.city}
                           {order.district && order.district !== order.city ? `, ${order.district}` : ''}
@@ -548,8 +548,8 @@ export function AdminOrdersReturnsPanel({
                       {matchedProfile?.displayName &&
                         order.customerName &&
                         matchedProfile.displayName.trim().toLowerCase() !== order.customerName.trim().toLowerCase() && (
-                          <p className="text-[11px] text-[#64748B]">
-                            Recipient name on invoice: <span className="font-medium text-[#334155] dark:text-[#CBD5E1]">{order.customerName}</span>
+                          <p className="text-[11px] text-[#6C5A5E]">
+                            Recipient name on invoice: <span className="font-medium text-[#3B2228] dark:text-[#D8C8B8]">{order.customerName}</span>
                           </p>
                         )}
                     </div>
@@ -559,7 +559,7 @@ export function AdminOrdersReturnsPanel({
                     <button
                       type="button"
                       onClick={() => onOpenInvoice(order)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#1E293B] hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-xs font-semibold transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8C8B8] dark:border-[#3B2228] bg-[#FAF7F2] dark:bg-[#2E1A1E] hover:border-[#6E1020] hover:text-[#6E1020] text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <Printer className="w-3.5 h-3.5" />
                       View Invoice
@@ -628,7 +628,7 @@ export function AdminOrdersReturnsPanel({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="px-2 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] text-[11px] font-medium cursor-pointer"
+                            className="px-2 py-1.5 rounded-lg border border-[#D8C8B8] dark:border-[#3B2228] text-[11px] font-medium cursor-pointer"
                           >
                             No
                           </button>
@@ -639,7 +639,7 @@ export function AdminOrdersReturnsPanel({
                           onClick={() => setConfirmDeleteId(order.id)}
                           aria-label={`Delete order ${order.orderNumber}`}
                           title="Delete order & invoice"
-                          className="p-2 rounded-lg border border-[#E2E8F0] dark:border-[#334155] text-[#94A3B8] hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer transition-colors"
+                          className="p-2 rounded-lg border border-[#EAE1D6] dark:border-[#3B2228] text-[#B8A2A6] hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -652,30 +652,30 @@ export function AdminOrdersReturnsPanel({
 
                 {/* Structured Order, Date, Payment & Total Tiles */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-                  <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#020617]/60 border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#100608]/60 border border-[#EAE1D6] dark:border-[#2E1A1E] space-y-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C5A5E]">
                       Order / Invoice
                     </p>
-                    <p className="font-mono-num font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                    <p className="font-mono-num font-semibold text-[#1B0C0F] dark:text-[#FAF7F2]">
                       {order.orderNumber}
                     </p>
-                    <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#E2E8F0]/70 dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1]">
+                    <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EAE1D6]/70 dark:bg-[#2E1A1E] text-[#3B2228] dark:text-[#D8C8B8]">
                       {ORDER_STATUS_LABELS[order.status]}
                     </span>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#020617]/60 border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#100608]/60 border border-[#EAE1D6] dark:border-[#2E1A1E] space-y-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C5A5E]">
                       Placed On
                     </p>
-                    <p className="font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                    <p className="font-medium text-[#1B0C0F] dark:text-[#FAF7F2]">
                       {new Date(order.createdAt).toLocaleDateString('en-IN', {
                         day: '2-digit',
                         month: 'short',
                         year: 'numeric',
                       })}
                     </p>
-                    <p className="font-mono-num text-[11px] text-[#64748B]">
+                    <p className="font-mono-num text-[11px] text-[#6C5A5E]">
                       {new Date(order.createdAt).toLocaleTimeString('en-IN', {
                         hour: '2-digit',
                         minute: '2-digit',
@@ -683,13 +683,13 @@ export function AdminOrdersReturnsPanel({
                     </p>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#020617]/60 border border-[#E2E8F0] dark:border-[#1E293B] space-y-1">
-                    <p className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#100608]/60 border border-[#EAE1D6] dark:border-[#2E1A1E] space-y-1">
+                    <p className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#6C5A5E]">
                       <CreditCard className="w-3 h-3" />
                       Payment
                     </p>
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                      <span className="font-semibold text-[#1B0C0F] dark:text-[#FAF7F2]">
                         {formatPaymentMethodLabel(order.paymentMethod)}
                       </span>
                       <span
@@ -707,20 +707,20 @@ export function AdminOrdersReturnsPanel({
                       </span>
                     </div>
                     {order.paymentRef && (
-                      <p className="font-mono-num text-[11px] text-[#64748B] truncate">
+                      <p className="font-mono-num text-[11px] text-[#6C5A5E] truncate">
                         Ref: {order.paymentRef}
                       </p>
                     )}
                   </div>
 
-                  <div className="p-3 rounded-xl bg-[#EFF6FF]/65 dark:bg-[#1E3A8A]/20 border border-[#BFDBFE]/80 dark:border-[#1E40AF]/60 flex flex-col justify-center">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-[#93C5FD]">
+                  <div className="p-3 rounded-xl bg-[#FAF5EE]/65 dark:bg-[#3B0A13]/20 border border-[#BFDBFE]/80 dark:border-[#520B17]/60 flex flex-col justify-center">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E1020] dark:text-[#C4933F]">
                       Grand Total
                     </p>
-                    <p className="font-mono-num text-lg font-bold text-[#0F172A] dark:text-white mt-0.5">
+                    <p className="font-mono-num text-lg font-bold text-[#1B0C0F] dark:text-white mt-0.5">
                       {formatINR(order.total)}
                     </p>
-                    <p className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
+                    <p className="text-[11px] text-[#544045] dark:text-[#B8A2A6]">
                       {itemRows.length} item{itemRows.length === 1 ? '' : 's'}
                     </p>
                   </div>
@@ -747,14 +747,14 @@ export function AdminOrdersReturnsPanel({
                   onClick={() =>
                     setExpandedItems((prev) => ({ ...prev, [order.id]: !showItems }))
                   }
-                  className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B] hover:text-[#0F172A] dark:hover:text-[#E2E8F0] cursor-pointer"
+                  className="text-[11px] font-semibold uppercase tracking-wide text-[#6C5A5E] hover:text-[#1B0C0F] dark:hover:text-[#EAE1D6] cursor-pointer"
                 >
                   {showItems ? 'Hide' : 'Show'} Product Payment Details ({itemRows.length} item{itemRows.length === 1 ? '' : 's'})
                 </button>
                 {showItems && (
-                  <div className="overflow-x-auto rounded-lg border border-[#E2E8F0] dark:border-[#1E293B]">
+                  <div className="overflow-x-auto rounded-lg border border-[#EAE1D6] dark:border-[#2E1A1E]">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-[#F8FAFC] dark:bg-[#020617] text-[#64748B] border-b border-[#E2E8F0] dark:border-[#1E293B]">
+                      <thead className="bg-[#FAF7F2] dark:bg-[#100608] text-[#6C5A5E] border-b border-[#EAE1D6] dark:border-[#2E1A1E]">
                         <tr>
                           <th className="py-2 px-3 font-medium">Barcode</th>
                           <th className="py-2 px-3 font-medium">Product</th>
@@ -766,23 +766,23 @@ export function AdminOrdersReturnsPanel({
                           <th className="py-2 px-3 font-medium">Payment</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+                      <tbody className="divide-y divide-[#F3ECE2] dark:divide-[#2E1A1E]">
                         {itemRows.map((row, idx) => (
                           <tr key={`${row.barcode}_${idx}`}>
-                            <td className="py-2 px-3 font-mono-num text-[#64748B]">{row.barcode}</td>
+                            <td className="py-2 px-3 font-mono-num text-[#6C5A5E]">{row.barcode}</td>
                             <td className="py-2 px-3 font-medium">
                               <span>{row.name}</span>
                               {row.selectedColor && (
-                                <span className="inline-flex items-center gap-1 ml-1.5 text-[10px] font-medium text-[#334155] dark:text-[#E2E8F0] bg-[#F1F5F9] dark:bg-[#1E293B] px-1.5 py-0.5 rounded-full">
+                                <span className="inline-flex items-center gap-1 ml-1.5 text-[10px] font-medium text-[#3B2228] dark:text-[#EAE1D6] bg-[#F3ECE2] dark:bg-[#2E1A1E] px-1.5 py-0.5 rounded-full">
                                   <span
                                     className="w-2 h-2 rounded-full border border-black/20"
-                                    style={{ backgroundColor: row.selectedColorHex || '#1D4ED8' }}
+                                    style={{ backgroundColor: row.selectedColorHex || '#6E1020' }}
                                   />
                                   {row.selectedColor}
                                 </span>
                               )}
                               {row.selectedSize && (
-                                <span className="inline-flex items-center ml-1.5 text-[10px] font-mono-num font-semibold text-[#1D4ED8] dark:text-[#93C5FD] bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 px-1.5 py-0.5 rounded-full">
+                                <span className="inline-flex items-center ml-1.5 text-[10px] font-mono-num font-semibold text-[#6E1020] dark:text-[#C4933F] bg-[#FAF5EE] dark:bg-[#3B0A13]/40 px-1.5 py-0.5 rounded-full">
                                   Size: {row.selectedSize}
                                 </span>
                               )}
@@ -798,7 +798,7 @@ export function AdminOrdersReturnsPanel({
                             <td className="py-2 px-3 font-mono-num text-right font-semibold">
                               {formatINR(row.payableAmount)}
                             </td>
-                            <td className="py-2 px-3 whitespace-nowrap text-[#475569] dark:text-[#94A3B8]">
+                            <td className="py-2 px-3 whitespace-nowrap text-[#544045] dark:text-[#B8A2A6]">
                               {row.paymentMethodLabel} · {row.paymentStatusLabel}
                             </td>
                           </tr>
@@ -811,14 +811,14 @@ export function AdminOrdersReturnsPanel({
 
               {/* Action Controls: Return Workflow OR Courier/AWB */}
               {mode === 'returns' ? (
-                <div className="pt-3 border-t border-[#F1F5F9] dark:border-[#1E293B] space-y-2.5 text-xs">
+                <div className="pt-3 border-t border-[#F3ECE2] dark:border-[#2E1A1E] space-y-2.5 text-xs">
                   <input
                     value={noteDraft}
                     onChange={(e) =>
                       setNoteDrafts((prev) => ({ ...prev, [order.id]: e.target.value }))
                     }
                     placeholder="Admin return note / pickup date / refund transaction ID…"
-                    className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                    className="w-full px-3 py-2 rounded-lg bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                   />
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -828,7 +828,7 @@ export function AdminOrdersReturnsPanel({
                           note: noteDraft.trim() || 'Return approved. Pickup instructions shared.',
                         })
                       }
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white font-medium cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white font-medium cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       Approve Return
@@ -871,7 +871,7 @@ export function AdminOrdersReturnsPanel({
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#F1F5F9] dark:border-[#1E293B] text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#F3ECE2] dark:border-[#2E1A1E] text-xs">
                   <input
                     value={cd.partner}
                     onChange={(e) =>
@@ -881,7 +881,7 @@ export function AdminOrdersReturnsPanel({
                       }))
                     }
                     placeholder="Courier Partner (e.g. ST Courier, DTDC)"
-                    className="px-2.5 py-1.5 rounded bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                    className="px-2.5 py-1.5 rounded bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                   />
                   <input
                     value={cd.tracking}
@@ -892,7 +892,7 @@ export function AdminOrdersReturnsPanel({
                       }))
                     }
                     placeholder="Tracking / AWB Number"
-                    className="px-2.5 py-1.5 font-mono-num rounded bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]"
+                    className="px-2.5 py-1.5 font-mono-num rounded bg-[#FAF7F2] dark:bg-[#100608] border border-[#EAE1D6] dark:border-[#3B2228]"
                   />
                 </div>
               )}

@@ -143,7 +143,7 @@ export function SalesSummaryInvoiceModal({
                 <button
                   type="button"
                   onClick={() => setEditing(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold transition-all duration-200 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#BFDBFE] bg-[#FAF5EE] hover:bg-[#F5EEE6] text-[#6E1020] text-xs font-semibold transition-all duration-200 cursor-pointer"
                 >
                   <Pencil className="w-3.5 h-3.5" />
                   Edit Report
@@ -151,7 +151,7 @@ export function SalesSummaryInvoiceModal({
                 <button
                   type="button"
                   onClick={handleDownloadHtml}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] hover:border-[#1D4ED8]/60 text-[#0F172A] text-xs font-medium transition-all duration-200 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] hover:border-[#6E1020]/60 text-[#0F172A] text-xs font-medium transition-all duration-200 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Download HTML
@@ -159,7 +159,7 @@ export function SalesSummaryInvoiceModal({
                 <button
                   type="button"
                   onClick={handlePrint}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold transition-all duration-200 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#6E1020] hover:bg-[#520B17] text-white text-xs font-semibold transition-all duration-200 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   Print / Save PDF
@@ -200,7 +200,7 @@ export function SalesSummaryInvoiceModal({
               </div>
             </div>
             <div className="text-right space-y-0.5 text-xs">
-              <p className="text-base font-semibold uppercase tracking-wide text-[#1D4ED8]">
+              <p className="text-base font-semibold uppercase tracking-wide text-[#6E1020]">
                 {meta.reportTitle || 'Sales Summary Invoice'}
               </p>
               <p className="text-slate-700">
@@ -299,9 +299,9 @@ export function SalesSummaryInvoiceModal({
               <p className="text-slate-500">Total Units Sold</p>
               <p className="font-mono-num text-lg font-bold mt-1">{report.totalUnitsSold}</p>
             </div>
-            <div className="p-3.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]">
-              <p className="text-[#1D4ED8] font-medium">Net Sales Total</p>
-              <p className="font-mono-num text-lg font-bold text-[#1D4ED8] mt-1">
+            <div className="p-3.5 rounded-xl border border-[#BFDBFE] bg-[#FAF5EE]">
+              <p className="text-[#6E1020] font-medium">Net Sales Total</p>
+              <p className="font-mono-num text-lg font-bold text-[#6E1020] mt-1">
                 {formatINR(netSalesTotal)}
               </p>
             </div>
@@ -412,7 +412,7 @@ export function SalesSummaryInvoiceModal({
                               <button
                                 type="button"
                                 onClick={() => onOpenOrderInvoice(ord)}
-                                className="text-[#1D4ED8] hover:underline cursor-pointer"
+                                className="text-[#6E1020] hover:underline cursor-pointer"
                               >
                                 {ord.orderNumber}
                               </button>
@@ -488,7 +488,7 @@ export function SalesSummaryInvoiceModal({
                 <span className="font-mono-num">{formatINR(report.ordersGrandTotal)}</span>
               </div>
               {safeAdjustment !== 0 && (
-                <div className="flex justify-between text-[#1D4ED8] font-medium">
+                <div className="flex justify-between text-[#6E1020] font-medium">
                   <span className="truncate pr-2">
                     {meta.adjustmentLabel || 'Adjustment'}
                   </span>

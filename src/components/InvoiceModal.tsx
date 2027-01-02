@@ -205,7 +205,7 @@ export function InvoiceModal({
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold transition-all duration-200 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#BFDBFE] bg-[#FAF5EE] hover:bg-[#F5EEE6] text-[#6E1020] text-xs font-semibold transition-all duration-200 cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 Edit Invoice & Payment
@@ -235,7 +235,7 @@ export function InvoiceModal({
               <button
                 type="button"
                 onClick={handleDownloadInvoice}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] hover:border-[#1D4ED8]/60 text-[#0F172A] text-xs font-medium transition-all duration-200 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] hover:border-[#6E1020]/60 text-[#0F172A] text-xs font-medium transition-all duration-200 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 Download
@@ -245,7 +245,7 @@ export function InvoiceModal({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold transition-all duration-200 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#6E1020] hover:bg-[#520B17] text-white text-xs font-semibold transition-all duration-200 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
                 Print / Save PDF
@@ -281,7 +281,7 @@ export function InvoiceModal({
                 </div>
               </div>
               <div className="text-right space-y-0.5 text-xs">
-                <p className="text-base font-semibold uppercase tracking-wide text-[#1D4ED8]">
+                <p className="text-base font-semibold uppercase tracking-wide text-[#6E1020]">
                   Tax Invoice
                 </p>
                 <p className="font-mono-num font-semibold">{currentOrder.orderNumber}</p>
@@ -426,7 +426,7 @@ export function InvoiceModal({
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-[#DBEAFE] text-[#1D4ED8] font-semibold text-xs flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[#F5EEE6] text-[#6E1020] font-semibold text-xs flex items-center justify-center shrink-0">
                         {((customerProfile?.displayName || currentOrder.customerName || 'G')
                           .trim()
                           .split(/\s+/)
@@ -441,7 +441,7 @@ export function InvoiceModal({
                           {customerProfile?.displayName || currentOrder.customerName || 'Guest Customer'}
                         </p>
                         {customerProfile?.verifiedByAdmin && (
-                          <span title="Verified Customer" className="text-[#1D4ED8]">
+                          <span title="Verified Customer" className="text-[#6E1020]">
                             <ShieldCheck className="w-3.5 h-3.5" />
                           </span>
                         )}
@@ -475,7 +475,7 @@ export function InvoiceModal({
                       <span className="font-mono-num font-medium">{currentOrder.pincode}</span>
                     </p>
                     {customerProfile && (
-                      <p className="text-[11px] text-[#1D4ED8] font-medium pt-0.5">
+                      <p className="text-[11px] text-[#6E1020] font-medium pt-0.5">
                         Member Loyalty Points: <span className="font-mono-num">{customerProfile.loyaltyPoints || 0} pts</span>
                       </p>
                     )}
@@ -621,7 +621,7 @@ export function InvoiceModal({
                             <span className="inline-flex items-center gap-1 ml-2 text-[10px] font-medium text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded-full">
                               <span
                                 className="w-2 h-2 rounded-full border border-black/20"
-                                style={{ backgroundColor: row.selectedColorHex || '#1D4ED8' }}
+                                style={{ backgroundColor: row.selectedColorHex || '#6E1020' }}
                               />
                               {row.selectedColor}
                             </span>

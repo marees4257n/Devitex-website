@@ -97,12 +97,12 @@ export function NotificationsDrawer({
           </button>
         </div>
 
-        <div className="p-5 flex-1 overflow-y-auto space-y-4">
+        <div className="no-scrollbar p-5 flex-1 overflow-y-auto space-y-4">
           {canAskPush && (
             <button
               type="button"
               onClick={handleRequestPush}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border border-[#E2E8F0] dark:border-[#334155] bg-[#F1F5F9]/70 dark:bg-[#1E293B]/40 text-xs font-medium text-[#1E40AF] dark:text-[#93C5FD] cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border border-[#E2E8F0] dark:border-[#334155] bg-[#F1F5F9]/70 dark:bg-[#1E293B]/40 text-xs font-medium text-[#520B17] dark:text-[#C4933F] cursor-pointer"
             >
               <Bell className="w-4 h-4" />
               Enable Push Alerts on this Device
@@ -114,7 +114,7 @@ export function NotificationsDrawer({
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] hover:bg-[#E2E8F0] dark:hover:bg-[#1E293B] text-[11px] font-medium text-[#1D4ED8] dark:text-[#60A5FA] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] hover:bg-[#E2E8F0] dark:hover:bg-[#1E293B] text-[11px] font-medium text-[#6E1020] dark:text-[#DFB15B] cursor-pointer transition-colors"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 Mark all as read
@@ -146,7 +146,7 @@ export function NotificationsDrawer({
                         type="button"
                         onClick={() => handleMarkRead(n.id)}
                         aria-label={`Mark ${n.title} as read`}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[10px] font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]/50 shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[10px] font-medium text-[#6E1020] dark:text-[#DFB15B] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]/50 shrink-0 cursor-pointer"
                       >
                         <Check className="w-3 h-3" />
                         Mark as read

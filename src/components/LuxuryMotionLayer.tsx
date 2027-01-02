@@ -143,7 +143,7 @@ export function FloralLineArt({ variant = 'hero', className = '' }: FloralLineAr
         aria-hidden="true"
         viewBox="0 0 180 180"
         fill="none"
-        className={`pointer-events-none select-none text-[#1D4ED8]/15 dark:text-amber-300/20 ${className}`}
+        className={`pointer-events-none select-none text-[#6E1020]/15 dark:text-amber-300/20 ${className}`}
       >
         <path
           data-floral-stroke
@@ -185,7 +185,7 @@ export function FloralLineArt({ variant = 'hero', className = '' }: FloralLineAr
         aria-hidden="true"
         viewBox="0 0 260 120"
         fill="none"
-        className={`pointer-events-none select-none text-[#1D4ED8]/12 dark:text-amber-300/18 ${className}`}
+        className={`pointer-events-none select-none text-[#6E1020]/12 dark:text-amber-300/18 ${className}`}
       >
         <path
           data-floral-stroke
@@ -225,7 +225,7 @@ export function FloralLineArt({ variant = 'hero', className = '' }: FloralLineAr
       aria-hidden="true"
       viewBox="0 0 320 260"
       fill="none"
-      className={`pointer-events-none select-none text-[#1D4ED8]/12 dark:text-amber-300/16 ${className}`}
+      className={`pointer-events-none select-none text-[#6E1020]/12 dark:text-amber-300/16 ${className}`}
     >
       <path
         data-floral-stroke

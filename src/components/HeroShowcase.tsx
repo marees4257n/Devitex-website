@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { CATEGORY_IMAGES } from '../data/pdfCatalog';
+import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { CATEGORY_IMAGES, SAREE_360_IMAGES } from '../data/pdfCatalog';
 import { isValidAdminImageUrl } from '../utils/imageUpload';
 import { isPromoSlideLive } from '../utils/promoSchedule';
 import type { PromoSlide } from '../types';
 import { SILK_EASE, SPRING_CRISP } from './MotionPrimitives';
 import { SilkFabricCanvas, type PointerNorm } from './SilkFabricCanvas';
+
+const HERO_MODEL_OPTIONS = [
+  { id: 'blue', label: 'Royal Blue', hex: '#6E1020', image: SAREE_360_IMAGES.blueFront },
+  { id: 'maroon', label: 'Temple Maroon', hex: '#7F1D1D', image: SAREE_360_IMAGES.maroonFront },
+  { id: 'emerald', label: 'Emerald Green', hex: '#047857', image: SAREE_360_IMAGES.emeraldFront },
+] as const;
 
 interface HeroShowcaseProps {
   defaultImage: string;
@@ -115,6 +121,8 @@ export function HeroShowcase({
   const [dragOffsetX, setDragOffsetX] = useState(0);
   const [resetKey, setResetKey] = useState(0);
   const [progressFilled, setProgressFilled] = useState(false);
+  const [heroFlipped, setHeroFlipped] = useState(false);
+  const [heroModelId, setHeroModelId] = useState<'blue' | 'maroon' | 'emerald'>('blue');
   const [revealing, setRevealing] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -245,6 +253,8 @@ export function HeroShowcase({
 
   const current = slides[activeIndex] || slides[0];
   const clickable = Boolean(current.productBarcode && onSelectBarcode);
+  const activeHeroModel =
+    HERO_MODEL_OPTIONS.find((m) => m.id === heroModelId) || HERO_MODEL_OPTIONS[0];
 
   return (
     <motion.div
@@ -252,18 +262,19 @@ export function HeroShowcase({
       aria-roledescription="carousel"
       aria-label={hoverTitle}
       style={{
-        transformPerspective: 1100,
+        transformPerspective: 1200,
         rotateX: tiltRotateX,
         rotateY: tiltRotateY,
       }}
       onMouseEnter={() => setHovered(true)}
       onMouseMove={handleHeroMouseMove}
       onMouseLeave={handleHeroMouseLeave}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={finishDrag}
-      onPointerCancel={finishDrag}
+      onPointerDown={heroFlipped ? undefined : handlePointerDown}
+      onPointerMove={heroFlipped ? undefined : handlePointerMove}
+      onPointerUp={heroFlipped ? undefined : finishDrag}
+      onPointerCancel={heroFlipped ? undefined : finishDrag}
       onClick={() => {
+        if (heroFlipped) return;
         if (dragMovedRef.current) {
           dragMovedRef.current = false;
           return;
@@ -274,9 +285,45 @@ export function HeroShowcase({
       }}
       title={hoverTitle}
       className={`group relative aspect-[4/3] lg:aspect-auto lg:h-full lg:min-h-[440px] rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-[#0F172A] shadow-[0_18px_45px_-26px_rgba(15,23,42,0.22)] select-none touch-pan-y will-change-transform ${
-        dragging ? 'cursor-grabbing' : clickable ? 'cursor-pointer' : 'cursor-grab'
+        dragging ? 'cursor-grabbing' : clickable && !heroFlipped ? 'cursor-pointer' : 'cursor-default'
       }`}
     >
+      {/* Top-right 3D Flip toggle button (Campaign <-> Model Showcase) */}
+      <button
+        type="button"
+        data-testid="hero-3d-flip-btn"
+        aria-pressed={heroFlipped}
+        onClick={(e) => {
+          e.stopPropagation();
+          setHeroFlipped((f) => !f);
+        }}
+        className="absolute top-3 right-3 z-30 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0F172A]/82 hover:bg-[#6E1020] text-white text-[10px] sm:text-[11px] font-semibold backdrop-blur-md border border-white/25 shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
+      >
+        <RefreshCw
+          className={`w-3 h-3 text-sky-300 transition-transform duration-500 ${
+            heroFlipped ? 'rotate-180' : ''
+          }`}
+        />
+        <span>{heroFlipped ? 'Campaign View' : '3D Model Flip'}</span>
+      </button>
+
+      {/* 3D Flip Stage */}
+      <div
+        style={{
+          transformStyle: 'preserve-3d',
+          transform: heroFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+          transition: 'transform 760ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+        className="relative h-full w-full will-change-transform"
+      >
+        {/* FRONT FACE: Editorial Campaign Slides + Three.js Silk Wave */}
+        <div
+          style={{
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+          }}
+          className="absolute inset-0 h-full w-full overflow-hidden rounded-2xl"
+        >
       {/* Smooth horizontal slide track */}
       <div
         className={`flex h-full w-full ${
@@ -317,7 +364,7 @@ export function HeroShowcase({
       <SilkFabricCanvas
         imageUrl={current.imageUrl}
         pointerRef={pointerRef}
-        isActive={!dragging && !revealing}
+        isActive={!dragging && !revealing && !heroFlipped}
         className="z-[2]"
       />
 
@@ -332,30 +379,30 @@ export function HeroShowcase({
       </div>
 
       {/* Always-crisp active caption layer above the Three.js silk wave */}
-      <div className="pointer-events-none absolute inset-0 z-[6] flex flex-col justify-end p-5 pb-10 sm:p-8 sm:pb-16">
+      <div className="pointer-events-none absolute inset-0 z-[6] flex flex-col justify-end p-3.5 pb-10 sm:p-8 sm:pb-16">
         <motion.div
           key={`top-cap-${current.id}`}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, ease: SILK_EASE }}
           style={{ x: captionShiftX, y: captionShiftY }}
-          className="space-y-1 sm:space-y-1.5 text-[#F8FAFC] px-1"
+          className="space-y-1 sm:space-y-1.5 text-[#F8FAFC] px-0.5 sm:px-1 max-w-[88%] sm:max-w-full"
         >
-          <div className="flex items-center flex-wrap gap-2">
-            <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#BFDBFE]/95">
+          <div className="flex items-center flex-wrap gap-1.5 sm:gap-2">
+            <p className="text-[10px] sm:text-[11px] font-semibold tracking-[0.11em] uppercase text-[#BFDBFE]/95 truncate max-w-full">
               {hoverTitle}
             </p>
             {current.badge && (
-              <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-white text-[10px] font-semibold tracking-[0.08em] uppercase whitespace-nowrap">
+              <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-white text-[9px] sm:text-[10px] font-semibold tracking-[0.08em] uppercase whitespace-nowrap">
                 {current.badge}
               </span>
             )}
           </div>
-          <p className="font-display text-2xl sm:text-3xl font-semibold leading-tight text-white drop-shadow-sm">
+          <p className="font-display text-xl sm:text-3xl font-semibold leading-tight text-white drop-shadow-sm line-clamp-2">
             {current.title}
           </p>
           {current.subtitle && (
-            <p className="text-xs sm:text-sm text-[#E2E8F0] max-w-md leading-relaxed">
+            <p className="text-[11px] sm:text-sm text-[#E2E8F0] max-w-md leading-snug sm:leading-relaxed line-clamp-2">
               {current.subtitle}
               {current.productBarcode && onSelectBarcode ? ' · Tap to view piece' : ''}
             </p>
@@ -384,8 +431,8 @@ export function HeroShowcase({
               <defs>
                 <linearGradient id="seaWaveDeep" x1="0%" y1="0%" x2="0%" y2="100%">
                   <stop offset="0%" stopColor="#0EA5E9" stopOpacity="0.92" />
-                  <stop offset="22%" stopColor="#1D4ED8" stopOpacity="0.97" />
-                  <stop offset="62%" stopColor="#1E3A8A" />
+                  <stop offset="22%" stopColor="#6E1020" stopOpacity="0.97" />
+                  <stop offset="62%" stopColor="#3B0A13" />
                   <stop offset="100%" stopColor="#020617" />
                 </linearGradient>
                 <linearGradient id="seaWaveFoam" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -434,8 +481,8 @@ export function HeroShowcase({
               <defs>
                 <linearGradient id="seaWaveCrest" x1="0%" y1="0%" x2="0%" y2="100%">
                   <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.62" />
-                  <stop offset="40%" stopColor="#2563EB" stopOpacity="0.45" />
-                  <stop offset="100%" stopColor="#1E3A8A" stopOpacity="0.15" />
+                  <stop offset="40%" stopColor="#9E2438" stopOpacity="0.45" />
+                  <stop offset="100%" stopColor="#3B0A13" stopOpacity="0.15" />
                 </linearGradient>
               </defs>
               <path
@@ -475,7 +522,7 @@ export function HeroShowcase({
               e.stopPropagation();
               goToSlide(activeIndex - 1);
             }}
-            className="absolute left-3 top-[22%] sm:top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/85 dark:bg-[#0F172A]/85 backdrop-blur-md text-[#0F172A] dark:text-[#F8FAFC] border border-white/60 dark:border-[#334155] flex items-center justify-center hover:bg-[#1D4ED8] hover:text-white hover:border-[#1D4ED8] transition-colors duration-200 cursor-pointer shadow-md"
+            className="absolute left-3 top-[42%] sm:top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 dark:bg-[#0F172A]/85 backdrop-blur-md text-[#0F172A] dark:text-[#F8FAFC] border border-white/60 dark:border-[#334155] flex items-center justify-center hover:bg-[#6E1020] hover:text-white hover:border-[#6E1020] transition-colors duration-200 cursor-pointer shadow-md"
           >
             <ChevronLeft className="w-4 h-4" />
           </motion.button>
@@ -489,7 +536,7 @@ export function HeroShowcase({
               e.stopPropagation();
               goToSlide(activeIndex + 1);
             }}
-            className="absolute right-3 top-[22%] sm:top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/85 dark:bg-[#0F172A]/85 backdrop-blur-md text-[#0F172A] dark:text-[#F8FAFC] border border-white/60 dark:border-[#334155] flex items-center justify-center hover:bg-[#1D4ED8] hover:text-white hover:border-[#1D4ED8] transition-colors duration-200 cursor-pointer shadow-md"
+            className="absolute right-3 top-[42%] sm:top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 dark:bg-[#0F172A]/85 backdrop-blur-md text-[#0F172A] dark:text-[#F8FAFC] border border-white/60 dark:border-[#334155] flex items-center justify-center hover:bg-[#6E1020] hover:text-white hover:border-[#6E1020] transition-colors duration-200 cursor-pointer shadow-md"
           >
             <ChevronRight className="w-4 h-4" />
           </motion.button>
@@ -512,7 +559,7 @@ export function HeroShowcase({
                     <motion.span
                       layoutId="heroSlideActiveDot"
                       transition={SPRING_CRISP}
-                      className="block h-2 w-8 rounded-full bg-[#60A5FA] shadow-sm"
+                      className="block h-2 w-8 rounded-full bg-[#DFB15B] shadow-sm"
                     />
                   ) : (
                     <span className="block h-2 w-2 rounded-full bg-white/60 hover:bg-white transition-colors" />
@@ -526,7 +573,7 @@ export function HeroShowcase({
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/15 z-10">
             <div
               key={`${activeIndex}-${resetKey}`}
-              className="h-full bg-gradient-to-r from-[#60A5FA] to-[#BFDBFE] transition-[width] ease-linear"
+              className="h-full bg-gradient-to-r from-[#DFB15B] to-[#BFDBFE] transition-[width] ease-linear"
               style={{
                 width: isAutoPaused ? '0%' : progressFilled ? '100%' : '0%',
                 transitionDuration: isAutoPaused ? '0ms' : `${SLIDE_INTERVAL_MS}ms`,
@@ -535,6 +582,63 @@ export function HeroShowcase({
           </div>
         </>
       )}
+        </div>
+
+        {/* BACK FACE: Interactive 3D Model Showcase with instant saree color switch */}
+        <div
+          style={{
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            transform: 'rotateY(180deg)',
+          }}
+          className="absolute inset-0 h-full w-full overflow-hidden rounded-2xl bg-[#F4F3F0] dark:bg-[#0F172A] flex items-center justify-center"
+        >
+          <img
+            src={activeHeroModel.image}
+            alt={`DEVITEX ${activeHeroModel.label} saree model showcase`}
+            draggable={false}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-top transition-all duration-500"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0F172A]/82 via-[#0F172A]/12 to-transparent"
+          />
+          <div className="absolute inset-x-4 bottom-4 sm:inset-x-6 sm:bottom-6 z-10 flex flex-wrap items-end justify-between gap-3">
+            <div className="space-y-0.5 text-white">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#BFDBFE]">
+                3D Model Showcase
+              </p>
+              <p className="font-display text-lg sm:text-2xl font-semibold leading-tight">
+                {activeHeroModel.label} Silk Drape
+              </p>
+            </div>
+            <div className="inline-flex items-center gap-2 p-1.5 rounded-full bg-[#0F172A]/78 backdrop-blur-md border border-white/20">
+              {HERO_MODEL_OPTIONS.map((opt) => {
+                const active = opt.id === heroModelId;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-label={`Preview ${opt.label} saree on model`}
+                    aria-pressed={active}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setHeroModelId(opt.id);
+                    }}
+                    className={`w-6 h-6 rounded-full border-2 transition-all cursor-pointer ${
+                      active
+                        ? 'scale-115 border-white ring-2 ring-[#DFB15B]'
+                        : 'border-white/50 hover:scale-105'
+                    }`}
+                    style={{ backgroundColor: opt.hex }}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
     </motion.div>
   );
 }

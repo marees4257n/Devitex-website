@@ -5,32 +5,35 @@
   :root {
     --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
     --font-body: 'Outfit', system-ui, -apple-system, sans-serif;
+    --font-condensed: 'Antonio', 'Outfit', system-ui, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
-    /* Classic DEVITEX Palette — Clean Slate, Crisp White & Royal Blue */
-    --bg-canvas: #F8FAFC;
+    /* DEVITEX Heritage Kanchipuram Palette — Deep Maroon, Temple Gold & Pure Ivory */
+    --bg-canvas: #FFFFFF;
     --bg-surface: #FFFFFF;
-    --bg-subtle: #F1F5F9;
-    --border-hairline: #E2E8F0;
-    --text-primary: #0F172A;
-    --text-muted: #64748B;
-    --accent-maroon: #1D4ED8;
-    --accent-maroon-hover: #1E40AF;
-    --accent-gold: #1D4ED8;
-    --accent-gold-soft: #93C5FD;
+    --bg-subtle: #FAF7F2;
+    --border-hairline: #EAE2D6;
+    --text-primary: #160A0D;
+    --text-muted: #6C5A5E;
+    --accent-maroon: #6E1020;
+    --accent-maroon-hover: #520B17;
+    --accent-maroon-deep: #2B070E;
+    --accent-gold: #C4933F;
+    --accent-gold-soft: #E5CFA2;
   }
 
   .dark {
-    --bg-canvas: #020617;
-    --bg-surface: #0F172A;
-    --bg-subtle: #1E293B;
-    --border-hairline: #1E293B;
-    --text-primary: #F8FAFC;
-    --text-muted: #94A3B8;
-    --accent-maroon: #3B82F6;
-    --accent-maroon-hover: #60A5FA;
-    --accent-gold: #60A5FA;
-    --accent-gold-soft: #3B82F6;
+    --bg-canvas: #100608;
+    --bg-surface: #1A0B0F;
+    --bg-subtle: #251015;
+    --border-hairline: #3A1C24;
+    --text-primary: #FAF5EE;
+    --text-muted: #C7B3B6;
+    --accent-maroon: #9E2438;
+    --accent-maroon-hover: #BA3249;
+    --accent-maroon-deep: #140407;
+    --accent-gold: #DFB15B;
+    --accent-gold-soft: #8A6627;
   }
 
   html {
@@ -51,6 +54,10 @@
     letter-spacing: -0.015em;
   }
 
+  .font-condensed {
+    font-family: var(--font-condensed);
+  }
+
   .font-mono-num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
@@ -58,6 +65,34 @@
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  .noolam-gradient-text {
+    background: linear-gradient(95deg, #6E1020 0%, #B3722E 52%, #D4A44D 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .dark .noolam-gradient-text {
+    background: linear-gradient(95deg, #F5A3B1 0%, #E7BE6D 55%, #F7DFA4 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .noolam-gradient-gold-maroon {
+    background: linear-gradient(95deg, #C4933F 0%, #9E4E2E 48%, #6E1020 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .dark .noolam-gradient-gold-maroon {
+    background: linear-gradient(95deg, #F1CD83 0%, #DC946B 52%, #E87D8F 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 }
 
@@ -191,14 +226,14 @@
 }
 
 .zari-text-gradient {
-  background: linear-gradient(120deg, #0F172A 0%, #1D4ED8 48%, #0F172A 100%);
+  background: linear-gradient(120deg, #160A0D 0%, #6E1020 45%, #C4933F 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
   animation: heroLineShimmer 7s ease-in-out infinite;
 }
 .dark .zari-text-gradient {
-  background: linear-gradient(120deg, #F8FAFC 0%, #60A5FA 48%, #F8FAFC 100%);
+  background: linear-gradient(120deg, #FAF5EE 0%, #E4B762 48%, #F4A5B4 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -313,7 +348,46 @@ input[type="search"]::-webkit-search-decoration {
 
 /* Clean native select fallback */
 select {
-  accent-color: #1D4ED8;
+  accent-color: #6E1020;
+}
+
+@keyframes noolamTicker {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.noolam-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: noolamTicker 34s linear infinite;
+}
+.noolam-ticker-track:hover {
+  animation-play-state: paused;
+}
+
+@keyframes noolamScrollUp {
+  0% { transform: translateY(0%); }
+  100% { transform: translateY(-50%); }
+}
+
+@keyframes noolamScrollDown {
+  0% { transform: translateY(-50%); }
+  100% { transform: translateY(0%); }
+}
+
+.noolam-col-up {
+  animation: noolamScrollUp 28s linear infinite;
+}
+.noolam-col-down {
+  animation: noolamScrollDown 30s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noolam-ticker-track,
+  .noolam-col-up,
+  .noolam-col-down {
+    animation: none;
+  }
 }
 .dark select option {
   background-color: #0F172A;
@@ -339,3 +413,208 @@ select option {
 .dark ::-webkit-scrollbar-thumb {
   background-color: #334155;
 }
+
+/* ==========================================================================
+   Responsive Mobile, Compact Phone & Tablet Media Queries
+   ========================================================================== */
+
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Mobile phones (<= 640px) */
+@media (max-width: 640px) {
+  .devitex-header-bar {
+    height: 3.75rem;
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+    gap: 0.5rem;
+  }
+
+  .devitex-brand-logo {
+    width: 1.85rem;
+    height: 1.85rem;
+  }
+
+  .devitex-brand-text {
+    font-size: 1.2rem;
+    letter-spacing: 0.04em;
+  }
+
+  .devitex-bag-btn {
+    padding: 0.45rem 0.85rem;
+    font-size: 0.72rem;
+    min-height: 2.2rem;
+  }
+
+  .devitex-toolbar {
+    padding: 0.5rem max(0.75rem, env(safe-area-inset-left)) 0.6rem max(0.75rem, env(safe-area-inset-right));
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .devitex-search-wrap {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .devitex-toolbar > div:last-child {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.35rem;
+  }
+
+  /* Keep hero action buttons balanced side-by-side on mobile */
+  .devitex-hero-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem;
+    width: 100%;
+  }
+
+  .devitex-hero-actions > span {
+    display: flex;
+    width: 100%;
+  }
+
+  .devitex-hero-actions a,
+  .devitex-hero-actions button {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+    padding-top: 0.72rem;
+    padding-bottom: 0.72rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+  }
+
+  /* Prevent iOS Safari auto-zoom on focused form controls */
+  input[type="text"],
+  input[type="search"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="password"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Ensure modal sheets breathe cleanly above mobile browser chrome & home indicator */
+  .devitex-modal-sheet {
+    max-height: 92dvh;
+    border-radius: 1rem;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Keep hero showcase readable & clear of pagination dots on mobile */
+  [role="region"][aria-roledescription="carousel"] {
+    min-height: 228px;
+  }
+
+  [role="region"][aria-roledescription="carousel"] h2,
+  [role="region"][aria-roledescription="carousel"] .font-display {
+    font-size: 1.25rem;
+    line-height: 1.2;
+  }
+
+  /* Compact comfortable safe-area offset for floating widgets on notched phones */
+  .devitex-floating-chat {
+    bottom: max(0.9rem, env(safe-area-inset-bottom));
+    right: max(0.9rem, env(safe-area-inset-right));
+  }
+
+  .fixed.bottom-5.left-5 {
+    bottom: max(0.9rem, env(safe-area-inset-bottom));
+    left: max(0.9rem, env(safe-area-inset-left));
+    right: 4.5rem;
+  }
+}
+
+/* Compact mobile screens (<= 380px) */
+@media (max-width: 380px) {
+  .devitex-brand-text {
+    font-size: 1.06rem;
+    letter-spacing: 0.025em;
+  }
+
+  .devitex-bag-btn {
+    padding: 0.42rem 0.68rem;
+    font-size: 0.68rem;
+  }
+
+  .devitex-hero-actions a,
+  .devitex-hero-actions button {
+    font-size: 0.64rem;
+    letter-spacing: 0.06em;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  [role="region"][aria-roledescription="carousel"] .font-display {
+    font-size: 1.12rem;
+  }
+}
+
+/* Tablets (641px - 1024px) */
+@media (min-width: 641px) and (max-width: 1024px) {
+  .devitex-header-bar {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+    gap: 0.75rem;
+  }
+
+  .devitex-brand-text {
+    font-size: 1.35rem;
+  }
+
+  .devitex-toolbar {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+
+  .devitex-search-wrap {
+    max-width: 24rem;
+  }
+}
+
+/* Luxury Saree Reveal & Gold Zari Shimmer Effects */
+@keyframes silkSheenSweep {
+  0% {
+    transform: translateX(-120%) skewX(-20deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  75% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(460%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.silk-sheen-sweep {
+  animation: silkSheenSweep 2.6s cubic-bezier(0.22, 1, 0.36, 1) 0.2s 1 both;
+}
+
+.group:hover .silk-sheen-hover {
+  animation: silkSheenSweep 1.15s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .silk-sheen-sweep,
+  .group:hover .silk-sheen-hover {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+

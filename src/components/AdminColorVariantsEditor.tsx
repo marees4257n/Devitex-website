@@ -139,7 +139,7 @@ export function AdminColorVariantsEditor({
       : [];
     const newVariant: ProductColorVariant = {
       name: cleanName,
-      hex: /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toUpperCase() : '#1D4ED8',
+      hex: /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toUpperCase() : '#6E1020',
       stockQty: safeQty,
       available: safeQty > 0,
       ...(imageUrl ? { imageUrl } : {}),
@@ -200,17 +200,17 @@ export function AdminColorVariantsEditor({
     <div
       role="dialog"
       aria-label={title}
-      className="absolute left-0 top-full mt-1.5 z-40 w-60 p-3 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] shadow-xl space-y-2"
+      className="absolute left-0 top-full mt-1.5 z-40 w-60 p-3 rounded-xl border border-[#D8C8B8] dark:border-[#3B2228] bg-white dark:bg-[#1B0C0F] shadow-xl space-y-2"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+        <span className="text-[11px] font-semibold text-[#1B0C0F] dark:text-[#FAF7F2] truncate">
           {title}
         </span>
         <button
           type="button"
           onClick={() => setOpenSizeTarget(null)}
           aria-label="Close size picker"
-          className="text-[#64748B] hover:text-[#0F172A] dark:hover:text-white cursor-pointer"
+          className="text-[#6C5A5E] hover:text-[#1B0C0F] dark:hover:text-white cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -226,8 +226,8 @@ export function AdminColorVariantsEditor({
               aria-pressed={active}
               className={`min-w-[36px] px-2 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
-                  : 'bg-[#F8FAFC] dark:bg-[#020617] border-[#CBD5E1] dark:border-[#334155] text-[#334155] dark:text-[#CBD5E1] hover:border-[#1D4ED8]'
+                  ? 'bg-[#6E1020] border-[#6E1020] text-white'
+                  : 'bg-[#FAF7F2] dark:bg-[#100608] border-[#D8C8B8] dark:border-[#3B2228] text-[#3B2228] dark:text-[#D8C8B8] hover:border-[#6E1020]'
               }`}
             >
               {sz}
@@ -235,18 +235,18 @@ export function AdminColorVariantsEditor({
           );
         })}
       </div>
-      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F1F5F9] dark:border-[#1E293B]">
+      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F3ECE2] dark:border-[#2E1A1E]">
         <button
           type="button"
           onClick={onClear}
-          className="text-[10px] font-medium text-[#64748B] hover:text-rose-600 cursor-pointer"
+          className="text-[10px] font-medium text-[#6C5A5E] hover:text-rose-600 cursor-pointer"
         >
           Clear sizes
         </button>
         <button
           type="button"
           onClick={() => setOpenSizeTarget(null)}
-          className="px-2.5 py-1 rounded-md bg-[#0F172A] dark:bg-[#2563EB] text-white text-[10px] font-semibold cursor-pointer"
+          className="px-2.5 py-1 rounded-md bg-[#1B0C0F] dark:bg-[#9E2438] text-white text-[10px] font-semibold cursor-pointer"
         >
           Done
         </button>
@@ -257,7 +257,7 @@ export function AdminColorVariantsEditor({
   return (
     <div
       ref={popoverRootRef}
-      className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC]/80 dark:bg-[#020617]/50 space-y-3.5 text-xs"
+      className="p-4 rounded-xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-[#FAF7F2]/80 dark:bg-[#100608]/50 space-y-3.5 text-xs"
     >
       <input
         ref={fileInputRef}
@@ -271,14 +271,14 @@ export function AdminColorVariantsEditor({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Palette className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
-          <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+          <Palette className="w-4 h-4 text-[#6E1020] dark:text-[#DFB15B]" />
+          <span className="font-semibold text-[#1B0C0F] dark:text-[#FAF7F2]">
             {showSizeOptions ? 'Colors, Sizes & Stock' : 'Color Options & Per-Color Stock'}
           </span>
-          <span className="text-[11px] text-[#64748B]">(Optional)</span>
+          <span className="text-[11px] text-[#6C5A5E]">(Optional)</span>
         </div>
         {variants.length > 0 && (
-          <span className="font-mono-num text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
+          <span className="font-mono-num text-[11px] font-semibold text-[#6E1020] dark:text-[#DFB15B]">
             {availableCount}/{variants.length} available · Total {totalUnits} pcs
           </span>
         )}
@@ -286,27 +286,27 @@ export function AdminColorVariantsEditor({
 
       {/* Default Product Sizes Quick-Picker (shown for non-saree categories only) */}
       {showSizeOptions && onProductSizesChange && (
-        <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-2">
+        <div className="p-3 rounded-xl border border-[#EAE1D6] dark:border-[#2E1A1E] bg-white dark:bg-[#1B0C0F] space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-              <Ruler className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#1B0C0F] dark:text-[#FAF7F2]">
+              <Ruler className="w-3.5 h-3.5 text-[#6E1020] dark:text-[#DFB15B]" />
               Available Sizes
             </span>
             {cleanProductSizes.length > 0 ? (
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono-num text-[#1D4ED8] dark:text-[#60A5FA]">
+                <span className="text-[11px] font-mono-num text-[#6E1020] dark:text-[#DFB15B]">
                   {cleanProductSizes.join(', ')}
                 </span>
                 <button
                   type="button"
                   onClick={() => onProductSizesChange([])}
-                  className="text-[10px] text-[#64748B] hover:text-rose-600 cursor-pointer"
+                  className="text-[10px] text-[#6C5A5E] hover:text-rose-600 cursor-pointer"
                 >
                   Clear
                 </button>
               </div>
             ) : (
-              <span className="text-[11px] text-[#64748B]">Tap sizes to enable on storefront</span>
+              <span className="text-[11px] text-[#6C5A5E]">Tap sizes to enable on storefront</span>
             )}
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -320,8 +320,8 @@ export function AdminColorVariantsEditor({
                   aria-pressed={active}
                   className={`min-w-[38px] px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#0F172A] dark:bg-[#2563EB] border-[#0F172A] dark:border-[#2563EB] text-white'
-                      : 'bg-[#F8FAFC] dark:bg-[#020617] border-[#CBD5E1] dark:border-[#334155] text-[#334155] dark:text-[#CBD5E1] hover:border-[#1D4ED8] hover:text-[#1D4ED8]'
+                      ? 'bg-[#1B0C0F] dark:bg-[#9E2438] border-[#1B0C0F] dark:border-[#9E2438] text-white'
+                      : 'bg-[#FAF7F2] dark:bg-[#100608] border-[#D8C8B8] dark:border-[#3B2228] text-[#3B2228] dark:text-[#D8C8B8] hover:border-[#6E1020] hover:text-[#6E1020]'
                   }`}
                 >
                   {sz}
@@ -334,7 +334,7 @@ export function AdminColorVariantsEditor({
 
       {/* Quick Preset Color Chips */}
       <div className="space-y-1.5">
-        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+        <p className="text-[11px] text-[#6C5A5E] dark:text-[#B8A2A6]">
           {showSizeOptions ? 'Quick add colors:' : 'Quick add saree colors:'}
         </p>
         <div className="flex flex-wrap gap-1.5">
@@ -348,8 +348,8 @@ export function AdminColorVariantsEditor({
                 onClick={() => handleAddVariant(preset.name, preset.hex, 5)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium transition-colors ${
                   added
-                    ? 'border-[#E2E8F0] dark:border-[#1E293B] bg-[#F1F5F9] dark:bg-[#1E293B]/60 text-[#94A3B8] cursor-default'
-                    : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#334155] dark:text-[#E2E8F0] hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer'
+                    ? 'border-[#EAE1D6] dark:border-[#2E1A1E] bg-[#F3ECE2] dark:bg-[#2E1A1E]/60 text-[#B8A2A6] cursor-default'
+                    : 'border-[#D8C8B8] dark:border-[#3B2228] bg-white dark:bg-[#1B0C0F] text-[#3B2228] dark:text-[#EAE1D6] hover:border-[#6E1020] hover:text-[#6E1020] cursor-pointer'
                 }`}
               >
                 <span
@@ -371,7 +371,7 @@ export function AdminColorVariantsEditor({
           aria-label="Pick custom color"
           value={customHex}
           onChange={(e) => setCustomHex(e.target.value)}
-          className="w-9 h-9 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white p-0.5 cursor-pointer shrink-0"
+          className="w-9 h-9 rounded-lg border border-[#D8C8B8] dark:border-[#3B2228] bg-white p-0.5 cursor-pointer shrink-0"
         />
         {customImageUrl ? (
           <div className="relative w-9 h-9 shrink-0">
@@ -379,7 +379,7 @@ export function AdminColorVariantsEditor({
               type="button"
               onClick={() => triggerFilePicker('custom')}
               title="Replace color photo"
-              className="w-9 h-9 rounded-lg overflow-hidden border border-[#1D4ED8]/50 cursor-pointer block"
+              className="w-9 h-9 rounded-lg overflow-hidden border border-[#6E1020]/50 cursor-pointer block"
             >
               <img src={customImageUrl} alt="New color preview" className="w-full h-full object-cover" />
             </button>
@@ -399,7 +399,7 @@ export function AdminColorVariantsEditor({
             onClick={() => triggerFilePicker('custom')}
             title="Upload photo for this color"
             aria-label="Upload photo for new color"
-            className="w-9 h-9 rounded-lg border border-dashed border-[#94A3B8] dark:border-[#475569] bg-white dark:bg-[#0F172A] hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-[#64748B] flex items-center justify-center cursor-pointer transition-colors shrink-0"
+            className="w-9 h-9 rounded-lg border border-dashed border-[#B8A2A6] dark:border-[#544045] bg-white dark:bg-[#1B0C0F] hover:border-[#6E1020] hover:text-[#6E1020] text-[#6C5A5E] flex items-center justify-center cursor-pointer transition-colors shrink-0"
           >
             {uploadingTarget === 'custom' ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -422,8 +422,8 @@ export function AdminColorVariantsEditor({
               title="Select sizes for this color"
               className={`h-9 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                 customSizes.length > 0
-                  ? 'border-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 text-[#1D4ED8] dark:text-[#93C5FD]'
-                  : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#475569] dark:text-[#CBD5E1] hover:border-[#1D4ED8]'
+                  ? 'border-[#6E1020] bg-[#FAF5EE] dark:bg-[#3B0A13]/30 text-[#6E1020] dark:text-[#C4933F]'
+                  : 'border-[#D8C8B8] dark:border-[#3B2228] bg-white dark:bg-[#1B0C0F] text-[#544045] dark:text-[#D8C8B8] hover:border-[#6E1020]'
               }`}
             >
               <Ruler className="w-3.5 h-3.5 shrink-0" />
@@ -451,7 +451,7 @@ export function AdminColorVariantsEditor({
           }}
           placeholder="Color name (e.g. Navy Blue)"
           maxLength={40}
-          className="min-w-[120px] flex-1 px-3 py-2 text-xs rounded-lg bg-white dark:bg-[#0F172A] border border-[#CBD5E1] dark:border-[#334155]"
+          className="min-w-[120px] flex-1 px-3 py-2 text-xs rounded-lg bg-white dark:bg-[#1B0C0F] border border-[#D8C8B8] dark:border-[#3B2228]"
         />
         <input
           type="number"
@@ -461,12 +461,12 @@ export function AdminColorVariantsEditor({
           onChange={(e) => setCustomQty(Math.max(0, Number(e.target.value) || 0))}
           aria-label="Initial stock quantity for color"
           placeholder="Qty"
-          className="w-16 px-2 py-2 text-xs font-mono-num text-right rounded-lg bg-white dark:bg-[#0F172A] border border-[#CBD5E1] dark:border-[#334155] shrink-0"
+          className="w-16 px-2 py-2 text-xs font-mono-num text-right rounded-lg bg-white dark:bg-[#1B0C0F] border border-[#D8C8B8] dark:border-[#3B2228] shrink-0"
         />
         <button
           type="button"
           onClick={handleCustomAdd}
-          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#0F172A] dark:bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#1B0C0F] dark:bg-[#9E2438] hover:bg-[#6E1020] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
           Add
@@ -475,7 +475,7 @@ export function AdminColorVariantsEditor({
 
       {/* Added Colors List */}
       {variants.length > 0 ? (
-        <div className="space-y-2 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+        <div className="space-y-2 pt-2 border-t border-[#EAE1D6] dark:border-[#2E1A1E]">
           {variants.map((variant, idx) => {
             const avail = isColorVariantAvailable(variant);
             const hasPhoto = Boolean(variant.imageUrl && variant.imageUrl.trim());
@@ -486,7 +486,7 @@ export function AdminColorVariantsEditor({
                 key={`${variant.name}_${idx}`}
                 className={`flex flex-wrap sm:flex-nowrap items-center gap-2 p-2.5 rounded-xl border transition-colors ${
                   avail
-                    ? 'bg-white dark:bg-[#0F172A] border-[#E2E8F0] dark:border-[#334155]'
+                    ? 'bg-white dark:bg-[#1B0C0F] border-[#EAE1D6] dark:border-[#3B2228]'
                     : 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/60'
                 }`}
               >
@@ -506,7 +506,7 @@ export function AdminColorVariantsEditor({
                       onClick={() => triggerFilePicker(idx)}
                       title={`Replace photo for ${variant.name}`}
                       aria-label={`Replace photo for ${variant.name}`}
-                      className="w-7 h-7 rounded-md overflow-hidden border border-[#1D4ED8]/50 block cursor-pointer"
+                      className="w-7 h-7 rounded-md overflow-hidden border border-[#6E1020]/50 block cursor-pointer"
                     >
                       <img
                         src={variant.imageUrl}
@@ -531,7 +531,7 @@ export function AdminColorVariantsEditor({
                     onClick={() => triggerFilePicker(idx)}
                     title={`Upload photo for ${variant.name}`}
                     aria-label={`Upload photo for ${variant.name}`}
-                    className="w-7 h-7 rounded-md border border-dashed border-[#94A3B8] dark:border-[#475569] bg-[#F8FAFC] dark:bg-[#020617] hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-[#64748B] flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                    className="w-7 h-7 rounded-md border border-dashed border-[#B8A2A6] dark:border-[#544045] bg-[#FAF7F2] dark:bg-[#100608] hover:border-[#6E1020] hover:text-[#6E1020] text-[#6C5A5E] flex items-center justify-center cursor-pointer transition-colors shrink-0"
                   >
                     {isBusy ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -556,8 +556,8 @@ export function AdminColorVariantsEditor({
                       }
                       className={`h-7 px-2 rounded-md border text-[10px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                         rowSizes.length > 0
-                          ? 'border-[#1D4ED8]/60 bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 text-[#1D4ED8] dark:text-[#93C5FD]'
-                          : 'border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#020617] text-[#475569] dark:text-[#CBD5E1] hover:border-[#1D4ED8]'
+                          ? 'border-[#6E1020]/60 bg-[#FAF5EE] dark:bg-[#3B0A13]/30 text-[#6E1020] dark:text-[#C4933F]'
+                          : 'border-[#D8C8B8] dark:border-[#3B2228] bg-[#FAF7F2] dark:bg-[#100608] text-[#544045] dark:text-[#D8C8B8] hover:border-[#6E1020]'
                       }`}
                     >
                       <Ruler className="w-3 h-3 shrink-0" />
@@ -579,10 +579,10 @@ export function AdminColorVariantsEditor({
                   maxLength={40}
                   onChange={(e) => handleUpdate(idx, { name: e.target.value })}
                   aria-label="Color name"
-                  className="min-w-[88px] flex-1 px-2 py-1 text-xs font-medium rounded-md bg-transparent border border-transparent hover:border-[#CBD5E1] focus:border-[#1D4ED8] focus:bg-white dark:focus:bg-[#020617]"
+                  className="min-w-[88px] flex-1 px-2 py-1 text-xs font-medium rounded-md bg-transparent border border-transparent hover:border-[#D8C8B8] focus:border-[#6E1020] focus:bg-white dark:focus:bg-[#100608]"
                 />
                 <div className="flex items-center gap-1 shrink-0">
-                  <span className="text-[10px] text-[#64748B]">Qty:</span>
+                  <span className="text-[10px] text-[#6C5A5E]">Qty:</span>
                   <input
                     type="number"
                     min={0}
@@ -590,7 +590,7 @@ export function AdminColorVariantsEditor({
                     value={variant.stockQty}
                     aria-label={`Stock quantity for ${variant.name}`}
                     onChange={(e) => handleUpdate(idx, { stockQty: Number(e.target.value) })}
-                    className="w-14 px-2 py-1 text-xs font-mono-num text-right rounded-md bg-[#F8FAFC] dark:bg-[#020617] border border-[#CBD5E1] dark:border-[#334155]"
+                    className="w-14 px-2 py-1 text-xs font-mono-num text-right rounded-md bg-[#FAF7F2] dark:bg-[#100608] border border-[#D8C8B8] dark:border-[#3B2228]"
                   />
                 </div>
                 <button
@@ -613,21 +613,21 @@ export function AdminColorVariantsEditor({
                   type="button"
                   onClick={() => handleRemove(idx)}
                   aria-label={`Remove ${variant.name}`}
-                  className="p-1.5 rounded-md text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer shrink-0"
+                  className="p-1.5 rounded-md text-[#B8A2A6] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             );
           })}
-          <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+          <p className="text-[11px] text-[#6C5A5E] dark:text-[#B8A2A6]">
             {showSizeOptions
               ? `Tap the photo icon to upload a color image (${uploadedPhotoCount}/${variants.length} added) and the Size button right beside it to choose available sizes for tops, leggings, blouses, or innerwear.`
               : `Tap the small photo icon beside any color to upload its product photo (${uploadedPhotoCount}/${variants.length} photos added). Customers see that photo smoothly animate when they pick the color.`}
           </p>
         </div>
       ) : (
-        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+        <p className="text-[11px] text-[#6C5A5E] dark:text-[#B8A2A6]">
           {showSizeOptions
             ? 'Select sizes above for the whole product, or add colors with their photo and per-color sizes.'
             : 'No color options added yet. Tap any preset color above or add a custom color with its saree quantity and optional photo.'}

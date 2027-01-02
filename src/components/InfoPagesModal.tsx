@@ -81,7 +81,7 @@ export function InfoPagesModal({
       aria-modal="true"
       aria-labelledby="info-page-title"
     >
-      <div className="w-full max-w-3xl max-h-[88vh] overflow-y-auto bg-white dark:bg-[#0F172A] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xl">
+      <div className="no-scrollbar w-full max-w-3xl max-h-[88vh] overflow-y-auto bg-white dark:bg-[#0F172A] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xl">
         <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#1E293B]">
           <h2 id="info-page-title" className="font-display text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
             {PAGE_TITLES[page]}
@@ -105,7 +105,7 @@ export function InfoPagesModal({
               onClick={() => onSelectPage(id)}
               className={`px-3 py-1 rounded-md whitespace-nowrap shrink-0 cursor-pointer ${
                 page === id
-                  ? 'bg-[#0F172A] dark:bg-[#2563EB] text-white dark:text-white font-medium'
+                  ? 'bg-[#0F172A] dark:bg-[#9E2438] text-white dark:text-white font-medium'
                   : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
               }`}
             >
@@ -133,7 +133,7 @@ export function InfoPagesModal({
                 </div>
               </div>
               <p>
-                <strong>{settings.storeName}</strong> brings our complete Devi tex-26 showroom barcode catalog online — spanning Kanchipuram & soft silk sarees, poonam and cotton daily wear, designer blouses, lehengas, western tops, nightwear, and everyday essentials.
+                <strong>{settings.storeName}</strong> brings our complete Devi tex-26 showroom barcode catalog online — spanning silk &amp; pattu sarees, poonam and cotton daily wear, designer blouses, lehengas, western tops, nightwear, and everyday essentials.
               </p>
               <p>
                 Every SKU carries its authentic showroom barcode and transparent Indian Rupee pricing. Purchase costs and wholesale supplier data remain strictly restricted to our internal administration portal.
@@ -143,7 +143,7 @@ export function InfoPagesModal({
                   <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">Help & Support Number</p>
                   <a
                     href={`tel:+91${SUPPORT_PHONE_RAW}`}
-                    className="font-mono-num text-sm font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1.5"
+                    className="font-mono-num text-sm font-semibold text-[#6E1020] dark:text-[#DFB15B] hover:underline inline-flex items-center gap-1.5"
                   >
                     <Phone className="w-3.5 h-3.5" />
                     {SUPPORT_PHONE_DISPLAY}
@@ -160,7 +160,7 @@ export function InfoPagesModal({
                     href={mapUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-block text-[#1D4ED8] dark:text-[#60A5FA] font-medium hover:underline pt-0.5"
+                    className="inline-block text-[#6E1020] dark:text-[#DFB15B] font-medium hover:underline pt-0.5"
                   >
                     Open in Google Maps →
                   </a>
@@ -190,7 +190,7 @@ export function InfoPagesModal({
                       href={fbUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[#1D4ED8] dark:text-[#60A5FA] font-semibold hover:underline break-all"
+                      className="text-[#6E1020] dark:text-[#DFB15B] font-semibold hover:underline break-all"
                     >
                       {fbLabel}
                     </a>
@@ -202,7 +202,7 @@ export function InfoPagesModal({
               <div className="flex flex-wrap gap-2.5 pt-1">
                 <a
                   href={`tel:+91${SUPPORT_PHONE_RAW}`}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-medium transition-colors"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-xs font-medium transition-colors"
                 >
                   <Phone className="w-4 h-4" />
                   Call {SUPPORT_PHONE_RAW}
@@ -229,7 +229,7 @@ export function InfoPagesModal({
                 <div className="text-xs space-y-1.5 text-[#64748B] dark:text-[#94A3B8]">
                   <p>
                     <strong className="text-[#1E293B] dark:text-[#E2E8F0]">Help & Support:</strong>{' '}
-                    <a href={`tel:+91${SUPPORT_PHONE_RAW}`} className="font-mono-num text-[#1D4ED8] dark:text-[#60A5FA] hover:underline">
+                    <a href={`tel:+91${SUPPORT_PHONE_RAW}`} className="font-mono-num text-[#6E1020] dark:text-[#DFB15B] hover:underline">
                       {SUPPORT_PHONE_DISPLAY}
                     </a>
                   </p>
@@ -243,7 +243,7 @@ export function InfoPagesModal({
                 <div className="flex flex-wrap gap-2">
                   <a
                     href={`tel:+91${SUPPORT_PHONE_RAW}`}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-medium transition-colors"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-xs font-medium transition-colors"
                   >
                     <Phone className="w-4 h-4" />
                     Call {SUPPORT_PHONE_RAW}
@@ -292,7 +292,7 @@ export function InfoPagesModal({
                 <button
                   type="submit"
                   disabled={sending}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-xs font-medium cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
                   {sending ? 'Sending…' : 'Send Enquiry'}

@@ -82,7 +82,7 @@ export function AccountOrdersView({
         <div className="space-y-3 pb-3 border-b border-[#F1F5F9] dark:border-[#1E293B]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-[#DBEAFE] dark:bg-[#1E3A8A]/50 text-[#1D4ED8] dark:text-[#93C5FD] font-semibold text-xs flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-full bg-[#F5EEE6] dark:bg-[#3B0A13]/50 text-[#6E1020] dark:text-[#C4933F] font-semibold text-xs flex items-center justify-center shrink-0">
                 {(order.customerName || 'G')
                   .trim()
                   .split(/\s+/)
@@ -108,7 +108,7 @@ export function AccountOrdersView({
               <p className="font-mono-num text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]">
                 {formatINR(order.total)}
               </p>
-              <p className={`text-xs font-semibold ${isCancelled ? 'text-rose-600' : isReturnFlow ? 'text-amber-600' : 'text-[#1D4ED8] dark:text-[#60A5FA]'}`}>
+              <p className={`text-xs font-semibold ${isCancelled ? 'text-rose-600' : isReturnFlow ? 'text-amber-600' : 'text-[#6E1020] dark:text-[#DFB15B]'}`}>
                 {ORDER_STATUS_LABELS[order.status] || order.status}
               </p>
             </div>
@@ -162,7 +162,7 @@ export function AccountOrdersView({
                 <div key={st} className="space-y-1.5">
                   <div
                     className={`h-1.5 rounded-full transition-colors ${
-                      done ? 'bg-[#1D4ED8] dark:bg-[#2563EB]' : 'bg-[#E2E8F0] dark:bg-[#1E293B]'
+                      done ? 'bg-[#6E1020] dark:bg-[#9E2438]' : 'bg-[#E2E8F0] dark:bg-[#1E293B]'
                     }`}
                   />
                   <p className={`text-[10px] truncate ${done ? 'text-[#0F172A] dark:text-[#F8FAFC] font-medium' : 'text-[#94A3B8]'}`}>
@@ -182,7 +182,7 @@ export function AccountOrdersView({
           <div className="text-xs text-[#475569] dark:text-[#CBD5E1] flex flex-wrap items-center gap-x-4 gap-y-1">
             {order.trackingNote && (
               <span className="inline-flex items-center gap-1.5">
-                <Truck className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
+                <Truck className="w-3.5 h-3.5 text-[#6E1020] dark:text-[#DFB15B] shrink-0" />
                 {order.trackingNote}
               </span>
             )}
@@ -203,13 +203,13 @@ export function AccountOrdersView({
                   <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#334155] dark:text-[#E2E8F0] bg-[#F1F5F9] dark:bg-[#1E293B] px-1.5 py-0.5 rounded-full">
                     <span
                       className="w-2 h-2 rounded-full border border-black/20"
-                      style={{ backgroundColor: it.selectedColorHex || '#1D4ED8' }}
+                      style={{ backgroundColor: it.selectedColorHex || '#6E1020' }}
                     />
                     {it.selectedColor}
                   </span>
                 )}
                 {it.selectedSize && (
-                  <span className="inline-flex items-center text-[10px] font-mono-num font-semibold text-[#1D4ED8] dark:text-[#93C5FD] bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 px-1.5 py-0.5 rounded-full">
+                  <span className="inline-flex items-center text-[10px] font-mono-num font-semibold text-[#6E1020] dark:text-[#C4933F] bg-[#FAF5EE] dark:bg-[#3B0A13]/40 px-1.5 py-0.5 rounded-full">
                     Size: {it.selectedSize}
                   </span>
                 )}
@@ -224,7 +224,7 @@ export function AccountOrdersView({
           <button
             type="button"
             onClick={() => onViewInvoice(order)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6E1020] dark:text-[#DFB15B] hover:underline cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             GST Invoice
@@ -320,7 +320,7 @@ export function AccountOrdersView({
           <button
             type="button"
             onClick={onSignIn}
-            className="px-6 py-3 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-sm font-medium cursor-pointer"
+            className="px-6 py-3 rounded-full bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-sm font-medium cursor-pointer"
           >
             {t.signInGoogle}
           </button>
@@ -456,11 +456,11 @@ export function AccountOrdersView({
         <div className="space-y-5 h-fit">
           <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#334155] bg-[#F1F5F9]/40 dark:bg-[#1E293B]/20 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#1E40AF] dark:text-[#93C5FD] inline-flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-[#520B17] dark:text-[#C4933F] inline-flex items-center gap-1.5">
                 <Gift className="w-4 h-4" />
                 Loyalty Rewards
               </span>
-              <span className="font-mono-num text-lg font-bold text-[#1D4ED8] dark:text-[#60A5FA]">
+              <span className="font-mono-num text-lg font-bold text-[#6E1020] dark:text-[#DFB15B]">
                 {profile?.loyaltyPoints || 0} pts
               </span>
             </div>
@@ -536,7 +536,7 @@ export function AccountOrdersView({
               {savingProfile ? 'Saving…' : 'Save Address'}
             </button>
             <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] flex items-start gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 mt-0.5" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#6E1020] dark:text-[#DFB15B] shrink-0 mt-0.5" />
               Address data is strictly private to your customer account.
             </p>
           </form>

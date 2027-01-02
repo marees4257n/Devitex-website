@@ -40,6 +40,67 @@ export const PRODUCT_VARIANT_IMAGES = {
   kurtiTeal: '/src/assets/images/var_kurti_teal_1798808951336.jpg',
 } as const;
 
+export const SAREE_360_IMAGES = {
+  blueFront: '/src/assets/images/saree_360_blue_front_1798809577003.jpg',
+  blueRight: '/src/assets/images/saree_360_blue_right_1798809578624.jpg',
+  blueBack: '/src/assets/images/saree_360_blue_back_1798809578577.jpg',
+  blueLeft: '/src/assets/images/saree_360_blue_left_1798809578876.jpg',
+  maroonFront: '/src/assets/images/saree_360_maroon_front_1798809578366.jpg',
+  maroonRight: '/src/assets/images/saree_360_maroon_right_1798873208915.jpg',
+  maroonBack: '/src/assets/images/saree_360_maroon_back_1798873211046.jpg',
+  maroonLeft: '/src/assets/images/saree_360_maroon_left_1798873211317.jpg',
+  emeraldFront: '/src/assets/images/saree_360_emerald_front_1798809579583.jpg',
+  emeraldRight: '/src/assets/images/saree_360_emerald_right_1798873211489.jpg',
+  emeraldBack: '/src/assets/images/saree_360_emerald_back_1798873211688.jpg',
+  emeraldLeft: '/src/assets/images/saree_360_emerald_left_1798873212492.jpg',
+} as const;
+
+export function resolveProductModelImage(
+  productName: string,
+  category: CategoryId,
+  variantName?: string
+): string {
+  const n = `${variantName || ''} ${productName}`.toUpperCase();
+  if (
+    n.includes('MAROON') ||
+    n.includes('RED') ||
+    n.includes('ROSE') ||
+    n.includes('PINK') ||
+    n.includes('RUST') ||
+    n.includes('GULAB') ||
+    n.includes('BRIDAL') ||
+    n.includes('KUM') ||
+    n.includes('WINE') ||
+    n.includes('CRIMSON') ||
+    n.includes('CORAL') ||
+    n.includes('PEACH') ||
+    n.includes('BLUSH') ||
+    n.includes('PASTEL')
+  ) {
+    return SAREE_360_IMAGES.maroonFront;
+  }
+  if (
+    n.includes('GREEN') ||
+    n.includes('EMERALD') ||
+    n.includes('HARIYALI') ||
+    n.includes('PEACOCK') ||
+    n.includes('MAYIL') ||
+    n.includes('SAGE') ||
+    n.includes('TEAL') ||
+    n.includes('MINT') ||
+    n.includes('GOLD') ||
+    n.includes('MUSTARD')
+  ) {
+    return SAREE_360_IMAGES.emeraldFront;
+  }
+  if (category === 'cotton-poonam' || category === 'designer-sarees') {
+    if (!variantName && category === 'designer-sarees') {
+      return PRODUCT_VARIANT_IMAGES.designerSaree;
+    }
+  }
+  return SAREE_360_IMAGES.blueFront;
+}
+
 const SILK_SAREE_VARIANTS = [
   PRODUCT_VARIANT_IMAGES.silkRoyalBlue,
   PRODUCT_VARIANT_IMAGES.silkMaroon,
@@ -352,7 +413,7 @@ export interface CategoryMeta {
 }
 
 export const CATEGORIES: CategoryMeta[] = [
-  { id: 'silk-pattu', label: 'Silk & Pattu', labelTa: 'பட்டு & சில்க்', labelHi: 'सिल्क और पट्टू', shortDesc: 'Kanchipuram, Japan silk, Bridal & festive weaves', hasPhoto: true, swatchGradient: 'from-blue-950 via-blue-800 to-indigo-900' },
+  { id: 'silk-pattu', label: 'Silk & Pattu', labelTa: 'பட்டு & சில்க்', labelHi: 'सिल्क और पट्टू', shortDesc: 'Heritage pattu, Japan silk, Bridal & festive weaves', hasPhoto: true, swatchGradient: 'from-blue-950 via-blue-800 to-indigo-900' },
   { id: 'cotton-poonam', label: 'Cotton & Poonam', labelTa: 'காட்டன் & பூனம்', labelHi: 'कॉटन और पूनम', shortDesc: 'Daily fancy cotton, Chettinad, Mul mul & Poonam', hasPhoto: true, swatchGradient: 'from-sky-900 via-slate-700 to-blue-900' },
   { id: 'designer-sarees', label: 'Designer Sarees', labelTa: 'டிசைனர் சேலைகள்', labelHi: 'डिज़ाइनर साड़ियाँ', shortDesc: 'Shilpkala, Stone work, Organza & Ready-to-wear', hasPhoto: true, swatchGradient: 'from-indigo-950 via-blue-900 to-slate-800' },
   { id: 'blouses-linings', label: 'Blouses & Linings', labelTa: 'பிளவுஸ் & லைனிங்', labelHi: 'ब्लाउज़ और लाइनिंग', shortDesc: 'Kalamkari, Embroidery blouses & 80cm/1m linings', hasPhoto: true, swatchGradient: 'from-slate-900 via-blue-950 to-sky-900' },

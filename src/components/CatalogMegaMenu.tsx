@@ -168,7 +168,7 @@ export function CatalogMegaMenu({
       type="button"
       role="menuitem"
       onClick={() => onPick(item.pick)}
-      className="group/link w-full flex items-center justify-between gap-2 px-2.5 py-1.5 -mx-2.5 rounded-xl text-left text-[13px] font-medium text-[#334155] dark:text-[#CBD5E1] hover:bg-[#EFF6FF] dark:hover:bg-[#1E293B] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-all duration-150 cursor-pointer"
+      className="group/link w-full flex items-center justify-between gap-2 px-2.5 py-1.5 -mx-2.5 rounded-xl text-left text-[13px] font-medium text-[#334155] dark:text-[#CBD5E1] hover:bg-[#FAF5EE] dark:hover:bg-[#1E293B] hover:text-[#6E1020] dark:hover:text-[#DFB15B] transition-all duration-150 cursor-pointer"
     >
       <span className="flex items-center gap-2 min-w-0">
         <span className="truncate group-hover/link:translate-x-0.5 transition-transform duration-150">
@@ -186,7 +186,7 @@ export function CatalogMegaMenu({
           </span>
         )}
       </span>
-      <ArrowRight className="w-3.5 h-3.5 shrink-0 opacity-0 -translate-x-1 group-hover/link:opacity-100 group-hover/link:translate-x-0 transition-all duration-150 text-[#1D4ED8] dark:text-[#60A5FA]" />
+      <ArrowRight className="w-3.5 h-3.5 shrink-0 opacity-0 -translate-x-1 group-hover/link:opacity-100 group-hover/link:translate-x-0 transition-all duration-150 text-[#6E1020] dark:text-[#DFB15B]" />
     </button>
   );
 
@@ -220,8 +220,8 @@ export function CatalogMegaMenu({
                       <span
                         className={`mt-0.5 w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition-colors duration-200 ${
                           isColActive
-                            ? 'bg-[#1D4ED8] text-white shadow-sm'
-                            : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1D4ED8] dark:text-[#60A5FA]'
+                            ? 'bg-[#6E1020] text-white shadow-sm'
+                            : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#6E1020] dark:text-[#DFB15B]'
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5" />
@@ -232,7 +232,7 @@ export function CatalogMegaMenu({
                             type="button"
                             role="menuitem"
                             onClick={() => onPick({ category: col.viewAllCategory! })}
-                            className="text-left font-display text-[15px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors cursor-pointer block truncate"
+                            className="text-left font-display text-[15px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] hover:text-[#6E1020] dark:hover:text-[#DFB15B] transition-colors cursor-pointer block truncate"
                           >
                             {language === 'ta' ? col.headingTa : col.heading}
                           </button>
@@ -282,7 +282,7 @@ export function CatalogMegaMenu({
               <div className="absolute inset-0 bg-gradient-to-t from-[#020617]/90 via-[#020617]/35 to-transparent" />
               <div className="absolute top-3 left-3">
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-sm text-[#0F172A] text-[10px] font-bold uppercase tracking-wider">
-                  <Sparkles className="w-3 h-3 text-[#1D4ED8]" />
+                  <Sparkles className="w-3 h-3 text-[#6E1020]" />
                   {activeCol.spotlightTag}
                 </span>
               </div>
@@ -290,7 +290,7 @@ export function CatalogMegaMenu({
                 <p className="font-display text-lg font-bold leading-tight">
                   {activeCol.spotlightTitle}
                 </p>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#93C5FD] group-hover/card:text-white transition-colors">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#C4933F] group-hover/card:text-white transition-colors">
                   {activeCol.spotlightCta}
                   <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover/card:translate-x-0.5 group-hover/card:-translate-y-0.5" />
                 </span>
@@ -318,7 +318,7 @@ export function CatalogMegaMenu({
                 type="button"
                 role="menuitem"
                 onClick={() => onPick({ category: 'all', priceBand: p.band })}
-                className="px-3.5 py-1.5 rounded-full bg-[#F8FAFC] dark:bg-[#1E293B]/60 border border-[#E2E8F0] dark:border-[#334155] text-[#334155] dark:text-[#CBD5E1] font-medium hover:border-[#1D4ED8] hover:bg-[#1D4ED8] hover:text-white transition-all duration-150 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full bg-[#F8FAFC] dark:bg-[#1E293B]/60 border border-[#E2E8F0] dark:border-[#334155] text-[#334155] dark:text-[#CBD5E1] font-medium hover:border-[#6E1020] hover:bg-[#6E1020] hover:text-white transition-all duration-150 cursor-pointer"
               >
                 {p.label}
               </button>
@@ -329,7 +329,7 @@ export function CatalogMegaMenu({
             type="button"
             role="menuitem"
             onClick={() => onPick({ category: 'all', priceBand: 'all', query: '' })}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0F172A] dark:bg-[#2563EB] text-white font-semibold hover:bg-[#1D4ED8] dark:hover:bg-[#3B82F6] transition-all duration-150 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0F172A] dark:bg-[#9E2438] text-white font-semibold hover:bg-[#6E1020] dark:hover:bg-[#B83349] transition-all duration-150 cursor-pointer"
           >
             {language === 'ta'
               ? `அனைத்து பொருட்கள்${typeof categoryCounts?.all === 'number' ? ` (${categoryCounts.all})` : ''}`

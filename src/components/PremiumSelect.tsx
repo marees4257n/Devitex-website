@@ -75,12 +75,12 @@ export function PremiumSelect<T extends string = string>({
         onClick={() => !disabled && setOpen((prev) => !prev)}
         className={`${
           fullWidth ? 'w-full justify-between' : 'justify-between'
-        } inline-flex items-center gap-2 ${paddingClass} rounded-full border bg-[#FFFFFF] dark:bg-[#020617] text-[#0F172A] dark:text-[#F8FAFC] font-medium transition-all duration-200 whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25 dark:focus:ring-[#60A5FA]/25 disabled:opacity-65 disabled:cursor-not-allowed ${
+        } inline-flex items-center gap-2 ${paddingClass} rounded-full border bg-[#FFFFFF] dark:bg-[#020617] text-[#0F172A] dark:text-[#F8FAFC] font-medium transition-all duration-200 whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-[#6E1020]/25 dark:focus:ring-[#DFB15B]/25 disabled:opacity-65 disabled:cursor-not-allowed ${
           disabled ? '' : 'cursor-pointer'
         } ${
           open
-            ? 'border-[#1D4ED8] dark:border-[#60A5FA] shadow-[0_8px_20px_-10px_rgba(15,23,42,0.25)]'
-            : 'border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#1D4ED8]/65 hover:bg-[#F8FAFC] dark:hover:bg-[#0F172A]'
+            ? 'border-[#6E1020] dark:border-[#DFB15B] shadow-[0_8px_20px_-10px_rgba(15,23,42,0.25)]'
+            : 'border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#6E1020]/65 hover:bg-[#F8FAFC] dark:hover:bg-[#0F172A]'
         }`}
       >
         <span className="inline-flex items-center gap-1.5 truncate">
@@ -89,7 +89,7 @@ export function PremiumSelect<T extends string = string>({
         </span>
         <ChevronDown
           className={`w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8] shrink-0 transition-transform duration-200 ${
-            open ? 'rotate-180 text-[#1D4ED8] dark:text-[#60A5FA]' : ''
+            open ? 'rotate-180 text-[#6E1020] dark:text-[#DFB15B]' : ''
           }`}
         />
       </button>
@@ -121,8 +121,8 @@ export function PremiumSelect<T extends string = string>({
                   }}
                   className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left text-xs transition-all duration-150 cursor-pointer ${
                     active
-                      ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1D4ED8] dark:text-[#60A5FA] font-semibold'
-                      : 'text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#EFF6FF] dark:hover:bg-[#1E293B] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA]'
+                      ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#6E1020] dark:text-[#DFB15B] font-semibold'
+                      : 'text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#FAF5EE] dark:hover:bg-[#1E293B] hover:text-[#6E1020] dark:hover:text-[#DFB15B]'
                   }`}
                 >
                   <div className="min-w-0">
@@ -139,7 +139,7 @@ export function PremiumSelect<T extends string = string>({
                         {opt.badge}
                       </span>
                     )}
-                    {active && <Check className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />}
+                    {active && <Check className="w-3.5 h-3.5 text-[#6E1020] dark:text-[#DFB15B]" />}
                   </div>
                 </button>
               );

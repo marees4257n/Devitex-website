@@ -183,7 +183,7 @@ export function ProfileSection({
       {/* Photo & Quick Info Card */}
       <div className="p-6 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
         <div className="flex items-center gap-4">
-          <div className="w-20 h-20 rounded-full overflow-hidden bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white flex items-center justify-center text-2xl font-semibold shrink-0 border-2 border-[#E2E8F0] dark:border-[#334155]">
+          <div className="w-20 h-20 rounded-full overflow-hidden bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white flex items-center justify-center text-2xl font-semibold shrink-0 border-2 border-[#E2E8F0] dark:border-[#334155]">
             {currentAvatar ? (
               <img src={currentAvatar} alt="Profile" className="w-full h-full object-cover" />
             ) : (
@@ -218,7 +218,7 @@ export function ProfileSection({
               )}
             </p>
             <div className="flex items-center gap-3 pt-1 text-xs">
-              <label className="inline-flex items-center gap-1 text-[#1D4ED8] dark:text-[#60A5FA] font-medium cursor-pointer hover:underline">
+              <label className="inline-flex items-center gap-1 text-[#6E1020] dark:text-[#DFB15B] font-medium cursor-pointer hover:underline">
                 <Camera className="w-3.5 h-3.5" />
                 {currentAvatar ? 'Change Photo' : 'Upload Photo'}
                 <input type="file" accept="image/*" onChange={handleFilePick} className="sr-only" />
@@ -249,12 +249,12 @@ export function ProfileSection({
       {/* Inline Square Image Cropper */}
       {cropSrc && (
         <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#334155] bg-[#F1F5F9]/40 dark:bg-[#0F172A] space-y-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#1E40AF] dark:text-[#93C5FD]">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#520B17] dark:text-[#C4933F]">
             <Crop className="w-4 h-4" />
             Crop Profile Picture (Square Preview)
           </div>
           <div className="flex flex-col sm:flex-row items-center gap-5">
-            <div className="w-40 h-40 rounded-full overflow-hidden border-2 border-[#1D4ED8] bg-[#E2E8F0] dark:bg-[#1E293B] flex items-center justify-center">
+            <div className="w-40 h-40 rounded-full overflow-hidden border-2 border-[#6E1020] bg-[#E2E8F0] dark:bg-[#1E293B] flex items-center justify-center">
               <img
                 ref={imgRef}
                 src={cropSrc}
@@ -273,14 +273,14 @@ export function ProfileSection({
                   step={0.1}
                   value={cropZoom}
                   onChange={(e) => setCropZoom(Number(e.target.value))}
-                  className="w-full accent-[#1D4ED8]"
+                  className="w-full accent-[#6E1020]"
                 />
               </label>
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={handleApplyCrop}
-                  className="px-4 py-2 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white text-xs font-medium cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white text-xs font-medium cursor-pointer"
                 >
                   Apply & Save Photo
                 </button>
@@ -403,7 +403,7 @@ export function ProfileSection({
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-medium cursor-pointer"
+              className="px-5 py-2 rounded-full bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-xs font-medium cursor-pointer"
             >
               {saving ? 'Saving…' : 'Save Changes'}
             </button>
@@ -424,18 +424,18 @@ export function ProfileSection({
         const inviteUrl = buildInviteUrl(refCode);
         const shareMsg = `Shop DEVITEX sarees & apparel! Use my invite link (${refCode}): ${inviteUrl}`;
         return (
-          <div className="p-5 sm:p-6 rounded-2xl border border-[#BFDBFE] dark:border-[#1E3A8A] bg-[#EFF6FF]/60 dark:bg-[#1E3A8A]/15 space-y-3 text-xs">
+          <div className="p-5 sm:p-6 rounded-2xl border border-[#BFDBFE] dark:border-[#3B0A13] bg-[#FAF5EE]/60 dark:bg-[#3B0A13]/15 space-y-3 text-xs">
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div className="space-y-0.5">
                 <h4 className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] flex items-center gap-2">
-                  <UserPlus className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                  <UserPlus className="w-4 h-4 text-[#6E1020] dark:text-[#DFB15B]" />
                   Invite Friends to DEVITEX
                 </h4>
                 <p className="text-[#475569] dark:text-[#CBD5E1]">
                   Share your personal invite link with family &amp; friends on WhatsApp or social apps.
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#0F172A] border border-[#BFDBFE] dark:border-[#1E3A8A] font-mono-num text-[11px] font-bold text-[#1D4ED8] dark:text-[#60A5FA]">
+              <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#0F172A] border border-[#BFDBFE] dark:border-[#3B0A13] font-mono-num text-[11px] font-bold text-[#6E1020] dark:text-[#DFB15B]">
                 {refCode}
               </span>
             </div>
@@ -458,7 +458,7 @@ export function ProfileSection({
                     onNotify(`Copy manually: ${inviteUrl}`, 'info');
                   }
                 }}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#6E1020] hover:bg-[#520B17] text-white font-semibold cursor-pointer shrink-0"
               >
                 <Copy className="w-3.5 h-3.5" />
                 Copy Link
@@ -595,7 +595,7 @@ export function AddressesSection({
             });
             setFormOpen((v) => !v);
           }}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-medium cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-xs font-medium cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           Add New Address
@@ -630,7 +630,7 @@ export function AddressesSection({
                   onClick={() => setDraft({ ...draft, label: lbl })}
                   className={`px-3 py-1 rounded-md capitalize font-medium border cursor-pointer ${
                     draft.label === lbl
-                      ? 'bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white border-[#1D4ED8]'
+                      ? 'bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white border-[#6E1020]'
                       : 'bg-white dark:bg-[#020617] border-[#CBD5E1] dark:border-[#334155]'
                   }`}
                 >
@@ -642,13 +642,13 @@ export function AddressesSection({
                   type="checkbox"
                   checked={draft.isDefault}
                   onChange={(e) => setDraft({ ...draft, isDefault: e.target.checked })}
-                  className="accent-[#1D4ED8]"
+                  className="accent-[#6E1020]"
                 />
                 Set as Default
               </label>
             </div>
             <div className="flex gap-2">
-              <button type="submit" className="px-4 py-2 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white font-medium cursor-pointer">
+              <button type="submit" className="px-4 py-2 rounded-full bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white font-medium cursor-pointer">
                 Save Address
               </button>
               <button type="button" onClick={() => setFormOpen(false)} className="px-4 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#334155] cursor-pointer">
@@ -670,7 +670,7 @@ export function AddressesSection({
             <article
               key={a.id}
               className={`p-5 rounded-2xl border bg-white dark:bg-[#0F172A] space-y-2 text-xs ${
-                a.isDefault ? 'border-[#1D4ED8]' : 'border-[#E2E8F0] dark:border-[#1E293B]'
+                a.isDefault ? 'border-[#6E1020]' : 'border-[#E2E8F0] dark:border-[#1E293B]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -679,11 +679,11 @@ export function AddressesSection({
                     {a.label}
                   </span>
                   {a.isDefault && (
-                    <span className="text-[11px] font-medium text-[#1D4ED8] dark:text-[#60A5FA]">· Default</span>
+                    <span className="text-[11px] font-medium text-[#6E1020] dark:text-[#DFB15B]">· Default</span>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => startEdit(a)} className="text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer">
+                  <button type="button" onClick={() => startEdit(a)} className="text-[#6E1020] dark:text-[#DFB15B] hover:underline cursor-pointer">
                     Edit
                   </button>
                   <button
@@ -711,7 +711,7 @@ export function AddressesSection({
                     const check = checkPincodeDelivery(a.pincode);
                     setPinCheck((prev) => ({ ...prev, [a.id]: check.message }));
                   }}
-                  className="text-[#1D4ED8] dark:text-[#60A5FA] font-medium hover:underline cursor-pointer"
+                  className="text-[#6E1020] dark:text-[#DFB15B] font-medium hover:underline cursor-pointer"
                 >
                   Check Serviceability
                 </button>
@@ -795,7 +795,7 @@ export function ReviewsSection({
                     setEditTitle(rev.title || '');
                     setEditComment(rev.comment);
                   }}
-                  className="text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
+                  className="text-[#6E1020] dark:text-[#DFB15B] hover:underline cursor-pointer"
                 >
                   {isEditing ? 'Cancel' : 'Edit'}
                 </button>
@@ -846,7 +846,7 @@ export function ReviewsSection({
                     setEditingId(null);
                     onNotify('Review updated.', 'success');
                   }}
-                  className="px-3.5 py-1.5 rounded bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white font-medium cursor-pointer"
+                  className="px-3.5 py-1.5 rounded bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white font-medium cursor-pointer"
                 >
                   Save Review
                 </button>
@@ -856,7 +856,7 @@ export function ReviewsSection({
                 {rev.title && <p className="font-medium text-[#0F172A] dark:text-[#F8FAFC]">{rev.title}</p>}
                 <p className="text-[#475569] dark:text-[#CBD5E1] leading-relaxed">{rev.comment}</p>
                 {rev.adminReply && (
-                  <p className="text-[11px] text-[#1D4ED8] dark:text-[#60A5FA] pl-2.5 border-l-2 border-[#1D4ED8]">
+                  <p className="text-[11px] text-[#6E1020] dark:text-[#DFB15B] pl-2.5 border-l-2 border-[#6E1020]">
                     <strong>DEVITEX:</strong> {rev.adminReply}
                   </p>
                 )}
@@ -912,7 +912,7 @@ export function NotificationsSection({
       <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold flex items-center gap-2">
-            <Bell className="w-4 h-4 text-[#1D4ED8]" />
+            <Bell className="w-4 h-4 text-[#6E1020]" />
             Notifications Center ({notifications.filter((n) => !n.read).length} unread)
           </h3>
           {notifications.some((n) => !n.read) && (
@@ -922,7 +922,7 @@ export function NotificationsSection({
                 await markAllNotificationsRead(user.uid, notifications);
                 onNotify('All notifications marked read.', 'info');
               }}
-              className="text-xs text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
+              className="text-xs text-[#6E1020] dark:text-[#DFB15B] hover:underline cursor-pointer"
             >
               Mark all read
             </button>
@@ -949,7 +949,7 @@ export function NotificationsSection({
                     <button
                       type="button"
                       onClick={() => markNotificationRead(user.uid, n.id)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[10px] font-medium text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[10px] font-medium text-[#6E1020] dark:text-[#DFB15B] shrink-0 cursor-pointer"
                       aria-label="Mark as read"
                     >
                       <Check className="w-3 h-3" />
@@ -970,7 +970,7 @@ export function NotificationsSection({
           <p className="text-[#64748B]">Kept separate from marketing preferences so you never miss critical updates.</p>
           <label className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] cursor-pointer">
             <span>Order, Payment, Shipping & Refund Updates</span>
-            <input type="checkbox" disabled={saving} checked={prefs.orderUpdates} onChange={() => togglePref('orderUpdates')} className="accent-[#1D4ED8]" />
+            <input type="checkbox" disabled={saving} checked={prefs.orderUpdates} onChange={() => togglePref('orderUpdates')} className="accent-[#6E1020]" />
           </label>
         </div>
 
@@ -985,7 +985,7 @@ export function NotificationsSection({
           ] as { key: keyof CommunicationPreferences; label: string }[]).map((item) => (
             <label key={item.key} className="flex items-center justify-between p-2.5 rounded-lg border border-[#E2E8F0] dark:border-[#1E293B] cursor-pointer">
               <span>{item.label}</span>
-              <input type="checkbox" disabled={saving} checked={prefs[item.key]} onChange={() => togglePref(item.key)} className="accent-[#1D4ED8]" />
+              <input type="checkbox" disabled={saving} checked={prefs[item.key]} onChange={() => togglePref(item.key)} className="accent-[#6E1020]" />
             </label>
           ))}
         </div>
@@ -1068,7 +1068,7 @@ export function SecuritySection({
         {/* Change Password */}
         <form onSubmit={handleChangePassword} className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-3 text-xs">
           <h3 className="text-sm font-semibold flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-[#1D4ED8]" />
+            <KeyRound className="w-4 h-4 text-[#6E1020]" />
             Change Password
           </h3>
           {!hasPassword ? (
@@ -1081,7 +1081,7 @@ export function SecuritySection({
               <input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} placeholder="New Password (8+ chars, A-Z, a-z, 0-9)" className="w-full px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]" />
               <input type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} placeholder="Confirm New Password" className="w-full px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]" />
               {newPw && <p className="text-[11px] text-[#64748B]">Strength: <strong>{strength.label}</strong></p>}
-              <button type="submit" disabled={busyPw} className="px-4 py-2 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white font-medium cursor-pointer">
+              <button type="submit" disabled={busyPw} className="px-4 py-2 rounded-full bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white font-medium cursor-pointer">
                 {busyPw ? 'Updating…' : 'Update Password'}
               </button>
             </>
@@ -1091,7 +1091,7 @@ export function SecuritySection({
         {/* Connected Accounts & 2FA */}
         <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4 text-xs">
           <h3 className="text-sm font-semibold flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[#1D4ED8]" />
+            <Shield className="w-4 h-4 text-[#6E1020]" />
             Security, Linking & Privacy
           </h3>
           <div className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B]">
@@ -1101,7 +1101,7 @@ export function SecuritySection({
                 <CheckCircle2 className="w-3.5 h-3.5" /> Linked
               </span>
             ) : (
-              <button type="button" onClick={handleLinkGoogle} className="text-[#1D4ED8] font-medium underline cursor-pointer">
+              <button type="button" onClick={handleLinkGoogle} className="text-[#6E1020] font-medium underline cursor-pointer">
                 Link Google
               </button>
             )}
@@ -1120,7 +1120,7 @@ export function SecuritySection({
                 onProfileSaved(updated);
                 onNotify(`2FA preference ${e.target.checked ? 'enabled' : 'disabled'}.`, 'info');
               }}
-              className="accent-[#1D4ED8]"
+              className="accent-[#6E1020]"
             />
           </label>
           <label className="flex items-center justify-between p-3 rounded-lg border border-[#E2E8F0] dark:border-[#1E293B] cursor-pointer">
@@ -1136,7 +1136,7 @@ export function SecuritySection({
                 await saveFullUserProfile(updated);
                 onProfileSaved(updated);
               }}
-              className="accent-[#1D4ED8]"
+              className="accent-[#6E1020]"
             />
           </label>
         </div>
@@ -1146,7 +1146,7 @@ export function SecuritySection({
       <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-4 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-[#1D4ED8]" />
+            <Smartphone className="w-4 h-4 text-[#6E1020]" />
             Login Activity & Active Sessions
           </h3>
           {sessions.some((s) => s.active) && (
@@ -1300,7 +1300,7 @@ export function SupportSection({
       {/* Direct Phone & WhatsApp Support Strip */}
       <div className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#334155]/70 bg-[#F1F5F9]/40 dark:bg-[#1E293B]/20 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white shrink-0">
+          <div className="p-2.5 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white shrink-0">
             <Phone className="w-5 h-5" />
           </div>
           <div>
@@ -1309,7 +1309,7 @@ export function SupportSection({
             </p>
             <a
               href={`tel:+91${SUPPORT_PHONE_RAW}`}
-              className="font-mono-num text-lg font-bold text-[#0F172A] dark:text-[#F8FAFC] hover:text-[#1E40AF] dark:hover:text-[#60A5FA]"
+              className="font-mono-num text-lg font-bold text-[#0F172A] dark:text-[#F8FAFC] hover:text-[#520B17] dark:hover:text-[#DFB15B]"
             >
               {SUPPORT_PHONE_DISPLAY}
             </a>
@@ -1318,7 +1318,7 @@ export function SupportSection({
         <div className="flex flex-wrap gap-2 text-xs">
           <a
             href={`tel:+91${SUPPORT_PHONE_RAW}`}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white font-medium transition-colors"
           >
             <Phone className="w-3.5 h-3.5" />
             Call {SUPPORT_PHONE_RAW}
@@ -1338,7 +1338,7 @@ export function SupportSection({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <form onSubmit={handleCreate} className="p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] space-y-3 text-xs">
           <h3 className="text-sm font-semibold flex items-center gap-2">
-            <LifeBuoy className="w-4 h-4 text-[#1D4ED8]" />
+            <LifeBuoy className="w-4 h-4 text-[#6E1020]" />
             Raise Support Ticket
           </h3>
           <input required value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject (e.g. Sizing exchange question)" className="w-full px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]" />
@@ -1361,7 +1361,7 @@ export function SupportSection({
           </div>
           <textarea required minLength={5} rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Describe how we can help…" className="w-full px-3 py-2 text-sm rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#334155]" />
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white font-medium cursor-pointer">
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-full bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white font-medium cursor-pointer">
               {saving ? 'Submitting…' : 'Submit Ticket'}
             </button>
             <a href={waHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-400 font-medium">
@@ -1383,13 +1383,13 @@ export function SupportSection({
               <div key={tk.id} className="p-3.5 rounded-lg bg-[#F8FAFC] dark:bg-[#020617] border border-[#E2E8F0] dark:border-[#1E293B] space-y-1.5">
                 <div className="flex justify-between gap-2">
                   <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">{tk.subject}</span>
-                  <span className={`uppercase text-[10px] font-semibold ${tk.status === 'resolved' ? 'text-emerald-700' : 'text-[#1D4ED8]'}`}>
+                  <span className={`uppercase text-[10px] font-semibold ${tk.status === 'resolved' ? 'text-emerald-700' : 'text-[#6E1020]'}`}>
                     {tk.status.replace('_', ' ')}
                   </span>
                 </div>
                 <p className="text-[#475569] dark:text-[#CBD5E1]">{tk.message}</p>
                 {tk.adminReply && (
-                  <p className="text-[#1D4ED8] dark:text-[#60A5FA] pl-2.5 border-l-2 border-[#1D4ED8]">
+                  <p className="text-[#6E1020] dark:text-[#DFB15B] pl-2.5 border-l-2 border-[#6E1020]">
                     <strong>Support Reply:</strong> {tk.adminReply}
                   </p>
                 )}

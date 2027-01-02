@@ -6,6 +6,7 @@ import {
   CATEGORY_IMAGES,
   KURTI_IMAGE,
   PRODUCT_VARIANT_IMAGES,
+  SAREE_360_IMAGES,
   PDF_CATALOG,
   resolveProductDefaultImage,
 } from '../data/pdfCatalog';
@@ -15,11 +16,22 @@ test('all referenced catalog and variant studio images exist on disk', () => {
   const urls = new Set<string>([
     ...Object.values(CATEGORY_IMAGES),
     ...Object.values(PRODUCT_VARIANT_IMAGES),
+    ...Object.values(SAREE_360_IMAGES),
     KURTI_IMAGE,
   ]);
   for (const url of urls) {
     const abs = path.join(process.cwd(), url.replace(/^\//, ''));
     assert.equal(fs.existsSync(abs), true, `Missing image asset on disk: ${url}`);
+  }
+
+  for (const color of ['blue', 'maroon', 'emerald'] as const) {
+    const set = new Set([
+      SAREE_360_IMAGES[`${color}Front`],
+      SAREE_360_IMAGES[`${color}Right`],
+      SAREE_360_IMAGES[`${color}Back`],
+      SAREE_360_IMAGES[`${color}Left`],
+    ]);
+    assert.equal(set.size, 4, `Expected 4 distinct 360° angles for ${color} sarees`);
   }
 });
 

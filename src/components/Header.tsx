@@ -36,7 +36,7 @@ import { PremiumSelect } from './PremiumSelect';
 import { CatalogMegaMenu, type CatalogFilterPick } from './CatalogMegaMenu';
 import { ProductVisual } from './ProductVisual';
 
-export type ActiveTab = 'store' | 'orders' | 'wishlist';
+export type ActiveTab = 'store' | 'catalog' | 'orders' | 'wishlist';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -266,21 +266,21 @@ export function Header({
   return (
     <div className="sticky top-0 z-40 bg-[#F8FAFC]/92 dark:bg-[#020617]/92 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B]">
       {/* Strict 3-zone top bar */}
-      <header className="relative w-full px-4 sm:px-6 lg:px-10 xl:px-14 h-16 flex items-center justify-between gap-6">
+      <header className="devitex-header-bar relative w-full px-4 sm:px-6 lg:px-10 xl:px-14 h-16 flex items-center justify-between gap-3 sm:gap-6">
         {/* Zone 1: Brand lockup */}
         <button
           type="button"
           onClick={() => handleNav('store')}
-          className="flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-full pr-2 py-1 hover:opacity-90 transition-opacity cursor-pointer"
+          className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1020] rounded-full pr-1 sm:pr-2 py-1 hover:opacity-90 transition-opacity cursor-pointer"
         >
           <img
             src="/assets/aistudio/df_logo_rb_5025c004.png"
             alt="DEVITEX Logo"
-            className="w-8 h-8 object-contain shrink-0"
+            className="devitex-brand-logo w-8 h-8 object-contain shrink-0"
           />
           <span
             style={{ fontFamily: "'Outfit', system-ui, -apple-system, sans-serif" }}
-            className="text-[24px] font-bold leading-none tracking-[0.06em] text-[#0F172A] dark:text-[#F8FAFC]"
+            className="devitex-brand-text text-[22px] sm:text-[24px] font-bold leading-none tracking-[0.06em] text-[#0F172A] dark:text-[#F8FAFC]"
           >
             DEVITEX
           </span>
@@ -296,8 +296,8 @@ export function Header({
             }}
             className={`px-4 py-1.5 rounded-full whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer ${
               activeTab === 'store' && selectedCategory === 'all' && !catalogMenuOpen
-                ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1D4ED8] dark:text-[#60A5FA] font-semibold'
-                : 'text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F1F5F9]/80 dark:hover:bg-[#1E293B] hover:text-[#1D4ED8] dark:hover:text-[#F8FAFC]'
+                ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#6E1020] dark:text-[#DFB15B] font-semibold'
+                : 'text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F1F5F9]/80 dark:hover:bg-[#1E293B] hover:text-[#6E1020] dark:hover:text-[#F8FAFC]'
             }`}
           >
             {t.navHome}
@@ -324,8 +324,8 @@ export function Header({
                     }}
                     className={`inline-flex items-center gap-1 px-4 py-1.5 rounded-full whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer ${
                       (active && selectedCategory !== 'all') || catalogMenuOpen
-                        ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1D4ED8] dark:text-[#60A5FA] font-semibold'
-                        : 'text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F1F5F9]/80 dark:hover:bg-[#1E293B] hover:text-[#1D4ED8] dark:hover:text-[#F8FAFC]'
+                        ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#6E1020] dark:text-[#DFB15B] font-semibold'
+                        : 'text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F1F5F9]/80 dark:hover:bg-[#1E293B] hover:text-[#6E1020] dark:hover:text-[#F8FAFC]'
                     }`}
                   >
                     <span>{item.label}</span>
@@ -345,8 +345,8 @@ export function Header({
                 onClick={() => handleNav(item.id)}
                 className={`px-4 py-1.5 rounded-full whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer ${
                   active
-                    ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1D4ED8] dark:text-[#60A5FA] font-semibold'
-                    : 'text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F1F5F9]/80 dark:hover:bg-[#1E293B] hover:text-[#1D4ED8] dark:hover:text-[#F8FAFC]'
+                    ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#6E1020] dark:text-[#DFB15B] font-semibold'
+                    : 'text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F1F5F9]/80 dark:hover:bg-[#1E293B] hover:text-[#6E1020] dark:hover:text-[#F8FAFC]'
                 }`}
               >
                 {item.label}
@@ -366,7 +366,7 @@ export function Header({
               transition={SPRING_CRISP}
               onClick={onOpenCart}
               aria-label={`Open shopping bag (${cartCount} items)`}
-              className="btn-silk-shimmer inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white dark:text-white text-xs font-semibold tracking-[0.04em] whitespace-nowrap shrink-0 shadow-[0_6px_16px_-8px_rgba(29,78,216,0.5)] cursor-pointer"
+              className="devitex-bag-btn btn-silk-shimmer inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 rounded-full bg-[#6E1020] hover:bg-[#520B17] dark:bg-[#9E2438] dark:hover:bg-[#B83349] text-white dark:text-white text-xs font-semibold tracking-[0.04em] whitespace-nowrap shrink-0 shadow-[0_6px_16px_-8px_rgba(29,78,216,0.5)] cursor-pointer"
             >
               <span key={cartCount} className={cartCount > 0 ? 'animate-bag-pop inline-flex' : 'inline-flex'}>
                 <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
@@ -419,12 +419,12 @@ export function Header({
 
       {/* Secondary Utility Toolbar (Search, Language, Theme, Alerts, Account) */}
       <div className="border-t border-[#E2E8F0]/80 dark:border-[#1E293B]/80 bg-[#F1F5F9]/70 dark:bg-[#0F172A]/75">
-        <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-2 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+        <div className="devitex-toolbar w-full px-3 sm:px-6 lg:px-10 xl:px-14 py-2 flex items-center justify-between gap-2.5 sm:gap-3 flex-wrap sm:flex-nowrap">
           <motion.div
             ref={searchWrapRef}
             animate={{ scale: searchFocused ? 1.012 : 1 }}
             transition={SPRING_CRISP}
-            className="relative flex-1 min-w-[180px] max-w-xl"
+            className="devitex-search-wrap relative flex-1 min-w-[180px] max-w-xl"
           >
             <label className="relative block group">
               <span className="sr-only">Search products</span>
@@ -437,7 +437,7 @@ export function Header({
                   scale: searchFocused ? 1 : 0.96,
                 }}
                 transition={{ duration: 0.24, ease: SILK_EASE }}
-                className="pointer-events-none absolute -inset-1 rounded-full bg-gradient-to-r from-[#1D4ED8]/20 via-[#60A5FA]/28 to-[#1D4ED8]/20 blur-sm"
+                className="pointer-events-none absolute -inset-1 rounded-full bg-gradient-to-r from-[#6E1020]/20 via-[#DFB15B]/28 to-[#6E1020]/20 blur-sm"
               />
               <motion.span
                 aria-hidden="true"
@@ -448,7 +448,7 @@ export function Header({
                 transition={SPRING_CRISP}
                 className={`absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10 transition-colors duration-200 ${
                   searchFocused
-                    ? 'text-[#1D4ED8] dark:text-[#60A5FA]'
+                    ? 'text-[#6E1020] dark:text-[#DFB15B]'
                     : 'text-[#64748B] dark:text-[#94A3B8]'
                 }`}
               >
@@ -479,8 +479,8 @@ export function Header({
                 autoComplete="off"
                 className={`relative w-full pl-10 pr-9 py-1.5 text-sm rounded-full bg-[#FFFFFF] dark:bg-[#020617] border text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-[#94A3B8] focus:outline-none transition-all duration-250 ${
                   searchFocused
-                    ? 'border-[#1D4ED8] dark:border-[#60A5FA] shadow-[0_10px_28px_-14px_rgba(29,78,216,0.45)]'
-                    : 'border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#93C5FD] dark:hover:border-[#334155]'
+                    ? 'border-[#6E1020] dark:border-[#DFB15B] shadow-[0_10px_28px_-14px_rgba(29,78,216,0.45)]'
+                    : 'border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#C4933F] dark:hover:border-[#334155]'
                 }`}
               />
               {/* Subtle animated shimmer line along bottom edge when focused */}
@@ -492,7 +492,7 @@ export function Header({
                   opacity: searchFocused ? 1 : 0,
                 }}
                 transition={{ duration: 0.3, ease: SILK_EASE }}
-                className="pointer-events-none absolute left-5 right-5 bottom-0 h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-[#1D4ED8] dark:via-[#60A5FA] to-transparent origin-center"
+                className="pointer-events-none absolute left-5 right-5 bottom-0 h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-[#6E1020] dark:via-[#DFB15B] to-transparent origin-center"
               />
               <AnimatePresence>
                 {searchQuery && (
@@ -534,7 +534,7 @@ export function Header({
                   </div>
                 ) : (
                   <>
-                    <div className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B] max-h-80 overflow-y-auto">
+                    <div className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B] max-h-80 overflow-y-auto no-scrollbar">
                       {quickSearchMatches.map((prod, idx) => (
                         <motion.button
                           key={prod.id}
@@ -562,7 +562,7 @@ export function Header({
                               #{prod.barcode} · {prod.stockQty > 0 ? `${prod.stockQty} in stock` : 'Out of stock'}
                             </p>
                           </div>
-                          <span className="text-xs font-mono-num font-bold text-[#1D4ED8] dark:text-[#60A5FA] shrink-0">
+                          <span className="text-xs font-mono-num font-bold text-[#6E1020] dark:text-[#DFB15B] shrink-0">
                             {formatINR(prod.price)}
                           </span>
                         </motion.button>
@@ -577,7 +577,7 @@ export function Header({
                           document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         });
                       }}
-                      className="w-full px-4 py-2.5 bg-[#F8FAFC] dark:bg-[#020617] border-t border-[#E2E8F0] dark:border-[#1E293B] text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
+                      className="w-full px-4 py-2.5 bg-[#F8FAFC] dark:bg-[#020617] border-t border-[#E2E8F0] dark:border-[#1E293B] text-xs font-semibold text-[#6E1020] dark:text-[#DFB15B] hover:bg-[#FAF5EE] dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
                     >
                       View all {totalSearchMatches} matching item{totalSearchMatches === 1 ? '' : 's'} in catalog →
                     </button>
@@ -610,7 +610,7 @@ export function Header({
               transition={SPRING_CRISP}
               onClick={onToggleDarkMode}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="p-2 rounded-full text-[#64748B] dark:text-[#94A3B8] hover:bg-[#93C5FD]/40 dark:hover:bg-[#1E293B] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors cursor-pointer"
+              className="p-2 rounded-full text-[#64748B] dark:text-[#94A3B8] hover:bg-[#C4933F]/40 dark:hover:bg-[#1E293B] hover:text-[#6E1020] dark:hover:text-[#DFB15B] transition-colors cursor-pointer"
             >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
@@ -633,7 +633,7 @@ export function Header({
               transition={SPRING_CRISP}
               onClick={onOpenNotifications}
               aria-label={`Order notifications (${unreadNotifications} unread)`}
-              className="relative p-2 rounded-full text-[#64748B] dark:text-[#94A3B8] hover:bg-[#93C5FD]/40 dark:hover:bg-[#1E293B] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors cursor-pointer"
+              className="relative p-2 rounded-full text-[#64748B] dark:text-[#94A3B8] hover:bg-[#C4933F]/40 dark:hover:bg-[#1E293B] hover:text-[#6E1020] dark:hover:text-[#DFB15B] transition-colors cursor-pointer"
             >
               <Bell className="w-4 h-4" />
               <AnimatePresence>
@@ -644,7 +644,7 @@ export function Header({
                     animate={{ scale: 1 }}
                     exit={{ scale: 0 }}
                     transition={SPRING_CRISP}
-                    className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA] text-white dark:text-white text-[10px] font-mono-num flex items-center justify-center"
+                    className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#6E1020] dark:bg-[#DFB15B] text-white dark:text-white text-[10px] font-mono-num flex items-center justify-center"
                   >
                     {unreadNotifications}
                   </motion.span>
@@ -659,23 +659,23 @@ export function Header({
                   aria-expanded={profileMenuOpen}
                   aria-haspopup="menu"
                   onClick={() => setProfileMenuOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 pl-1 pr-3 py-1 rounded-full border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#020617] text-xs font-medium text-[#0F172A] dark:text-[#F8FAFC] whitespace-nowrap shrink-0 cursor-pointer hover:border-[#1D4ED8]/60 hover:bg-[#F1F5F9]/70 dark:hover:bg-[#1E293B] hover:-translate-y-0.5 transition-all duration-200"
+                  className="inline-flex items-center gap-1.5 pl-1 pr-2.5 sm:pr-3 py-1 rounded-full border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#020617] text-xs font-medium text-[#0F172A] dark:text-[#F8FAFC] whitespace-nowrap shrink-0 min-w-0 max-w-[168px] sm:max-w-none cursor-pointer hover:border-[#6E1020]/60 hover:bg-[#F1F5F9]/70 dark:hover:bg-[#1E293B] hover:-translate-y-0.5 transition-all duration-200"
                 >
-                  <span className="w-6 h-6 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white text-[10px] font-semibold flex items-center justify-center overflow-hidden">
+                  <span className="w-6 h-6 rounded-full bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white text-[10px] font-semibold flex items-center justify-center overflow-hidden shrink-0">
                     {user.photoURL ? (
                       <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                     ) : (
                       (user.displayName || user.email || 'U').charAt(0).toUpperCase()
                     )}
                   </span>
-                  <span className="max-w-[92px] truncate">{user.displayName?.split(' ')[0] || 'Account'}</span>
+                  <span className="max-w-[68px] sm:max-w-[92px] truncate">{user.displayName?.split(' ')[0] || 'Account'}</span>
                   {isAdmin && (
-                    <span className="inline-flex items-center gap-1 text-[#1D4ED8] dark:text-[#60A5FA] font-bold" style={{ fontFamily: "'Outfit', system-ui, -apple-system, sans-serif" }}>
-                      · Admin
+                    <span className="inline-flex items-center gap-1 text-[#6E1020] dark:text-[#DFB15B] font-bold shrink-0" style={{ fontFamily: "'Outfit', system-ui, -apple-system, sans-serif" }}>
+                      <span className="hidden sm:inline">· Admin</span>
                       <Crown className="w-3.5 h-3.5 text-amber-500 fill-amber-400/30 shrink-0" aria-hidden="true" />
                     </span>
                   )}
-                  <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
                 </button>
 
                 <AnimatePresence>
@@ -695,7 +695,7 @@ export function Header({
                       <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">{user.displayName || 'DEVITEX Member'}</p>
                       <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">{user.email || user.phoneNumber || ''}</p>
                     </div>
-                    <div className="py-0.5 space-y-0.5 max-h-[70vh] overflow-y-auto">
+                    <div className="py-0.5 space-y-0.5 max-h-[70vh] overflow-y-auto no-scrollbar">
                       {isAdmin && onOpenAdminPortal && (
                         <button
                           type="button"
@@ -705,7 +705,7 @@ export function Header({
                             setMobileMenuOpen(false);
                             onOpenAdminPortal();
                           }}
-                          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 mb-1 rounded-xl text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] bg-[#F1F5F9] dark:bg-[#1E293B] hover:bg-[#93C5FD] dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 mb-1 rounded-xl text-xs font-semibold text-[#6E1020] dark:text-[#DFB15B] bg-[#F1F5F9] dark:bg-[#1E293B] hover:bg-[#C4933F] dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
                         >
                           <Crown className="w-3.5 h-3.5 text-amber-500 fill-amber-400/30 shrink-0" />
                           <span>Admin Dashboard</span>
@@ -719,14 +719,14 @@ export function Header({
                             type="button"
                             role="menuitem"
                             onClick={() => handlePickSection(item.section)}
-                            className="w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl text-xs text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors cursor-pointer"
+                            className="w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl text-xs text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#6E1020] dark:hover:text-[#DFB15B] transition-colors cursor-pointer"
                           >
                             <span className="flex items-center gap-2.5">
                               <Icon className="w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8]" />
                               {item.label}
                             </span>
                             {item.badge && item.badge > 0 ? (
-                              <span className="font-mono-num text-[10px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
+                              <span className="font-mono-num text-[10px] font-semibold text-[#6E1020] dark:text-[#DFB15B]">
                                 {item.badge}
                               </span>
                             ) : null}
@@ -762,7 +762,7 @@ export function Header({
                             onSelectTab('orders');
                           }
                         }}
-                        className="w-full flex items-center justify-between gap-2 px-3.5 py-2 mt-0.5 rounded-xl text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] bg-[#EFF6FF] dark:bg-[#1E3A8A]/25 hover:bg-[#DBEAFE] dark:hover:bg-[#1E3A8A]/45 transition-colors cursor-pointer"
+                        className="w-full flex items-center justify-between gap-2 px-3.5 py-2 mt-0.5 rounded-xl text-xs font-semibold text-[#6E1020] dark:text-[#DFB15B] bg-[#FAF5EE] dark:bg-[#3B0A13]/25 hover:bg-[#F5EEE6] dark:hover:bg-[#3B0A13]/45 transition-colors cursor-pointer"
                       >
                         <span className="flex items-center gap-2.5">
                           <UserPlus className="w-3.5 h-3.5" />
@@ -793,7 +793,7 @@ export function Header({
               <button
                 type="button"
                 onClick={() => onOpenAuth('login')}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#020617] text-xs font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#1D4ED8] hover:bg-[#1D4ED8] hover:text-white dark:hover:bg-[#2563EB] dark:hover:text-white hover:-translate-y-0.5 active:scale-[0.97] whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#020617] text-xs font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#6E1020] hover:bg-[#6E1020] hover:text-white dark:hover:bg-[#9E2438] dark:hover:text-white hover:-translate-y-0.5 active:scale-[0.97] whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Sign In</span>
@@ -823,7 +823,7 @@ export function Header({
             }}
             className={`w-full flex items-center gap-2 text-left px-4 py-2.5 rounded-full text-sm font-medium transition-colors cursor-pointer ${
               activeTab === 'store' && selectedCategory === 'all'
-                ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1D4ED8] dark:text-[#60A5FA]'
+                ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#6E1020] dark:text-[#DFB15B]'
                 : 'text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
             }`}
           >
@@ -840,7 +840,7 @@ export function Header({
                     onClick={() => setMobileCatalogOpen((v) => !v)}
                     className={`w-full flex items-center justify-between px-4 py-2.5 rounded-full text-sm font-medium transition-colors cursor-pointer ${
                       activeTab === item.id && selectedCategory !== 'all'
-                        ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1D4ED8] dark:text-[#60A5FA]'
+                        ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#6E1020] dark:text-[#DFB15B]'
                         : 'text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
                     }`}
                   >
@@ -868,7 +868,7 @@ export function Header({
                           onClick={() => handlePickCategory(cat.id)}
                           className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${
                             selectedCategory === cat.id && activeTab === 'store'
-                              ? 'text-[#1D4ED8] dark:text-[#60A5FA] font-semibold bg-[#F1F5F9] dark:bg-[#1E293B]'
+                              ? 'text-[#6E1020] dark:text-[#DFB15B] font-semibold bg-[#F1F5F9] dark:bg-[#1E293B]'
                               : 'text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
                           }`}
                         >
@@ -890,7 +890,7 @@ export function Header({
                 onClick={() => handleNav(item.id)}
                 className={`w-full text-left px-4 py-2.5 rounded-full text-sm font-medium transition-colors cursor-pointer ${
                   activeTab === item.id
-                    ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#1D4ED8] dark:text-[#60A5FA]'
+                    ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#6E1020] dark:text-[#DFB15B]'
                     : 'text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
                 }`}
               >

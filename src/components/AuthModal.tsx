@@ -56,6 +56,13 @@ interface AuthModalProps {
 }
 
 const THROTTLE_KEY = 'devitex_auth_throttle_v1';
+let persistencePromise: Promise<void> | null = null;
+function ensureLocalPersistence(): Promise<void> {
+  if (!persistencePromise) {
+    persistencePromise = setPersistence(auth, browserLocalPersistence).catch(() => {});
+  }
+  return persistencePromise;
+}
 
 function loadThrottle(): LoginThrottleState {
   try {
@@ -160,24 +167,29 @@ export function AuthModal({
     setInfoMsg('');
     setBusy(true);
     try {
-      await setPersistence(auth, browserLocalPersistence);
+      void ensureLocalPersistence();
       const res = await signInWithPopup(auth, googleProvider);
       const u = res.user;
-      if (await rejectIfBanned(u.uid)) return;
-      const parts = (u.displayName || '').trim().split(/\s+/);
-      await saveFullUserProfile({
-        userId: u.uid,
-        email: u.email || '',
-        firstName: parts[0] || '',
-        lastName: parts.slice(1).join(' '),
-        displayName: u.displayName || u.email?.split('@')[0] || 'Customer',
-        photoUrl: u.photoURL?.startsWith('https://') ? u.photoURL : '',
-        communicationPrefs: DEFAULT_COMMUNICATION_PREFS,
-      }).catch(() => {});
-      await recordUserLoginSession(u.uid, 'google').catch(() => {});
       persistThrottle({ attempts: 0, lockedUntil: 0 });
+      // Route straight to customer storefront immediately without waiting on Firestore round-trips
       onSuccess('Signed in with Google account.');
       onClose();
+      void (async () => {
+        if (await rejectIfBanned(u.uid)) return;
+        const parts = (u.displayName || '').trim().split(/\s+/);
+        await Promise.all([
+          saveFullUserProfile({
+            userId: u.uid,
+            email: u.email || '',
+            firstName: parts[0] || '',
+            lastName: parts.slice(1).join(' '),
+            displayName: u.displayName || u.email?.split('@')[0] || 'Customer',
+            photoUrl: u.photoURL?.startsWith('https://') ? u.photoURL : '',
+            communicationPrefs: DEFAULT_COMMUNICATION_PREFS,
+          }).catch(() => {}),
+          recordUserLoginSession(u.uid, 'google').catch(() => {}),
+        ]);
+      })();
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || '';
       setErrorMsg(getFriendlyAuthError(code));
@@ -201,18 +213,19 @@ export function AuthModal({
     }
     setBusy(true);
     try {
-      await setPersistence(auth, browserLocalPersistence);
+      void ensureLocalPersistence();
       const cred = await signInWithEmailAndPassword(auth, loginEmail.trim(), loginPassword);
-      if (await rejectIfBanned(cred.user.uid)) return;
       persistThrottle({ attempts: 0, lockedUntil: 0 });
-      await recordUserLoginSession(cred.user.uid, 'password').catch(() => {});
       if (!cred.user.emailVerified) {
-        setInfoMsg('Signed in! Please verify your email address in My Profile to unlock full features.');
         onSuccess('Signed in. Verification reminder shown in your account.');
       } else {
         onSuccess('Welcome back to DEVITEX!');
       }
       onClose();
+      void (async () => {
+        if (await rejectIfBanned(cred.user.uid)) return;
+        await recordUserLoginSession(cred.user.uid, 'password').catch(() => {});
+      })();
     } catch (err: unknown) {
       const next = recordFailedLogin(throttle);
       persistThrottle(next);
@@ -274,31 +287,34 @@ export function AuthModal({
 
     setBusy(true);
     try {
-      await setPersistence(auth, browserLocalPersistence);
+      void ensureLocalPersistence();
       const cred = await createUserWithEmailAndPassword(auth, regEmail.trim(), regPassword);
-      await updateProfile(cred.user, { displayName: combinedName });
-      await sendEmailVerification(cred.user).catch(() => {});
-      await saveFullUserProfile({
-        userId: cred.user.uid,
-        email: regEmail.trim(),
-        firstName: firstName.trim() || combinedName.split(' ')[0] || '',
-        lastName: lastName.trim() || combinedName.split(' ').slice(1).join(' '),
-        displayName: combinedName,
-        phone: phoneCheck.normalized,
-        dob,
-        gender,
-        primaryContact: 'email',
-        communicationPrefs: DEFAULT_COMMUNICATION_PREFS,
-      }).catch(() => {});
       if (avatarPreview) {
         try {
           localStorage.setItem(`devitex_avatar_${cred.user.uid}`, avatarPreview);
         } catch {}
       }
-      await recordUserLoginSession(cred.user.uid, 'password').catch(() => {});
-      setInfoMsg('Account created successfully! A verification link has been sent to your email.');
       onSuccess('Account created! Check your email to verify your address.');
       onClose();
+      void (async () => {
+        await updateProfile(cred.user, { displayName: combinedName }).catch(() => {});
+        await Promise.all([
+          sendEmailVerification(cred.user).catch(() => {}),
+          saveFullUserProfile({
+            userId: cred.user.uid,
+            email: regEmail.trim(),
+            firstName: firstName.trim() || combinedName.split(' ')[0] || '',
+            lastName: lastName.trim() || combinedName.split(' ').slice(1).join(' '),
+            displayName: combinedName,
+            phone: phoneCheck.normalized,
+            dob,
+            gender,
+            primaryContact: 'email',
+            communicationPrefs: DEFAULT_COMMUNICATION_PREFS,
+          }).catch(() => {}),
+          recordUserLoginSession(cred.user.uid, 'password').catch(() => {}),
+        ]);
+      })();
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || '';
       setErrorMsg(getFriendlyAuthError(code));
@@ -350,19 +366,23 @@ export function AuthModal({
     }
     setBusy(true);
     try {
-      await setPersistence(auth, browserLocalPersistence);
+      void ensureLocalPersistence();
       const cred = await confirmRef.current.confirm(otpCode.trim());
-      if (await rejectIfBanned(cred.user.uid)) return;
-      await saveFullUserProfile({
-        userId: cred.user.uid,
-        displayName: cred.user.displayName || 'Customer',
-        phone: cred.user.phoneNumber || otpPhone,
-        primaryContact: 'phone',
-        communicationPrefs: DEFAULT_COMMUNICATION_PREFS,
-      }).catch(() => {});
-      await recordUserLoginSession(cred.user.uid, 'otp').catch(() => {});
       onSuccess('Mobile OTP verified! Signed in successfully.');
       onClose();
+      void (async () => {
+        if (await rejectIfBanned(cred.user.uid)) return;
+        await Promise.all([
+          saveFullUserProfile({
+            userId: cred.user.uid,
+            displayName: cred.user.displayName || 'Customer',
+            phone: cred.user.phoneNumber || otpPhone,
+            primaryContact: 'phone',
+            communicationPrefs: DEFAULT_COMMUNICATION_PREFS,
+          }).catch(() => {}),
+          recordUserLoginSession(cred.user.uid, 'otp').catch(() => {}),
+        ]);
+      })();
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || '';
       setErrorMsg(getFriendlyAuthError(code));
@@ -397,7 +417,7 @@ export function AuthModal({
     strength.score >= 4
       ? 'bg-emerald-600'
       : strength.score === 3
-      ? 'bg-[#1D4ED8] dark:bg-[#2563EB]'
+      ? 'bg-[#6E1020] dark:bg-[#9E2438]'
       : strength.score === 2
       ? 'bg-amber-500'
       : 'bg-rose-500';
@@ -424,7 +444,7 @@ export function AuthModal({
             exit={{ opacity: 0, scale: 0.95, y: 14 }}
             transition={SPRING_SOFT}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xl"
+            className="no-scrollbar w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xl"
           >
         <div className="sticky top-0 z-10 px-6 py-4 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -468,7 +488,7 @@ export function AuthModal({
                 }}
                 className={`relative py-2 rounded-md transition-colors cursor-pointer ${
                   mode === tab.id
-                    ? 'text-[#1D4ED8] dark:text-[#60A5FA]'
+                    ? 'text-[#6E1020] dark:text-[#DFB15B]'
                     : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
                 }`}
               >
@@ -493,7 +513,7 @@ export function AuthModal({
                 onClick={handleGoogleSignIn}
                 className="w-full py-2.5 px-4 rounded-full border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#020617] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-center gap-2.5 cursor-pointer"
               >
-                <span className="w-5 h-5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] text-white dark:text-white text-xs font-bold flex items-center justify-center">
+                <span className="w-5 h-5 rounded-full bg-[#6E1020] dark:bg-[#9E2438] text-white dark:text-white text-xs font-bold flex items-center justify-center">
                   G
                 </span>
                 Continue with Google
@@ -573,7 +593,7 @@ export function AuthModal({
                 <button
                   type="button"
                   onClick={() => setMode('forgot')}
-                  className="text-[#1D4ED8] dark:text-[#60A5FA] font-medium hover:underline cursor-pointer"
+                  className="text-[#6E1020] dark:text-[#DFB15B] font-medium hover:underline cursor-pointer"
                 >
                   Forgot Password?
                 </button>
@@ -582,14 +602,14 @@ export function AuthModal({
               <button
                 type="submit"
                 disabled={busy || lockSeconds > 0}
-                className="w-full py-2.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:bg-[#E2E8F0] text-white dark:text-white text-sm font-medium cursor-pointer"
+                className="w-full py-2.5 rounded-lg bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] disabled:bg-[#E2E8F0] text-white dark:text-white text-sm font-medium cursor-pointer"
               >
                 {lockSeconds > 0 ? `Locked (${lockSeconds}s)` : busy ? 'Signing in…' : 'Sign In'}
               </button>
 
               <p className="text-[11px] text-[#64748B] text-center">
                 Want to log in with your mobile number?{' '}
-                <button type="button" onClick={() => setMode('otp')} className="text-[#1D4ED8] dark:text-[#60A5FA] underline cursor-pointer">
+                <button type="button" onClick={() => setMode('otp')} className="text-[#6E1020] dark:text-[#DFB15B] underline cursor-pointer">
                   Use Mobile OTP Login
                 </button>
               </p>
@@ -737,11 +757,11 @@ export function AuthModal({
                     type="checkbox"
                     checked={acceptedTerms}
                     onChange={(e) => setAcceptedTerms(e.target.checked)}
-                    className="accent-[#1D4ED8]"
+                    className="accent-[#6E1020]"
                   />
                   <span>
                     I agree to the{' '}
-                    <button type="button" onClick={() => onOpenInfoPage('terms')} className="text-[#1D4ED8] underline cursor-pointer">
+                    <button type="button" onClick={() => onOpenInfoPage('terms')} className="text-[#6E1020] underline cursor-pointer">
                       Terms & Conditions
                     </button>
                   </span>
@@ -751,11 +771,11 @@ export function AuthModal({
                     type="checkbox"
                     checked={acceptedPrivacy}
                     onChange={(e) => setAcceptedPrivacy(e.target.checked)}
-                    className="accent-[#1D4ED8]"
+                    className="accent-[#6E1020]"
                   />
                   <span>
                     I accept the{' '}
-                    <button type="button" onClick={() => onOpenInfoPage('privacy')} className="text-[#1D4ED8] underline cursor-pointer">
+                    <button type="button" onClick={() => onOpenInfoPage('privacy')} className="text-[#6E1020] underline cursor-pointer">
                       Privacy Policy
                     </button>
                   </span>
@@ -765,7 +785,7 @@ export function AuthModal({
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full py-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:bg-[#E2E8F0] text-white dark:text-white text-sm font-medium cursor-pointer"
+                className="w-full py-2.5 rounded-full bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] disabled:bg-[#E2E8F0] text-white dark:text-white text-sm font-medium cursor-pointer"
               >
                 {busy ? 'Creating Account…' : 'Create Account'}
               </button>
@@ -795,7 +815,7 @@ export function AuthModal({
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full py-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-sm font-medium cursor-pointer"
+                    className="w-full py-2.5 rounded-full bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-sm font-medium cursor-pointer"
                   >
                     {busy ? 'Sending OTP…' : 'Send Mobile OTP'}
                   </button>
@@ -818,7 +838,7 @@ export function AuthModal({
                       type="button"
                       disabled={otpTimer > 0 || busy}
                       onClick={(e) => handleSendOtp(e as unknown as React.FormEvent)}
-                      className="text-[#1D4ED8] dark:text-[#60A5FA] font-medium disabled:opacity-40 cursor-pointer"
+                      className="text-[#6E1020] dark:text-[#DFB15B] font-medium disabled:opacity-40 cursor-pointer"
                     >
                       Resend OTP
                     </button>
@@ -826,7 +846,7 @@ export function AuthModal({
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full py-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-sm font-medium cursor-pointer"
+                    className="w-full py-2.5 rounded-full bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-sm font-medium cursor-pointer"
                   >
                     {busy ? 'Verifying…' : 'Verify OTP & Sign In'}
                   </button>
@@ -842,7 +862,7 @@ export function AuthModal({
           {mode === 'forgot' && (
             <form onSubmit={handleForgotSubmit} className="space-y-3.5 text-xs">
               <div className="flex items-start gap-2.5 text-[#475569] dark:text-[#94A3B8] leading-relaxed">
-                <KeyRound className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
+                <KeyRound className="w-4 h-4 text-[#6E1020] shrink-0 mt-0.5" />
                 <p>
                   Enter your registered email address. We will send a secure, time-limited password reset link directly from Firebase Authentication.
                 </p>
@@ -858,7 +878,7 @@ export function AuthModal({
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full py-2.5 rounded-full bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] text-white dark:text-white text-sm font-medium cursor-pointer"
+                className="w-full py-2.5 rounded-full bg-[#6E1020] dark:bg-[#9E2438] hover:bg-[#520B17] dark:hover:bg-[#B83349] text-white dark:text-white text-sm font-medium cursor-pointer"
               >
                 {busy ? 'Sending Reset Link…' : 'Send Reset Link'}
               </button>

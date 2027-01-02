@@ -323,6 +323,13 @@ export function normalizeShippingRates(raw: unknown): ShippingZoneRates {
   };
 }
 
+export const DEVITEX_INSTAGRAM_HANDLE = 'devitex__';
+export const DEVITEX_INSTAGRAM_URL = `https://www.instagram.com/${DEVITEX_INSTAGRAM_HANDLE}/`;
+export const DEVITEX_YOUTUBE_CHANNEL_ID = 'UCRJ9CEhercQFHa-c7GV0GDw';
+export const DEVITEX_YOUTUBE_CHANNEL_URL = `https://www.youtube.com/channel/${DEVITEX_YOUTUBE_CHANNEL_ID}`;
+export const DEVITEX_YOUTUBE_UPLOADS_PLAYLIST_ID = `UU${DEVITEX_YOUTUBE_CHANNEL_ID.slice(2)}`;
+export const DEVITEX_YOUTUBE_EMBED_URL = `https://www.youtube-nocookie.com/embed/videoseries?list=${DEVITEX_YOUTUBE_UPLOADS_PLAYLIST_ID}&rel=0&modestbranding=1`;
+
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: 'DEVITEX',
   whatsappNumber: SUPPORT_WHATSAPP_NUMBER,
@@ -336,7 +343,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   address: 'DEVITEX Showroom, Virudhunagar, Tamil Nadu',
   hiddenBarcodes: [],
   heroHoverTitle: "DEVITEX Women's Style Corner",
-  instagramId: 'devitex_',
+  instagramId: DEVITEX_INSTAGRAM_HANDLE,
   facebookId: '',
   mapUrl: '',
 };
